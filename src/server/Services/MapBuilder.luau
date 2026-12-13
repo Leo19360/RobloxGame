@@ -184,7 +184,7 @@ local function buildPile(parent: Instance, zone: Zones.Zone, position: Vector3, 
 	local bb = Instance.new("BillboardGui")
 	bb.Size = UDim2.fromOffset(90, 30)
 	bb.StudsOffsetWorldSpace = Vector3.new(0, y + 3, 0)
-	bb.MaxDistance = 400
+	bb.MaxDistance = 220
 	bb.LightInfluence = 0
 	bb.AlwaysOnTop = false
 	bb.Parent = base

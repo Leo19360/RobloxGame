@@ -11,9 +11,13 @@ local Services = script:WaitForChild("Services")
 local PlayerData = require(Services.PlayerData)
 local MapBuilder = require(Services.MapBuilder)
 local HookService = require(Services.HookService)
+local PlotService = require(Services.PlotService)
+local TrainingService = require(Services.TrainingService)
 
-MapBuilder.build()
+local map = MapBuilder.build()
+PlotService.build(map)
 HookService.init()
+TrainingService.init()
 
 -- Envoi du profil au client, regroupé : au plus un envoi par joueur et par frame.
 local dirty: { [Player]: boolean } = {}
@@ -59,6 +63,7 @@ PlayerData.Changed:Connect(function(player: Player, profile: PlayerData.Profile)
 end)
 
 local function onPlayerAdded(player: Player)
+	PlotService.assign(player)
 	local profile = PlayerData.load(player)
 	if not player.Parent then
 		PlayerData.release(player)
@@ -87,6 +92,8 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	HookService.onLeave(player)
+	TrainingService.onLeave(player)
+	PlotService.release(player)
 	PlayerData.release(player)
 	dirty[player] = nil
 end)

@@ -200,6 +200,9 @@ RunService.RenderStepped:Connect(function()
 		local inZone = Layout.zoneAt(root.Position, Zones.count)
 		if HookController.busy then
 			Hud.setHint("")
+		elseif inZone and profile and profile.force < Zones.list[inZone].force then
+			local z = Zones.list[inZone]
+			Hud.setHint(string.format("%s : %d Force requise (entraîne-toi devant ton terrain)", z.name, z.force))
 		elseif inZone then
 			Hud.setHint("Monte sur un cercle lumineux pour lancer ton crochet")
 		else

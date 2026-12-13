@@ -14,6 +14,21 @@ local Layout = {
 	PAD_TOLERANCE = 2.5,
 }
 
+-- Terrains personnels, au sud du hub. L'avant du terrain (station de Force) fait face au hub.
+Layout.PLOT_COUNT = 8
+Layout.PLOT_SIZE = 140
+Layout.PLOT_SPACING = 160
+Layout.PLOT_Z = 210
+
+function Layout.plotCenter(index: number): Vector3
+	return Vector3.new((index - (Layout.PLOT_COUNT + 1) / 2) * Layout.PLOT_SPACING, 0, Layout.PLOT_Z)
+end
+
+-- Station de tir à la corde, juste devant le terrain.
+function Layout.stationPosition(index: number): Vector3
+	return Layout.plotCenter(index) + Vector3.new(0, 0, -Layout.PLOT_SIZE / 2 - 16)
+end
+
 function Layout.zoneCenterX(zoneIndex: number): number
 	return (zoneIndex - 3) * Layout.ZONE_SPACING
 end

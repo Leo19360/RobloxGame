@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Upgrades = require(Shared.Config.Upgrades)
+local Training = require(Shared.Config.Training)
 local Remotes = require(Shared.Remotes)
 
 local Ui = require(script.Parent.Ui)
@@ -64,7 +65,7 @@ local function refreshStats(profile: any)
 		return
 	end
 	moneyLabel.Text = Ui.formatMoney(profile.money)
-	forceLabel.Text = "Force " .. Ui.formatNumber(profile.force)
+	forceLabel.Text = string.format("Force %s  ·  niv. %d", Ui.formatNumber(profile.force), Training.level(profile.force))
 	local up = profile.upgrades
 	local total = 0
 	for _, u in Upgrades.list do

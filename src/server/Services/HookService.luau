@@ -322,7 +322,7 @@ local function launch(player: Player, target: unknown)
 	end
 	local state = getState(player)
 	local now = os.clock()
-	if state.busy or state.pending then
+	if state.busy or state.pending or player:GetAttribute("Training") then
 		return
 	end
 	if now - state.lastLaunch < COOLDOWN then
