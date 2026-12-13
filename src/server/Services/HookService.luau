@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rarities = require(Shared.Config.Rarities)
 local Cars = require(Shared.Config.Cars)
 local Zones = require(Shared.Config.Zones)
+local Events = require(Shared.Config.Events)
 local Layout = require(Shared.Config.Layout)
 local Rng = require(Shared.Rng)
 local CarBuilder = require(Shared.CarBuilder)
@@ -151,7 +152,8 @@ end
 local function rollResult(profile: PlayerData.Profile, zoneIndex: number, pileWeight: number): Result
 	local luck = Economy.luck(profile) * (1 + PILE_LUCK_PER_WEIGHT * (pileWeight - 1))
 	local rarity = Rng.rollRarity(random, zoneIndex, luck)
-	local car = Rng.rollCar(random, rarity, zoneIndex)
+	local event = Events.current()
+	local car = Rng.rollCar(random, rarity, zoneIndex, event and event.id)
 	local value = Rng.rollValue(random, car)
 	profile.serial += 1
 	return {

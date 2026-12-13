@@ -11,6 +11,7 @@ local Cars = require(Config:WaitForChild("Cars"))
 local LUCK_EXPONENT = 0.6
 local MAX_LUCK = 4
 local SECRET_SHARE = 0.1 -- part des tirages Mythiques en casse futuriste qui donnent une voiture secrète
+local EVENT_SHARE = 0.35 -- part des tirages Légendaires qui donnent la voiture de l'événement en cours
 
 local Rng = {}
 
@@ -53,14 +54,21 @@ end
 function Rng.carPool(rarity: string, zoneIndex: number, secret: boolean): { Cars.Car }
 	local pool = {}
 	for _, car in Cars.list do
-		if car.rarity == rarity and car.zone <= zoneIndex and (car.secret == true) == secret then
+		if car.rarity == rarity and car.zone <= zoneIndex and (car.secret == true) == secret and not car.event then
 			table.insert(pool, car)
 		end
 	end
 	return pool
 end
 
-function Rng.rollCar(random: Random, rarity: string, zoneIndex: number): Cars.Car
+function Rng.rollCar(random: Random, rarity: string, zoneIndex: number, eventId: string?): Cars.Car
+	if eventId and rarity == "Legendary" and random:NextNumber() < EVENT_SHARE then
+		for _, car in Cars.list do
+			if car.event == eventId then
+				return car
+			end
+		end
+	end
 	local secret = rarity == "Mythic" and zoneIndex >= 5 and random:NextNumber() < SECRET_SHARE
 	local pool = Rng.carPool(rarity, zoneIndex, secret)
 	if #pool == 0 then

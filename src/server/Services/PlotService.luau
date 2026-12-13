@@ -157,6 +157,72 @@ local function buildPlot(parent: Instance, index: number): Plot
 	back.Face = Enum.NormalId.Back
 	back.Parent = board
 
+	-- Circuit : lignes droites + virages en segments, deux voies
+	local track = Instance.new("Model")
+	track.Name = "Track"
+	local tc = Layout.trackCenter(index)
+	local width = Layout.TRACK_OUTER - Layout.TRACK_INNER
+	local mid = (Layout.TRACK_OUTER + Layout.TRACK_INNER) / 2
+	local asphalt = Color3.fromRGB(55, 55, 62)
+	for _, side in { -1, 1 } do
+		part(track, { Name = "Straight", Size = Vector3.new(Layout.TRACK_STRAIGHT, 0.3, width), CFrame = CFrame.new(tc + Vector3.new(0, 0.7, side * mid)),
+			Color = asphalt, Material = Enum.Material.Asphalt })
+		part(track, { Name = "Lane", Size = Vector3.new(Layout.TRACK_STRAIGHT, 0.05, 0.5), CFrame = CFrame.new(tc + Vector3.new(0, 0.87, side * mid)),
+			Color = Color3.fromRGB(240, 240, 240), Material = Enum.Material.SmoothPlastic })
+		local segments = 16
+		for i = 0, segments - 1 do
+			local a = side * math.pi / 2 + (i + 0.5) / segments * math.pi -- côté droit : -90..90, gauche : 90..270
+			if side == 1 then
+				a = math.pi / 2 + (i + 0.5) / segments * math.pi
+			else
+				a = -math.pi / 2 + (i + 0.5) / segments * math.pi
+			end
+			local cx = if side == 1 then -Layout.TRACK_STRAIGHT / 2 else Layout.TRACK_STRAIGHT / 2
+			local pos = tc + Vector3.new(cx + math.cos(a) * mid, 0.7, math.sin(a) * mid)
+			local len = 2 * math.pi * Layout.TRACK_OUTER / (segments * 2) + 0.6
+			part(track, { Name = "Curve", Size = Vector3.new(width, 0.3, len),
+				CFrame = CFrame.new(pos) * CFrame.Angles(0, -a, 0), Color = asphalt, Material = Enum.Material.Asphalt })
+		end
+	end
+	part(track, { Name = "StartLine", Size = Vector3.new(1.5, 0.06, width), CFrame = CFrame.new(tc + Vector3.new(0, 0.88, -mid)),
+		Color = Color3.fromRGB(255, 255, 255), Material = Enum.Material.Neon })
+	track.Parent = folder
+
+	-- Garage (bâtiment) à l'arrière et machine d'amélioration du treuil à l'avant
+	local garagePos = center + Vector3.new(0, 0, size / 2 - 11)
+	part(folder, { Name = "Garage", Size = Vector3.new(34, 12, 14), CFrame = CFrame.new(garagePos + Vector3.new(0, 6.6, 0)),
+		Color = Color3.fromRGB(220, 220, 225), Material = Enum.Material.Concrete })
+	part(folder, { Name = "GarageDoor", Size = Vector3.new(24, 8, 0.4), CFrame = CFrame.new(garagePos + Vector3.new(0, 4.6, -7.1)),
+		Color = Color3.fromRGB(255, 150, 30), Material = Enum.Material.DiamondPlate })
+	local garagePrompt = Instance.new("ProximityPrompt")
+	garagePrompt.Name = "GaragePrompt"
+	garagePrompt.ActionText = "Ouvrir le garage"
+	garagePrompt.ObjectText = "Garage"
+	garagePrompt.MaxActivationDistance = 14
+	garagePrompt.RequiresLineOfSight = false
+	garagePrompt.Parent = folder:FindFirstChild("GarageDoor")
+
+	local winchPos = center + Vector3.new(-size / 2 + 12, 0, -size / 2 + 12)
+	part(folder, { Name = "WinchStation", Size = Vector3.new(8, 5, 6), CFrame = CFrame.new(winchPos + Vector3.new(0, 3.1, 0)),
+		Color = Color3.fromRGB(240, 170, 30), Material = Enum.Material.Metal })
+	part(folder, { Name = "WinchDrum", Shape = Enum.PartType.Cylinder, Size = Vector3.new(7, 4, 4), CFrame = CFrame.new(winchPos + Vector3.new(0, 7.5, 0)),
+		Color = Color3.fromRGB(60, 60, 70), Material = Enum.Material.Metal })
+	local winchPrompt = Instance.new("ProximityPrompt")
+	winchPrompt.Name = "WinchPrompt"
+	winchPrompt.ActionText = "Améliorer le treuil"
+	winchPrompt.ObjectText = "Atelier"
+	winchPrompt.MaxActivationDistance = 12
+	winchPrompt.RequiresLineOfSight = false
+	winchPrompt.Parent = folder:FindFirstChild("WinchStation")
+
+	-- Podiums d'exposition au centre du circuit
+	for i, x in { -18, 0, 18 } do
+		local podium = part(folder, { Name = "Podium" .. i, Shape = Enum.PartType.Cylinder, Size = Vector3.new(if i == 2 then 2.4 else 1.6, 13, 13),
+			CFrame = CFrame.new(tc + Vector3.new(x, if i == 2 then 1.8 else 1.4, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = if i == 2 then Color3.fromRGB(255, 200, 40) else Color3.fromRGB(200, 200, 210), Material = Enum.Material.Metal })
+		podium:SetAttribute("Slot", i)
+	end
+
 	local station = buildStation(folder, Layout.stationPosition(index), index)
 	folder.Parent = parent
 

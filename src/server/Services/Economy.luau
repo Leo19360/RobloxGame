@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Upgrades = require(Shared.Config.Upgrades)
+local Events = require(Shared.Config.Events)
 local PlayerData = require(script.Parent.PlayerData)
 
 local Economy = {}
@@ -31,13 +32,19 @@ function Economy.addBoost(player: Player, id: string, seconds: number)
 end
 
 function Economy.moneyMultiplier(profile: PlayerData.Profile): number
-	return if Economy.boostActive(profile, "money") then Economy.BOOSTS.money.moneyMultiplier else 1
+	local event = Events.current()
+	local mult = if event then event.money else 1
+	return mult * (if Economy.boostActive(profile, "money") then Economy.BOOSTS.money.moneyMultiplier else 1)
 end
 
 function Economy.luck(profile: PlayerData.Profile): number
 	local luck = Upgrades.byId.luck.value(profile.upgrades.luck or 1)
 	if Economy.boostActive(profile, "lucky") then
 		luck *= Economy.BOOSTS.lucky.luckMultiplier
+	end
+	local event = Events.current()
+	if event then
+		luck *= event.luck
 	end
 	return luck
 end

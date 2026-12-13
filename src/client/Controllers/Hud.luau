@@ -205,13 +205,25 @@ end
 
 ------------------------------------------------------------------ Messages
 local toasts = Ui.new("Frame", {
-	Name = "Toasts", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 64),
+	Name = "Toasts", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 88),
 	Size = UDim2.fromOffset(560, 200), BackgroundTransparency = 1, Parent = gui,
 })
 Ui.new("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Parent = toasts })
 local toastOrder = 0
 
+local openers: { [string]: () -> () } = {}
+function Hud.registerOpener(name: string, fn: () -> ())
+	openers[name] = fn
+end
+
 function Hud.notify(text: string, color: Color3?)
+	local openName = string.match(text, "^@open:(%w+)")
+	if openName then
+		if openers[openName] and not Hud.isOpen(openName) then
+			openers[openName]()
+		end
+		return
+	end
 	toastOrder += 1
 	local t = Ui.label({
 		Size = UDim2.fromOffset(560, 30), Text = text, Font = Ui.BODY, TextColor3 = color or Ui.WHITE,

@@ -13,6 +13,7 @@ export type Car = {
 	zone: number,
 	range: { number },
 	secret: boolean?,
+	event: string?,
 }
 
 local C = Color3.fromRGB
@@ -51,6 +52,8 @@ local list: { Car } = {
 	{ id = "chrome_phantom", name = "Fantôme Chromé", rarity = "Mythic", shape = "super", color = C(230, 235, 245), zone = 4, range = { 0, 0.6 } },
 	{ id = "plasma_glider", name = "Planeur Plasma", rarity = "Mythic", shape = "future", color = C(255, 40, 200), zone = 5, range = { 0.3, 1 } },
 	{ id = "diamond_gt", name = "GT de Diamant", rarity = "Mythic", shape = "sport", color = C(150, 240, 255), zone = 5, range = { 0.5, 1 } },
+	-- Événement « Pluie d'étoiles » uniquement
+	{ id = "festive_comet", name = "Comète Festive", rarity = "Legendary", shape = "future", color = C(255, 230, 120), zone = 1, range = { 0.5, 1 }, event = "stars" },
 	-- Secrets
 	{ id = "quantum_core", name = "Noyau Quantique", rarity = "Mythic", shape = "future", color = C(120, 255, 60), zone = 5, range = { 0.8, 1 }, secret = true },
 }

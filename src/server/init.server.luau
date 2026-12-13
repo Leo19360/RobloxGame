@@ -13,11 +13,16 @@ local MapBuilder = require(Services.MapBuilder)
 local HookService = require(Services.HookService)
 local PlotService = require(Services.PlotService)
 local TrainingService = require(Services.TrainingService)
+local CircuitService = require(Services.CircuitService)
+local HubService = require(Services.HubService)
 
 local map = MapBuilder.build()
 PlotService.build(map)
 HookService.init()
 TrainingService.init()
+CircuitService.init()
+HubService.build(map)
+HubService.init()
 
 -- Envoi du profil au client, regroupé : au plus un envoi par joueur et par frame.
 local dirty: { [Player]: boolean } = {}
@@ -99,6 +104,29 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 -- Le client demande son état au démarrage (au cas où l'envoi initial arrive avant qu'il écoute).
+-- Outil de test, uniquement dans Studio : donne argent, Force et voitures à un joueur.
+if game:GetService("RunService"):IsStudio() then
+	local debugGrant = Instance.new("BindableFunction")
+	debugGrant.Name = "DebugGrant"
+	debugGrant.OnInvoke = function(player: Player, grant: any)
+		local profile = PlayerData.get(player)
+		if not profile then
+			return false
+		end
+		profile.money += grant.money or 0
+		profile.force += grant.force or 0
+		profile.stats.captures += grant.captures or 0
+		for _, carId in grant.cars or {} do
+			profile.serial += 1
+			table.insert(profile.garage, { uid = profile.serial, carId = carId, value = 1000, t = os.time() })
+			profile.index[carId] = (profile.index[carId] or 0) + 1
+		end
+		PlayerData.changed(player)
+		return true
+	end
+	debugGrant.Parent = script
+end
+
 local lastRequest: { [Player]: number } = {}
 Remotes.State.OnServerEvent:Connect(function(player)
 	local now = os.clock()

@@ -8,6 +8,7 @@ local Rarities = require(Shared.Config.Rarities)
 local Zones = require(Shared.Config.Zones)
 local Upgrades = require(Shared.Config.Upgrades)
 local Rng = require(Shared.Rng)
+local Events = require(Shared.Config.Events)
 
 local Ui = require(script.Parent.Ui)
 local Hud = require(script.Parent.Hud)
@@ -42,6 +43,10 @@ local function refresh()
 	local luck = if profile then Upgrades.byId.luck.value(profile.upgrades.luck) else 1
 	if State.boostLeft("lucky") > 0 then
 		luck *= 1.5
+	end
+	local event = Events.current()
+	if event then
+		luck *= event.luck
 	end
 	local chances = Rng.chances(selected, luck)
 	for i, p in chances do

@@ -57,5 +57,8 @@ State.observe(refresh)
 Hud.addMenuButton("Treuil", Color3.fromRGB(255, 150, 30), 1, function()
 	Hud.openPanel("Shop")
 end)
+Hud.registerOpener("Shop", function()
+	Hud.openPanel("Shop")
+end)
 
 return Shop

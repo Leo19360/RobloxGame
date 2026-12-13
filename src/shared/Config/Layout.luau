@@ -29,6 +29,45 @@ function Layout.stationPosition(index: number): Vector3
 	return Layout.plotCenter(index) + Vector3.new(0, 0, -Layout.PLOT_SIZE / 2 - 16)
 end
 
+-- Circuit du terrain : un ovale (deux lignes droites + deux virages) avec deux voies.
+Layout.TRACK_STRAIGHT = 50
+Layout.TRACK_LANES = { 26, 34 } -- rayon de chaque voie (intérieure, extérieure)
+Layout.TRACK_INNER = 20
+Layout.TRACK_OUTER = 40
+Layout.TRACK_OFFSET = Vector3.new(0, 0, 8) -- décalage du circuit vers l'arrière du terrain
+
+function Layout.trackCenter(plotIndex: number): Vector3
+	return Layout.plotCenter(plotIndex) + Layout.TRACK_OFFSET
+end
+
+function Layout.trackLength(radius: number): number
+	return 2 * Layout.TRACK_STRAIGHT + 2 * math.pi * radius
+end
+
+-- Position et orientation sur la voie de rayon `radius`, à la distance s depuis le départ.
+function Layout.trackCFrame(plotIndex: number, radius: number, s: number): CFrame
+	local half = Layout.TRACK_STRAIGHT / 2
+	local arc = math.pi * radius
+	local total = Layout.trackLength(radius)
+	s = s % total
+	local x, z, dx, dz
+	if s < Layout.TRACK_STRAIGHT then
+		x, z, dx, dz = -half + s, -radius, 1, 0
+	elseif s < Layout.TRACK_STRAIGHT + arc then
+		local a = -math.pi / 2 + (s - Layout.TRACK_STRAIGHT) / radius
+		x, z = half + math.cos(a) * radius, math.sin(a) * radius
+		dx, dz = -math.sin(a), math.cos(a)
+	elseif s < 2 * Layout.TRACK_STRAIGHT + arc then
+		x, z, dx, dz = half - (s - Layout.TRACK_STRAIGHT - arc), radius, -1, 0
+	else
+		local a = math.pi / 2 + (s - 2 * Layout.TRACK_STRAIGHT - arc) / radius
+		x, z = -half + math.cos(a) * radius, math.sin(a) * radius
+		dx, dz = -math.sin(a), math.cos(a)
+	end
+	local pos = Layout.trackCenter(plotIndex) + Vector3.new(x, 0.7, z)
+	return CFrame.lookAt(pos, pos + Vector3.new(dx, 0, dz))
+end
+
 function Layout.zoneCenterX(zoneIndex: number): number
 	return (zoneIndex - 3) * Layout.ZONE_SPACING
 end
