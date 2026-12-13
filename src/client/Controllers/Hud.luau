@@ -102,9 +102,9 @@ end)
 ------------------------------------------------------------------ Menu (droite)
 local menu = Ui.new("Frame", {
 	Name = "Menu", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5),
-	Position = UDim2.new(1, -12, 0.45, 0), Size = UDim2.fromOffset(96, 420), Parent = gui,
+	Position = UDim2.new(1, -12, 0.42, 0), Size = UDim2.fromOffset(96, 330), Parent = gui,
 })
-Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center, Parent = menu })
+Ui.new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center, Parent = menu })
 
 local panels: { [string]: GuiObject } = {}
 local openName: string? = nil
@@ -126,7 +126,7 @@ function Hud.isOpen(name: string): boolean
 end
 
 function Hud.addMenuButton(text: string, color: Color3, order: number, onClick: () -> ()): TextButton
-	return Ui.button({ Name = text, Text = text, Size = UDim2.fromOffset(96, 52), BackgroundColor3 = color, LayoutOrder = order, Parent = menu }, onClick)
+	return Ui.button({ Name = text, Text = text, Size = UDim2.fromOffset(96, 48), BackgroundColor3 = color, LayoutOrder = order, Parent = menu }, onClick)
 end
 
 -- Fenêtre centrale standard avec titre et bouton fermer.

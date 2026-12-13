@@ -145,6 +145,9 @@ local function travel(player: Player, kind: unknown, arg: unknown)
 	elseif kind == "zone" and type(arg) == "number" and Zones.list[arg] then
 		local zone = Zones.list[arg]
 		local profile = PlayerData.get(player)
+		if not profile then
+			return
+		end
 		local cx = Layout.zoneCenterX(arg)
 		if profile and profile.force >= zone.force then
 			local p = Layout.padPosition(arg, 2) + Vector3.new(0, 4, 0)
