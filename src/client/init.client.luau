@@ -1,1 +1,11 @@
-print("Hello world, from client!")
+--!strict
+-- Point d'entrée client : charge chaque contrôleur une fois.
+
+local Controllers = script:WaitForChild("Controllers")
+
+for _, name in { "State", "Hud", "Sfx", "HookController", "Reveal", "Shop", "Odds", "Gates" } do
+	local ok, err = pcall(require, Controllers:WaitForChild(name))
+	if not ok then
+		warn("[Client] Erreur dans", name, err)
+	end
+end
