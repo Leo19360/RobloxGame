@@ -26,6 +26,8 @@ local TrainingService = require(Services.TrainingService)
 local HookShopService = require(Services.HookShopService)
 local RebirthService = require(Services.RebirthService)
 local RaceService = require(Services.RaceService)
+local DailyService = require(Services.DailyService)
+local LeaderboardService = require(Services.LeaderboardService)
 
 CarService.loadKit()
 CarService.loadMeshKit()
@@ -38,6 +40,8 @@ TrainingService.init(WorldBuilder.bases, WorldBuilder.alley)
 HookShopService.init(HookService.isBusy, HookService.stopAuto)
 RebirthService.init(HookService.isIdle, HookService.stopAuto)
 RaceService.init(BaseService.incomeOf)
+DailyService.init(BaseService.incomeOf)
+LeaderboardService.init()
 
 ------------------------------------------------------------------ état envoyé au client
 local dirty: { [Player]: boolean } = {}
@@ -61,6 +65,8 @@ local function sendState(player: Player)
 		hook = profile.hook,
 		hooks = profile.hooks,
 		rebirths = profile.rebirths,
+		daily = DailyService.snapshot(player, profile),
+		gp = profile.gp,
 	})
 end
 
@@ -132,6 +138,7 @@ local function onPlayerAdded(player: Player)
 	player:SetAttribute("CarCount", #profile.cars)
 	TrainingService.onLoaded(player, profile)
 	RebirthService.onLoaded(player, profile)
+	LeaderboardService.onLoaded(player, profile)
 	player:SetAttribute("Loaded", true)
 	BaseService.refresh(player)
 	sendState(player)
@@ -149,6 +156,7 @@ Players.PlayerRemoving:Connect(function(player)
 	HookShopService.onLeave(player)
 	RebirthService.onLeave(player)
 	BaseService.release(player)
+	LeaderboardService.onLeave(player)
 	PlayerDataService.release(player)
 	dirty[player] = nil
 	lastRequest[player] = nil
@@ -195,4 +203,75 @@ if RunService:IsStudio() then
 		return ok, last and last.race.duration, last and #last.race.entries
 	end
 	debugRace.Parent = script
+
+	-- Rétention : avancer l'horloge des récompenses du jour (secondes)
+	local debugDay = Instance.new("BindableFunction")
+	debugDay.Name = "DebugDay"
+	debugDay.OnInvoke = function(seconds: number)
+		DailyService._shift(seconds)
+		for _, p in Players:GetPlayers() do
+			PlayerDataService.changed(p)
+		end
+		return DailyService.today()
+	end
+	debugDay.Parent = script
+
+	-- Tests MCP de l'étape 6 : les commandes Studio ont leur propre copie des modules, on passe par ici
+	local HttpService = game:GetService("HttpService")
+	local fakeStore: any = nil
+	local debugRetention = Instance.new("BindableFunction")
+	debugRetention.Name = "DebugRetention"
+	debugRetention.OnInvoke = function(action: string, player: Player, a: any, b: any)
+		if action == "login" then
+			return DailyService.claimLogin(player)
+		elseif action == "quest" then
+			return DailyService.claimQuest(player, a)
+		elseif action == "bonus" then
+			return DailyService.claimBonus(player)
+		elseif action == "track" then
+			PlayerDataService.track(player, a, b)
+			return true
+		elseif action == "snapshot" then
+			local profile = PlayerDataService.get(player)
+			return profile and DailyService.snapshot(player, profile)
+		elseif action == "profile" then
+			return PlayerDataService.get(player)
+		elseif action == "board" then
+			return LeaderboardService.payload(player)
+		elseif action == "fakeStore" then
+			-- faux DataStore en mémoire (même contrat que UpdateAsync : nil = ne rien écrire)
+			local mem: { [string]: any } = {}
+			local fake = {
+				mem = mem,
+				UpdateAsync = function(_, key: string, fn: (any) -> any)
+					local old = mem[key]
+					local copy = if type(old) == "table" then HttpService:JSONDecode(HttpService:JSONEncode(old)) else old
+					local new = fn(copy)
+					if new ~= nil then
+						mem[key] = HttpService:JSONDecode(HttpService:JSONEncode(new))
+					end
+					return new
+				end,
+			}
+			PlayerDataService._setStore(fake)
+			fakeStore = fake
+			return true
+		elseif action == "fakeSet" then
+			fakeStore.mem["User_" .. player.UserId] = a
+			return true
+		elseif action == "fakeGet" then
+			return fakeStore.mem["User_" .. player.UserId]
+		elseif action == "load" then
+			local t0 = os.clock()
+			local profile = PlayerDataService.load(player)
+			return { profile = profile, canSave = PlayerDataService.isSaving(player), seconds = os.clock() - t0 }
+		elseif action == "save" then
+			return PlayerDataService.save(player, a)
+		elseif action == "realStore" then
+			PlayerDataService._setStore(nil)
+			return true
+		end
+		return nil
+	end
+	debugRetention.Parent = script
 end

@@ -106,6 +106,7 @@ local function updateTraining(player: Player, now: number)
 	if cycle.pulls > session.credited then
 		local tier = TrainingConfig.tier(profile.trainLevel)
 		addForce(player, profile, tier.gain * (cycle.pulls - session.credited))
+		PlayerDataService.track(player, "train", cycle.pulls - session.credited)
 		session.credited = cycle.pulls
 	end
 end

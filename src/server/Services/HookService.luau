@@ -191,11 +191,14 @@ local function finish(player: Player, state: State, choice: string)
 			table.insert(profile.cars, { uid = result.uid, carId = result.carId, t = os.time() })
 			PlayerDataService.changed(player)
 			BaseService.playArrival(player, result.carId)
+			PlayerDataService.track(player, "capture", 1)
 			notify(player, string.format("%s envoyée sur ta base !", result.name), rarity.color)
 		else
 			profile.money += result.value
 			profile.stats.earned += result.value
 			profile.stats.sold += 1
+			PlayerDataService.track(player, "sell", 1)
+			PlayerDataService.track(player, "earn", result.value)
 			PlayerDataService.changed(player)
 			notify(player, string.format("%s vendue %d $", result.name, result.value), rarity.color)
 		end
@@ -234,6 +237,9 @@ local function reveal(player: Player, state: State, zoneIndex: number, luck: num
 	profile.index[car.id] = (profile.index[car.id] or 0) + 1
 	profile.stats.captures += 1
 	local rarity = RarityConfig.byId[car.rarity]
+	if rarity.index >= 3 then
+		PlayerDataService.track(player, "rare", 1)
+	end
 	if rarity.index > profile.stats.best then
 		profile.stats.best = rarity.index
 	end
@@ -405,6 +411,7 @@ function HookService.init()
 				return
 			end
 			profile.tokens -= 1
+			PlayerDataService.track(player, "reroll", 1)
 			if state.autoDecide then
 				pcall(task.cancel, state.autoDecide)
 				state.autoDecide = nil

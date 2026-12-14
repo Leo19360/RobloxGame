@@ -105,6 +105,7 @@ function BaseService.payIncome(player: Player)
 	if income > 0 then
 		profile.money += income
 		profile.stats.earned += income
+		PlayerDataService.track(player, "earn", income)
 		player:SetAttribute("Money", profile.money)
 	end
 end

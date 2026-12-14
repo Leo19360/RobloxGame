@@ -21,6 +21,7 @@ local RaceConfig = require(Shared.Config.RaceConfig)
 local CarConfig = require(Shared.Config.CarConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local EconomyConfig = require(Shared.Config.EconomyConfig)
+local RetentionConfig = require(Shared.Config.RetentionConfig)
 
 local TownData = require(script.Parent.TownData)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -163,6 +164,17 @@ function RaceService.start(greenAt: number): boolean
 				profile.money += money
 				profile.tokens += tokens
 				profile.stats.earned += money
+				profile.gp.races += 1
+				if place <= 3 then
+					profile.gp.podiums += 1
+					profile.gp.points += RetentionConfig.PODIUM_POINTS[place]
+					PlayerDataService.track(player, "podium", 1)
+				end
+				if place == 1 then
+					profile.gp.wins += 1
+				end
+				PlayerDataService.track(player, "race", 1)
+				PlayerDataService.track(player, "earn", money)
 				player:SetAttribute("Money", profile.money)
 				PlayerDataService.changed(player)
 				row.money, row.tokens = money, tokens
