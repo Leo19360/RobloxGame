@@ -10,14 +10,16 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Loader = {}
 
-function Loader.build(): Model
-	local old = ServerStorage:FindFirstChild("TownKit")
+-- name : "TownKit" (blender/townkit.py) ou "HubKit" (blender/hubkit.py)
+function Loader.build(name: string?): Model
+	local kitName = name or "TownKit"
+	local old = ServerStorage:FindFirstChild(kitName)
 	if old then
 		old:Destroy()
 	end
 	local kit = Instance.new("Model")
-	kit.Name = "TownKit"
-	for _, mod in (script.Parent :: any).TownKitPreview:GetChildren() do
+	kit.Name = kitName
+	for _, mod in (script.Parent :: any)[kitName .. "Preview"]:GetChildren() do
 		local data = require(mod) :: any
 		local em = AssetService:CreateEditableMesh()
 		local pos = {}

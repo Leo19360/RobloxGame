@@ -7,7 +7,13 @@
 
 local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Meta = require(ReplicatedStorage:WaitForChild("Shared").Config.TownKitMeta) :: { [string]: { size: Vector3, center: Vector3, tris: number } }
+type MetaT = { [string]: { size: Vector3, center: Vector3, tris: number } }
+local Config = ReplicatedStorage:WaitForChild("Shared").Config
+-- deux kits : la ville (TownKit) et ses bâtiments de jeu (HubKit, blender/hubkit.py)
+local Meta: MetaT = table.clone(require(Config.TownKitMeta) :: MetaT)
+for k, v in require(Config.HubKitMeta) :: MetaT do
+	Meta[k] = v
+end
 
 local TownKit = {}
 
@@ -36,14 +42,32 @@ local SOLID: { [string]: Enum.CollisionFidelity } = {
 	TreeTrunkB = Enum.CollisionFidelity.Box,
 	TreeTrunkC = Enum.CollisionFidelity.Box,
 	LampPost = Enum.CollisionFidelity.Box,
+	-- bâtiments de jeu (HubKit) : murs, marches et arches suivent le maillage
+	Garage_Body = Enum.CollisionFidelity.PreciseConvexDecomposition,
+	Garage_Roof = Enum.CollisionFidelity.Hull,
+	Garage_Door = Enum.CollisionFidelity.Box,
+	Garage_Glass = Enum.CollisionFidelity.Box,
+	Garage_Drum = Enum.CollisionFidelity.Box,
+	Machine_Base = Enum.CollisionFidelity.Box,
+	Machine_Body = Enum.CollisionFidelity.PreciseConvexDecomposition,
+	Machine_Roof = Enum.CollisionFidelity.Hull,
+	Machine_Pad = Enum.CollisionFidelity.Box,
+	Machine_Console = Enum.CollisionFidelity.Box,
+	Portal_Dais = Enum.CollisionFidelity.PreciseConvexDecomposition,
+	Portal_Arch = Enum.CollisionFidelity.PreciseConvexDecomposition,
+	Market_Deck = Enum.CollisionFidelity.Box,
+	Stall_Wood = Enum.CollisionFidelity.PreciseConvexDecomposition,
+	Cart_Body = Enum.CollisionFidelity.Box,
 }
 
 local templates: { [string]: MeshPart } = {}
-local folder = ServerStorage:FindFirstChild("TownKit")
-if folder then
-	for _, d in folder:GetDescendants() do
-		if d:IsA("MeshPart") then
-			templates[d.Name] = d
+for _, name in { "TownKit", "HubKit" } do
+	local folder = ServerStorage:FindFirstChild(name)
+	if folder then
+		for _, d in folder:GetDescendants() do
+			if d:IsA("MeshPart") then
+				templates[d.Name] = d
+			end
 		end
 	end
 end
@@ -61,6 +85,11 @@ end
 
 function TownKit.available(): boolean
 	return templates.WinFrame ~= nil and templates.TreeCrownA ~= nil
+end
+
+-- Bâtiments de jeu en pièces Blender (ServerStorage.HubKit) : sinon WorldBuilder garde les blocs.
+function TownKit.hubAvailable(): boolean
+	return templates.Garage_Body ~= nil and templates.Stall_Wood ~= nil and templates.Portal_Arch ~= nil
 end
 
 -- Pose une pièce : cf = centre de sa boîte (orienté), size = taille finale.

@@ -28,6 +28,7 @@ BLEND = os.path.join(OUT_DIR, "townkit.blend")
 META = os.path.join(OUT_DIR, "townkit_meta.json")
 LUAU = os.path.join(ROOT, "src", "shared", "Config", "TownKitMeta.luau")
 SHEET = os.path.join(ROOT, "assets", "renders", "townkit_sheet.png")
+KIT_NAME, SOURCE = "TownKit", "townkit"
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
 rnd = random.Random(2412)
@@ -774,8 +775,8 @@ def meta_and_export():
     with open(META, "w", encoding="utf-8") as f:
         json.dump(meta, f, indent=1)
     lines = ["--!strict",
-             "-- GÉNÉRÉ par blender/townkit.py : ne pas modifier à la main.",
-             "-- Pièces du kit de la ville (ServerStorage.TownKit) : boîte de chaque MeshPart en studs, axes Roblox,",
+             "-- GÉNÉRÉ par blender/%s.py : ne pas modifier à la main." % SOURCE,
+             "-- Pièces du kit (ServerStorage.%s) : boîte de chaque MeshPart en studs, axes Roblox," % KIT_NAME,
              "-- centre relatif à l'origine de la pièce dans Blender (la façade regarde vers -Z).",
              "local V = Vector3.new",
              "return {"]
@@ -880,8 +881,15 @@ def render_sheet():
     bpy.ops.render.render(write_still=True)
 
 
-build()
-meta_and_export()
-bpy.ops.wm.save_as_mainfile(filepath=BLEND)
-if "--render" in ARGS:
-    render_sheet()
+def main(build_fn):
+    """Construit, exporte (FBX, méta, aperçu Luau), enregistre le .blend, planche si --render.
+    blender/hubkit.py réutilise ce module avec ses propres chemins."""
+    build_fn()
+    meta_and_export()
+    bpy.ops.wm.save_as_mainfile(filepath=BLEND)
+    if "--render" in ARGS:
+        render_sheet()
+
+
+if __name__ == "__main__":
+    main(build)

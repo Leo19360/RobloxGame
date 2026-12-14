@@ -776,11 +776,69 @@ local function frontSign(parent: Instance, p: Vector3, text: string, color: Colo
 	Env.sign(parent, CFrame.lookAt(p, p + V(0, 0, -1)) * CFrame.Angles(0, math.pi, 0), text, color, width)
 end
 
+------------------------------------------------------------------ bâtiments de jeu en pièces Blender
+-- blender/hubkit.py → ServerStorage.HubKit. Chaque pièce se pose par son origine Blender (base,
+-- centre), façade vers -Z. Sans le kit, chaque bâtiment garde sa version en blocs.
+local HUBKIT = TownKit.hubAvailable()
+local GLASS_FLAG, NEON_FLAG = 2, 1
+
+local function hp(f: Instance, piece: string, cf: CFrame, color: Color3, flags: number?, scale: number?): MeshPart?
+	return TownKit.at(f, piece, cf, Vector3.one * (scale or 1), color, flags)
+end
+
+-- Texte sur une plaque invisible (enseigne d'un bâtiment du kit)
+local function signText(f: Instance, cf: CFrame, size: Vector3, str: string, color: Color3)
+	local p = Env.deco(f, size, cf, color, Enum.Material.SmoothPlastic)
+	p.Transparency = 1
+	p.CastShadow = false
+	local g = Instance.new("SurfaceGui")
+	g.Face = Enum.NormalId.Front
+	g.CanvasSize = Vector2.new(size.X * 30, size.Y * 30)
+	g.LightInfluence = 0.2
+	g.Parent = p
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.Size = UDim2.fromScale(0.92, 0.84)
+	t.Position = UDim2.fromScale(0.04, 0.08)
+	t.Font = Enum.Font.FredokaOne
+	t.TextScaled = true
+	t.Text = str
+	t.TextColor3 = color
+	t.Parent = g
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.Color = C(30, 30, 40)
+	stroke.Parent = t
+end
+
+local function garageBuilding(f: Instance, cf: CFrame)
+	local orange = C(240, 140, 50)
+	hp(f, "Garage_Body", cf, C(238, 234, 226))
+	hp(f, "Garage_Roof", cf, C(70, 74, 88))
+	hp(f, "Garage_Trim", cf, orange)
+	hp(f, "Garage_Door", cf, C(156, 160, 172))
+	hp(f, "Garage_Frame", cf, DARK)
+	hp(f, "Garage_Glass", cf, C(170, 210, 240), GLASS_FLAG)
+	signText(f, cf * CFrame.new(-6, 17, -14.35), V(17, 2.8, 0.2), "GARAGE", C(255, 255, 255))
+	-- lampes au-dessus de la porte, fûts d'huile sur le côté
+	for _, lx in { -12, -1 } do
+		local l = Env.deco(f, V(1.6, 0.5, 1), cf * CFrame.new(lx, 12.2, -13.8), C(255, 240, 200), Enum.Material.Neon)
+		l.CastShadow = false
+	end
+	for i, dz in { 2, 5 } do
+		hp(f, "Garage_Drum", cf * CFrame.new(20.6, 0, dz), if i == 1 then C(220, 60, 50) else C(60, 120, 220))
+	end
+end
+
 -- Garage d'exposition : bâtiment du kit, Inferno GT (collection, zone 3) sur une plaque tournante, pneus
 local function showGarage(hub: Instance, x: number): Model
 	local f = Env.model(hub, "ShowGarage")
 	local cf = CFrame.lookAt(V(x, 0, ROW_Z + 14), V(x, 0, ROW_Z - 100))
-	kit(f, "Garage", cf, 1.5, { collide = true }, C(240, 140, 50))
+	if HUBKIT then
+		garageBuilding(f, cf)
+	else
+		kit(f, "Garage", cf, 1.5, { collide = true }, C(240, 140, 50))
+	end
 	local disc = cf * CFrame.new(0, 0, -26)
 	Env.part(f, V(1, 22, 22), disc * CFrame.new(0, 0.5, 0) * CFrame.Angles(0, 0, math.rad(90)), C(70, 74, 88), Enum.Material.Metal, { Shape = Enum.PartType.Cylinder })
 	Env.deco(f, V(1.1, 23, 23), disc * CFrame.new(0, 0.45, 0) * CFrame.Angles(0, 0, math.rad(90)), C(255, 190, 40), Enum.Material.Neon, Enum.PartType.Cylinder).CastShadow = false
@@ -799,9 +857,41 @@ local function showGarage(hub: Instance, x: number): Model
 end
 
 -- Machine : corps en blocs, tuyaux rouge et bleu vers deux plateaux lumineux, console
+local function machineKit(f: Instance, x: number, z: number)
+	local o = CFrame.new(x, 0, z)
+	hp(f, "Machine_Base", o, C(150, 154, 166))
+	hp(f, "Machine_Body", o, C(120, 124, 136))
+	hp(f, "Machine_Roof", o, DARK)
+	hp(f, "Machine_Metal", o, C(84, 88, 100))
+	hp(f, "Machine_PipeRed", o, C(235, 70, 70))
+	hp(f, "Machine_PipeBlue", o, C(70, 150, 255))
+	local scr = Env.deco(f, V(8.4, 3.2, 0.2), o * CFrame.new(0, 10, -0.45), C(80, 255, 200), Enum.Material.Neon)
+	scr.CastShadow = false
+	for _, sd in { -1, 1 } do
+		local pc = o * CFrame.new(sd * 9, 1, -9)
+		hp(f, "Machine_Pad", pc, C(56, 60, 72))
+		local pad = Env.deco(f, V(0.25, 8.2, 8.2), pc * CFrame.new(0, 1.0, 0) * CFrame.Angles(0, 0, math.rad(90)), C(100, 210, 255), Enum.Material.Neon, Enum.PartType.Cylinder)
+		pad.CastShadow = false
+		if sd > 0 then
+			glowLight(pad, C(100, 210, 255), 14, 1.2)
+		end
+	end
+	local cc = o * CFrame.new(-16, 1, -4)
+	hp(f, "Machine_Console", cc, C(90, 94, 112))
+	Env.deco(f, V(3.4, 0.12, 1.7), cc * CFrame.new(0, 4.62, 0.55) * CFrame.Angles(math.rad(-17.4), 0, 0), C(80, 255, 170), Enum.Material.Neon).CastShadow = false
+	for i, bx in { -1.2, 0, 1.2 } do
+		Env.deco(f, V(0.4, 0.2, 0.4), cc * CFrame.new(bx, 4.05, -1.0), ({ C(255, 80, 80), C(255, 210, 60), C(90, 230, 120) })[i], Enum.Material.Neon).CastShadow = false
+	end
+	frontSign(f, V(x + 20, 0.3, ROW_Z - 23), "ATELIER", C(90, 200, 255), 14)
+end
+
 local function machine(hub: Instance, x: number): Model
 	local f = Env.model(hub, "Machine")
 	local z = ROW_Z
+	if HUBKIT then
+		machineKit(f, x, z)
+		return f
+	end
 	B(f, V(36, 1, 30), CFrame.new(x, 0.5, z), C(150, 154, 166))
 	B(f, V(16, 14, 12), CFrame.new(x, 8, z + 6), C(120, 124, 136), { sides = true })
 	B(f, V(12, 4, 9), CFrame.new(x, 17, z + 6), DARK)
@@ -833,17 +923,32 @@ end
 local function portal(hub: Instance, x: number): Model
 	local f = Env.model(hub, "Portal")
 	local z = ROW_Z
-	for i = 0, 2 do
-		B(f, V(32 - i * 6, 1, 24 - i * 4), CFrame.new(x, 0.5 + i, z + i), STONE)
-	end
 	local cf = CFrame.new(x, 3, z + 3)
-	for _, sd in { -1, 1 } do
-		B(f, V(4, 18, 4), cf * CFrame.new(sd * 10, 9, 0), C(170, 164, 150), { sides = true })
-		B(f, V(6, 2, 6), cf * CFrame.new(sd * 10, 1, 0), C(150, 144, 132))
-		Env.deco(f, V(1, 1, 1), cf * CFrame.new(sd * 10, 14, -2.1), C(190, 120, 255), Enum.Material.Neon)
+	if HUBKIT then
+		local o = CFrame.new(x, 0, z)
+		hp(f, "Portal_Dais", o, STONE)
+		hp(f, "Portal_Arch", o, C(214, 206, 190))
+		hp(f, "Portal_Trim", o, C(176, 168, 152))
+		local ring = hp(f, "Portal_Ring", o, C(180, 120, 255), NEON_FLAG)
+		if ring then
+			ring.CastShadow = false
+		end
+		for _, sd in { -1, 1 } do
+			hp(f, "Portal_Gem", CFrame.new(x + sd * 11, 13.1, z + 1.2), C(190, 120, 255), NEON_FLAG)
+		end
+		hp(f, "Portal_Gem", CFrame.new(x, 22.9, z + 0.8), C(170, 110, 255), NEON_FLAG, 1.4)
+	else
+		for i = 0, 2 do
+			B(f, V(32 - i * 6, 1, 24 - i * 4), CFrame.new(x, 0.5 + i, z + i), STONE)
+		end
+		for _, sd in { -1, 1 } do
+			B(f, V(4, 18, 4), cf * CFrame.new(sd * 10, 9, 0), C(170, 164, 150), { sides = true })
+			B(f, V(6, 2, 6), cf * CFrame.new(sd * 10, 1, 0), C(150, 144, 132))
+			Env.deco(f, V(1, 1, 1), cf * CFrame.new(sd * 10, 14, -2.1), C(190, 120, 255), Enum.Material.Neon)
+		end
+		B(f, V(26, 4, 5), cf * CFrame.new(0, 20, 0), C(170, 164, 150), { sides = true })
+		Env.deco(f, V(4, 4, 5.4), cf * CFrame.new(0, 20, 0), C(170, 110, 255), Enum.Material.Neon)
 	end
-	B(f, V(26, 4, 5), cf * CFrame.new(0, 20, 0), C(170, 164, 150), { sides = true })
-	Env.deco(f, V(4, 4, 5.4), cf * CFrame.new(0, 20, 0), C(170, 110, 255), Enum.Material.Neon)
 	local vortex = Env.deco(f, V(1, 16, 16), cf * CFrame.new(0, 10, 0) * CFrame.Angles(0, math.rad(90), 0), C(130, 80, 255), Enum.Material.Neon, Enum.PartType.Cylinder)
 	vortex.Name = "Vortex"
 	vortex.CastShadow = false
@@ -863,9 +968,22 @@ end
 local function market(hub: Instance, x: number): Model
 	local f = Env.model(hub, "Market")
 	local z = ROW_Z
+	local goods = { C(255, 120, 90), C(255, 210, 80), C(120, 220, 120), C(120, 170, 255) }
+	if HUBKIT then
+		hp(f, "Market_Deck", CFrame.new(x, 0, z), C(176, 126, 84))
+		for i, dx in { -14, 0, 14 } do
+			local o = CFrame.new(x + dx, 1, z + (if i == 2 then 4 else -2))
+			hp(f, "Stall_Wood", o, C(150, 100, 60))
+			hp(f, "Stall_CanvasA", o, if i == 2 then C(90, 170, 225) else C(230, 80, 70))
+			hp(f, "Stall_CanvasB", o, C(250, 250, 250))
+			hp(f, "Stall_Crates", o, C(120, 80, 50))
+			hp(f, "Stall_Goods", o, goods[i % #goods + 1])
+		end
+		frontSign(f, V(x + 20, 0.3, ROW_Z - 23), "MARCHÉ", C(90, 170, 225), 14)
+		return f
+	end
 	B(f, V(44, 1, 28), CFrame.new(x, 0.5, z), C(176, 126, 84))
 	local roofs = { C(245, 225, 170), C(90, 170, 225), C(245, 225, 170) }
-	local goods = { C(255, 120, 90), C(255, 210, 80), C(120, 220, 120), C(120, 170, 255) }
 	for i, dx in { -14, 0, 14 } do
 		local cx, cz = x + dx, z + (if i == 2 then 4 else -2)
 		B(f, V(10, 3, 3), CFrame.new(cx, 2.5, cz - 3.5), C(150, 100, 60))
@@ -889,6 +1007,15 @@ end
 
 -- Chariot de glaces (près de la fontaine du parc)
 local function iceCreamCart(f: Instance, cf: CFrame)
+	if HUBKIT then
+		hp(f, "Cart_Body", cf, C(250, 250, 250))
+		hp(f, "Cart_Metal", cf, C(150, 154, 166))
+		hp(f, "Cart_ParasolA", cf, C(255, 140, 180))
+		hp(f, "Cart_ParasolB", cf, C(250, 250, 250))
+		hp(f, "Cart_Cones", cf, C(222, 160, 90))
+		hp(f, "Cart_Scoops", cf, C(255, 190, 210))
+		return
+	end
 	B(f, V(6, 3, 3), cf * CFrame.new(0, 2.4, 0), C(250, 250, 250))
 	B(f, V(6.2, 0.6, 3.2), cf * CFrame.new(0, 1.1, 0), C(255, 140, 180))
 	for _, x in { -2, 2 } do
