@@ -1,5 +1,5 @@
 --!strict
--- Panneaux de l'étape 6 (index, quêtes, classements) : un bouton à droite de l'écran, un panneau centré
+-- Panneaux de l'étape 6 (index, quêtes, classements) : un bouton dans la 2e colonne à gauche, un panneau centré
 -- avec titre et bouton X, petite animation d'ouverture. Un seul de ces panneaux ouvert à la fois.
 
 local TweenService = game:GetService("TweenService")
@@ -24,9 +24,9 @@ export type Handle = {
 
 local all: { Handle } = {}
 
--- slot : rang du bouton dans la colonne de droite (0 = le plus haut)
+-- slot : rang du bouton dans la 2e colonne à gauche, à côté de CROCHETS / RENAISSANCE (0 = le plus haut)
 function Panel.create(name: string, title: string, buttonText: string, color: Color3, size: Vector2, slot: number): Handle
-	local button = Ui.button({ Name = name .. "Button", Text = buttonText, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.58, 130 + 56 * slot), Size = UDim2.fromOffset(150, 48), BackgroundColor3 = color, Parent = gui }, function() end)
+	local button = Ui.button({ Name = name .. "Button", Text = buttonText, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 170, 0.58, 130 + 56 * slot), Size = UDim2.fromOffset(150, 48), BackgroundColor3 = color, Parent = gui }, function() end)
 	local panel = Ui.panel({ Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(size.X, size.Y), BackgroundColor3 = Ui.DARK, Visible = false, ZIndex = 40, Parent = gui })
 	local stroke = panel:FindFirstChildOfClass("UIStroke") :: UIStroke
 	stroke.Color = color
