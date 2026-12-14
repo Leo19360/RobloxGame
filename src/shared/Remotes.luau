@@ -3,13 +3,13 @@
 -- Client -> serveur : Launch ("start" / "release"), Decide ("keep" / "sell"), Travel, State (demande),
 --                    Train ("upgrade" : palier suivant du tir à la corde), Hooks ("buy" / "equip", id),
 --                    Rebirth ("rebirth")
--- Serveur -> client : State (profil), Hook (étapes du crochet du joueur), Rebirth (renaissance faite), HookFx (effets du crochet
+-- Serveur -> client : State (profil), Race (Grand Prix : announce / start / results / clear), Hook (étapes du crochet du joueur), Rebirth (renaissance faite), HookFx (effets du crochet
 --                     de tous les joueurs), Notify (messages)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local NAMES = { "Launch", "Decide", "Travel", "State", "Hook", "HookFx", "Notify", "Train", "Hooks", "Rebirth" }
+local NAMES = { "Launch", "Decide", "Travel", "State", "Hook", "HookFx", "Notify", "Train", "Hooks", "Rebirth", "Race" }
 
 local folder: Folder
 if RunService:IsServer() then

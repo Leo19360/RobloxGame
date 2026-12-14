@@ -77,6 +77,17 @@ Economy.TOKEN_EVERY = 8 -- un jeton offert toutes les N voitures récupérées
 Economy.REROLL_LUCK = 5 -- multiplicateur de chance d'une relance
 Economy.CAR_LIMIT = 200 -- voitures possédées au maximum
 
+-- Grand Prix de la ville (étape 5) : gros bonus pour le podium, petit bonus pour les autres.
+-- Argent = max(MIN, SECONDS × revenu passif du joueur) : le bonus suit la progression.
+Economy.GRAND_PRIX = {
+	PODIUM = {
+		{ seconds = 600, min = 25000, tokens = 3 }, -- 1er : 10 min de revenu
+		{ seconds = 400, min = 15000, tokens = 2 },
+		{ seconds = 250, min = 10000, tokens = 1 },
+	},
+	OTHERS = { seconds = 60, min = 2500, tokens = 0 },
+}
+
 -- Récompenses ponctuelles
 Economy.SECRET_ISLET = 2500 -- coffre de l'îlot secret (une fois)
 

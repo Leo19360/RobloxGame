@@ -1,0 +1,29 @@
+--!strict
+-- Grand Prix de la ville (étape 5) : course AUTOMATIQUE sur le circuit urbain (TownData.circuit).
+-- Pendant l'événement, la meilleure voiture de chaque joueur (la plus chère de sa collection) est
+-- choisie et court seule contre les autres. Le serveur tire la course à l'avance (temps de chaque tour),
+-- les clients la rejouent : personne ne peut tricher. Les 3 premiers gagnent un gros bonus, les autres
+-- un petit (montants dans EconomyConfig.GRAND_PRIX).
+
+local RaceConfig = {
+	-- Planning (heure du serveur)
+	INTERVAL = 10 * 60, -- un Grand Prix toutes les 10 minutes
+	ANNOUNCE = 60, -- annonce « Grand Prix dans 1 min » avant le départ
+	MAX_CARS = 6, -- une voiture par case de la grille
+	MIN_CARS = 4, -- des pilotes de la ville complètent la grille jusqu'à ce nombre
+	LAPS = 3,
+	COUNTDOWN = 4, -- secondes de feux (3 rouges puis vert)
+	RESULTS_TIME = 12, -- secondes d'affichage du podium après l'arrivée du dernier
+
+	-- Vitesse moyenne d'une voiture sur un tour (studs/s) : BASE + PER_RARITY × (rang de rareté − 1),
+	-- puis × (1 ± VARIANCE) tirée à chaque tour. Une voiture plus rare gagne souvent, pas toujours.
+	BASE_SPEED = 62,
+	PER_RARITY = 2.5, -- testé sur 2 000 courses : la voiture la plus rare gagne ~63 % du temps
+	VARIANCE = 0.12,
+	START_STAGGER = 0.15, -- secondes d'écart au départ entre deux cases de la grille
+
+	-- Pilotes de la ville (complètent la grille, ne gagnent rien)
+	BOT_NAMES = { "Gégé la Dépanneuse", "Mamie Turbo", "Le Baron du Port", "Nina Nitro", "Capitaine Pneu", "Rico Rallye" },
+}
+
+return RaceConfig

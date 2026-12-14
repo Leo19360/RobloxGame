@@ -1,0 +1,215 @@
+--!strict
+-- Grand Prix de la ville (étape 5), côté serveur : course automatique.
+-- Toutes les RaceConfig.INTERVAL secondes (heure du serveur) :
+--   1) annonce ANNOUNCE secondes avant ;
+--   2) au départ, la meilleure voiture de chaque joueur présent est choisie (la plus chère qu'il possède),
+--      des pilotes de la ville complètent la grille jusqu'à MIN_CARS, la position sur la grille est tirée
+--      au sort ; le serveur tire la vitesse de chaque voiture à chaque tour (Shared/Race), ce qui fixe
+--      le classement ; tous les clients reçoivent la course et la rejouent ;
+--   3) à l'arrivée du dernier, les récompenses sont versées (EconomyConfig.GRAND_PRIX) et le podium est
+--      envoyé à tous.
+-- Le client n'envoie rien : il n'y a rien à tricher.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Remotes = require(Shared.Remotes)
+local Race = require(Shared.Race)
+local RaceConfig = require(Shared.Config.RaceConfig)
+local CarConfig = require(Shared.Config.CarConfig)
+local RarityConfig = require(Shared.Config.RarityConfig)
+local EconomyConfig = require(Shared.Config.EconomyConfig)
+
+local TownData = require(script.Parent.TownData)
+local PlayerDataService = require(script.Parent.PlayerDataService)
+
+local RaceService = {}
+
+local circuit = TownData.circuit
+local path = Race.path(circuit.points)
+local random = Random.new()
+local incomeOf: (PlayerDataService.Profile) -> number = function()
+	return 0
+end
+
+-- Cases de la grille : distance derrière la ligne et décalage latéral (voie) de chacune.
+local GRID: { { s0: number, lane: number } } = {}
+do
+	local start = circuit.start
+	local dir = (circuit.points[2] - circuit.points[1]).Unit
+	local right = Vector3.new(-dir.Z, 0, dir.X)
+	for i, p in circuit.grid do
+		local d = p - start
+		GRID[i] = { s0 = d:Dot(dir), lane = d:Dot(right) }
+	end
+end
+RaceService.GRID = GRID
+RaceService.path = path
+
+local running = false
+RaceService.last = nil :: any
+
+-- Meilleure voiture d'un joueur (la plus chère), ou nil.
+function RaceService.bestCar(profile: PlayerDataService.Profile): string?
+	local best, bestValue = nil, -1
+	for _, owned in profile.cars do
+		local car = CarConfig.byId[owned.carId]
+		if car and car.value > bestValue then
+			best, bestValue = car.id, car.value
+		end
+	end
+	return best
+end
+
+-- Voiture d'un pilote de la ville : même rareté que la meilleure voiture en course, ou une en dessous.
+local function botCar(topRank: number): string
+	local options = {}
+	for _, car in CarConfig.list do
+		local rank = RarityConfig.byId[car.rarity].index
+		if car.zone > 0 and rank <= topRank and rank >= topRank - 1 then
+			table.insert(options, car.id)
+		end
+	end
+	if #options == 0 then
+		return CarConfig.list[1].id
+	end
+	return options[random:NextInteger(1, #options)]
+end
+
+local function reward(place: number?, profile: PlayerDataService.Profile): (number, number)
+	local rule = (place and EconomyConfig.GRAND_PRIX.PODIUM[place]) or EconomyConfig.GRAND_PRIX.OTHERS
+	local money = math.max(rule.min, math.floor(rule.seconds * incomeOf(profile)))
+	return money, rule.tokens
+end
+
+-- Lance un Grand Prix dont le feu vert est à `greenAt` (heure du serveur). Renvoie false s'il n'y a
+-- aucun joueur avec une voiture.
+function RaceService.start(greenAt: number): boolean
+	if running then
+		return false
+	end
+	local entries: { Race.Entry } = {}
+	for _, player in Players:GetPlayers() do
+		local profile = PlayerDataService.get(player)
+		local carId = profile and RaceService.bestCar(profile)
+		if carId and #entries < RaceConfig.MAX_CARS then
+			table.insert(entries, { id = "u" .. player.UserId, userId = player.UserId, name = player.DisplayName, carId = carId, slot = 0, s0 = 0, delay = 0, speeds = {} })
+		end
+	end
+	if #entries == 0 then
+		return false
+	end
+	local topRank = 1
+	for _, e in entries do
+		topRank = math.max(topRank, RarityConfig.byId[CarConfig.byId[e.carId].rarity].index)
+	end
+	local names = table.clone(RaceConfig.BOT_NAMES)
+	while #entries < RaceConfig.MIN_CARS and #names > 0 do
+		local name = table.remove(names, random:NextInteger(1, #names)) :: string
+		table.insert(entries, { id = "bot" .. #entries, name = name, carId = botCar(topRank), slot = 0, s0 = 0, delay = 0, speeds = {} })
+	end
+	-- grille tirée au sort
+	local slots = {}
+	for i = 1, #entries do
+		slots[i] = i
+	end
+	for i = #slots, 2, -1 do
+		local j = random:NextInteger(1, i)
+		slots[i], slots[j] = slots[j], slots[i]
+	end
+	local finishes: { [string]: number } = {}
+	for i, e in entries do
+		e.slot = slots[i]
+		e.s0 = GRID[e.slot].s0
+		e.delay = (e.slot - 1) * RaceConfig.START_STAGGER
+		e.speeds = Race.draw(random, e.carId)
+		finishes[e.id] = Race.finishTime(Race.timeline(e, path.length))
+	end
+	local ranking = table.clone(entries)
+	table.sort(ranking, function(a, b)
+		return finishes[a.id] < finishes[b.id]
+	end)
+	local lastFinish = 0
+	for _, t in finishes do
+		lastFinish = math.max(lastFinish, t)
+	end
+
+	running = true
+	local race = {
+		greenAt = greenAt,
+		laps = RaceConfig.LAPS,
+		countdown = RaceConfig.COUNTDOWN,
+		entries = entries,
+		lanes = {} :: { number },
+		finishes = finishes,
+		duration = lastFinish,
+	}
+	for i, g in GRID do
+		race.lanes[i] = g.lane
+	end
+	RaceService.last = { race = race, ranking = ranking }
+	Remotes.Race:FireAllClients({ phase = "start", race = race, points = circuit.points })
+
+	task.delay(math.max(0, greenAt - Workspace:GetServerTimeNow()) + lastFinish + 1, function()
+		local results = {}
+		for place, e in ranking do
+			local row = { place = place, name = e.name, carId = e.carId, id = e.id, time = finishes[e.id], money = 0, tokens = 0 }
+			local player = e.userId and Players:GetPlayerByUserId(e.userId)
+			local profile = player and PlayerDataService.get(player)
+			if player and profile then
+				local money, tokens = reward(if place <= 3 then place else nil, profile)
+				profile.money += money
+				profile.tokens += tokens
+				profile.stats.earned += money
+				player:SetAttribute("Money", profile.money)
+				PlayerDataService.changed(player)
+				row.money, row.tokens = money, tokens
+			end
+			table.insert(results, row)
+		end
+		RaceService.last.results = results
+		Remotes.Race:FireAllClients({ phase = "results", results = results })
+		task.wait(RaceConfig.RESULTS_TIME)
+		Remotes.Race:FireAllClients({ phase = "clear" })
+		running = false
+	end)
+	return true
+end
+
+function RaceService.isRunning(): boolean
+	return running
+end
+
+function RaceService.init(income: (PlayerDataService.Profile) -> number)
+	incomeOf = income
+	-- Planning : un Grand Prix à chaque multiple de INTERVAL (heure du serveur).
+	task.spawn(function()
+		while true do
+			local now = Workspace:GetServerTimeNow()
+			local startAt = (math.floor(now / RaceConfig.INTERVAL) + 1) * RaceConfig.INTERVAL
+			local announceAt = startAt - RaceConfig.ANNOUNCE
+			if now < announceAt then
+				task.wait(announceAt - now)
+				Remotes.Race:FireAllClients({ phase = "announce", startAt = startAt })
+			end
+			task.wait(math.max(0, startAt - Workspace:GetServerTimeNow()))
+			RaceService.start(startAt + RaceConfig.COUNTDOWN)
+			task.wait(1)
+		end
+	end)
+	-- un joueur qui arrive pendant une course la voit aussi
+	Players.PlayerAdded:Connect(function(player)
+		local last = RaceService.last
+		if running and last then
+			task.delay(3, function()
+				if player.Parent then
+					Remotes.Race:FireClient(player, { phase = "start", race = last.race, points = circuit.points })
+				end
+			end)
+		end
+	end)
+end
+
+return RaceService

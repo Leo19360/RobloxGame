@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.Remotes)
 local WorldLayout = require(Shared.WorldLayout)
 local CarConfig = require(Shared.Config.CarConfig)
+local RaceConfig = require(Shared.Config.RaceConfig)
 
 local Services = script:WaitForChild("Services")
 local PlayerDataService = require(Services.PlayerDataService)
@@ -24,6 +25,7 @@ local SecretService = require(Services.SecretService)
 local TrainingService = require(Services.TrainingService)
 local HookShopService = require(Services.HookShopService)
 local RebirthService = require(Services.RebirthService)
+local RaceService = require(Services.RaceService)
 
 CarService.loadKit()
 CarService.loadMeshKit()
@@ -35,6 +37,7 @@ SecretService.init(WorldBuilder.map)
 TrainingService.init(WorldBuilder.bases, WorldBuilder.alley)
 HookShopService.init(HookService.isBusy, HookService.stopAuto)
 RebirthService.init(HookService.isIdle, HookService.stopAuto)
+RaceService.init(BaseService.incomeOf)
 
 ------------------------------------------------------------------ état envoyé au client
 local dirty: { [Player]: boolean } = {}
@@ -182,4 +185,14 @@ if RunService:IsStudio() then
 		return { luck = HookService.luckFor(player), money = profile.money }
 	end
 	debugGrant.Parent = script
+
+	-- Grand Prix : lancer une course tout de suite (feu vert dans RaceConfig.COUNTDOWN secondes)
+	local debugRace = Instance.new("BindableFunction")
+	debugRace.Name = "DebugRace"
+	debugRace.OnInvoke = function()
+		local ok = RaceService.start(workspace:GetServerTimeNow() + RaceConfig.COUNTDOWN)
+		local last = RaceService.last
+		return ok, last and last.race.duration, last and #last.race.entries
+	end
+	debugRace.Parent = script
 end
