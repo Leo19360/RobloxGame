@@ -7,6 +7,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local HookConfig = require(Shared.Config.HookConfig)
@@ -15,6 +16,7 @@ local Ui = require(script.Parent.Ui)
 local UI = require(script.Parent.UIController)
 local State = require(script.Parent.State)
 local Sfx = require(script.Parent.Sfx)
+local HookArt = require(script.Parent.HookArt)
 
 local player = Players.LocalPlayer
 local gui = UI.gui :: ScreenGui
@@ -197,6 +199,38 @@ State.observe(function(data)
 end)
 player:GetAttributeChangedSignal("Money"):Connect(refresh)
 refresh()
+
+------------------------------------------------------------------ aperçu 3D (étape 2.10)
+local viewport = Ui.new("ViewportFrame", { Name = "View", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Ambient = Color3.fromRGB(150, 150, 165), LightColor = Color3.fromRGB(255, 245, 230), LightDirection = Vector3.new(-1, -1.2, -0.8), ZIndex = 43, Parent = preview }) :: ViewportFrame
+local viewCamera = Instance.new("Camera")
+viewCamera.FieldOfView = 30
+viewCamera.Parent = viewport
+viewport.CurrentCamera = viewCamera
+local shown: Model? = nil
+local spin = 0
+local pivotOffset = Vector3.zero
+
+Shop.onSelect = function(hook: HookConfig.Hook)
+	if shown then
+		shown:Destroy()
+	end
+	local model = HookArt.build(hook.id)
+	local cf, size = model:GetBoundingBox()
+	pivotOffset = cf.Position
+	model.Parent = viewport
+	shown = model
+	local dist = (math.max(size.X, size.Y, size.Z) * 0.5) / math.tan(math.rad(viewCamera.FieldOfView / 2)) * 1.25
+	viewCamera.CFrame = CFrame.lookAt(Vector3.new(0, 0, dist), Vector3.zero)
+end
+
+RunService.RenderStepped:Connect(function(dt)
+	local model = shown
+	if not model or not panel.Visible then
+		return
+	end
+	spin += dt * 0.9
+	model:PivotTo(CFrame.Angles(0, spin, 0) * CFrame.new(-pivotOffset))
+end)
 
 Shop.panel = panel
 Shop.openButton = openButton
