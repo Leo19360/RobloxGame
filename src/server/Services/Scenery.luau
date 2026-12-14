@@ -79,7 +79,7 @@ function Scenery.loadKit()
 	end
 	for _, d in (model :: Instance):GetDescendants() do
 		if d:IsA("MeshPart") then
-			for _, name in { "Tree_Round", "Tree_Tall", "Tree_Flat", "Tree_Pine", "Bush", "Rock", "Fence", "Stall" } do
+			for _, name in { "Tree_Round", "Tree_Tall", "Tree_Flat", "Tree_Pine", "Tree_Pink", "Tree_Orange", "Bush", "Rock", "Flowers", "Mushroom", "Fence", "Stall", "Cliff_A", "Cliff_B", "Cliff_C" } do
 				if string.find(d.Name, name, 1, true) then
 					d.Anchored = true
 					d.CanCollide = false
@@ -118,8 +118,47 @@ end
 
 local SIDES = { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
 
--- Bloc de terre surmonté d'herbe, avec des « gouttes » d'herbe qui pendent sur les bords.
+local CLIFFS = { "Cliff_A", "Cliff_B", "Cliff_C" }
+
+-- Mur de falaise Blender (damier de terre + bord d'herbe) le long de a→b, face vers `outward`.
+local function cliffWall(parent: Instance, a: Vector3, b: Vector3, height: number, outward: Vector3)
+	local t = templates.Cliff_A
+	if not t then
+		return
+	end
+	local s = height / t.Size.Y
+	local seg = t.Size.X * s
+	local len = (b - a).Magnitude
+	local n = math.max(1, math.ceil(len / seg - 0.05))
+	local stretch = len / (n * seg)
+	local dir = (b - a).Unit
+	for i = 0, n - 1 do
+		local tpl = templates[CLIFFS[random:NextInteger(1, #CLIFFS)]] or t
+		local w = tpl:Clone()
+		w.Size = Vector3.new(tpl.Size.X * s * stretch, tpl.Size.Y * s, tpl.Size.Z * s)
+		local p = a + dir * (len * (i + 0.5) / n) + Vector3.new(0, height / 2, 0) - outward * (w.Size.Z / 2 - 2 * s)
+		w.CFrame = CFrame.lookAt(p, p + outward)
+		w.CanCollide = false
+		w.Parent = parent
+	end
+end
+
+-- Bloc de terre surmonté d'herbe. Avec le kit Blender, les côtés sont habillés de murs de falaise ;
+-- sinon des « gouttes » d'herbe pendent sur les bords.
 function Scenery.grassBlock(parent: Instance, center: Vector3, size: Vector3, drips: boolean?)
+	if templates.Cliff_A then
+		local base = center - Vector3.new(0, size.Y / 2, 0)
+		local hx, hz = size.X / 2, size.Z / 2
+		local dirt = part(parent, { Name = "Cliff", Size = size - Vector3.new(1, 0.4, 1), CFrame = CFrame.new(center - Vector3.new(0, 0.2, 0)), Color = Art.DIRT })
+		dirt.CastShadow = false
+		local top = part(parent, { Name = "CliffTop", Size = Vector3.new(size.X - 1, 1, size.Z - 1), CFrame = CFrame.new(center + Vector3.new(0, size.Y / 2 - 0.6, 0)) })
+		Scenery.texture(top, Art.GRASS_TOP)
+		cliffWall(parent, base + Vector3.new(-hx, 0, -hz), base + Vector3.new(hx, 0, -hz), size.Y, Vector3.new(0, 0, -1))
+		cliffWall(parent, base + Vector3.new(hx, 0, hz), base + Vector3.new(-hx, 0, hz), size.Y, Vector3.new(0, 0, 1))
+		cliffWall(parent, base + Vector3.new(-hx, 0, hz), base + Vector3.new(-hx, 0, -hz), size.Y, Vector3.new(-1, 0, 0))
+		cliffWall(parent, base + Vector3.new(hx, 0, -hz), base + Vector3.new(hx, 0, hz), size.Y, Vector3.new(1, 0, 0))
+		return top
+	end
 	local dirt = part(parent, { Name = "Cliff", Size = size - Vector3.new(0, 2, 0), CFrame = CFrame.new(center - Vector3.new(0, 1, 0)) })
 	Scenery.texture(dirt, Art.DIRT, true, SIDES)
 	local top = part(parent, { Name = "CliffTop", Size = Vector3.new(size.X + 1, 2, size.Z + 1), CFrame = CFrame.new(center + Vector3.new(0, size.Y / 2 - 1, 0)) })
@@ -192,7 +231,7 @@ function Scenery.prop(parent: Instance, name: string, cf: CFrame, scale: number?
 	return m
 end
 
-local TREES = { "Tree_Round", "Tree_Round", "Tree_Tall", "Tree_Flat", "Tree_Pine" }
+local TREES = { "Tree_Round", "Tree_Round", "Tree_Round", "Tree_Tall", "Tree_Tall", "Tree_Flat", "Tree_Pine", "Tree_Pine", "Tree_Pink", "Tree_Orange" }
 function Scenery.randomTree(parent: Instance, pos: Vector3, scaleMin: number?, scaleMax: number?)
 	local name = TREES[random:NextInteger(1, #TREES)]
 	local s = random:NextNumber(scaleMin or 0.9, scaleMax or 1.3)

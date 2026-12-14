@@ -423,15 +423,20 @@ local function buildScenery(map: Folder)
 	end
 
 	-- Prairie du hub : arbres, buissons et rochers hors des chemins
-	for _ = 1, 140 do
+	for _ = 1, 240 do
 		local x = random:NextNumber(BOUNDS.minX + 10, BOUNDS.maxX - 10)
 		local z = random:NextNumber(-40, 100)
 		if math.abs(x) > 75 or z > 70 then
 			local r = random:NextNumber()
 			local pos = Vector3.new(x, 0, z)
-			if r < 0.3 then
-				Scenery.randomTree(folder, pos, 0.8, 1.2)
-			elseif r < 0.75 then
+			local spin = CFrame.Angles(0, math.rad(90 * random:NextInteger(0, 3)), 0)
+			if r < 0.22 then
+				Scenery.randomTree(folder, pos, 0.9, 1.3)
+			elseif r < 0.45 then
+				Scenery.prop(folder, "Flowers", CFrame.new(pos) * spin, random:NextNumber(0.9, 1.4))
+			elseif r < 0.5 then
+				Scenery.prop(folder, "Mushroom", CFrame.new(pos) * spin, random:NextNumber(0.8, 1.5))
+			elseif r < 0.8 then
 				Scenery.prop(folder, "Bush", CFrame.new(pos) * CFrame.Angles(0, random:NextNumber(0, 6.28), 0), random:NextNumber(0.7, 1.2))
 			else
 				Scenery.prop(folder, "Rock", CFrame.new(pos) * CFrame.Angles(0, random:NextNumber(0, 6.28), 0), random:NextNumber(0.6, 1.3))
