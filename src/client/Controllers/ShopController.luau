@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local HookConfig = require(Shared.Config.HookConfig)
+local Remotes = require(Shared.Remotes)
 
 local Ui = require(script.Parent.Ui)
 local UI = require(script.Parent.UIController)
@@ -26,6 +27,9 @@ local Shop = {}
 -- Branché par l'étape 2.10 (aperçu 3D) et 2.11 (achat / équipement)
 Shop.onSelect = nil :: ((HookConfig.Hook) -> ())?
 Shop.request = nil :: ((action: string, id: string) -> ())?
+Shop.request = function(action: string, id: string)
+	Remotes.Hooks:FireServer(action, id)
+end
 
 local selected: HookConfig.Hook = HookConfig.byId[HookConfig.DEFAULT]
 local owned: { [string]: boolean } = { [HookConfig.DEFAULT] = true }

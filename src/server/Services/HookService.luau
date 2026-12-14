@@ -101,6 +101,12 @@ local launch: (player: Player, state: State, gauge: number) -> ()
 
 -- Chance de base d'un joueur : celle du crochet équipé (HookConfig). Les autres multiplicateurs
 -- (renaissance) s'ajouteront ici.
+-- Vrai pendant le vol du crochet (le tirage n'a pas encore eu lieu)
+function HookService.isBusy(player: Player): boolean
+	local s = states[player]
+	return s ~= nil and s.phase == "busy"
+end
+
 function HookService.luckFor(player: Player): number
 	local profile = PlayerDataService.get(player)
 	return HookConfig.luckOf(profile and (profile :: any).hook)

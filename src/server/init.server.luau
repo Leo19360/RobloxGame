@@ -22,6 +22,7 @@ local BaseService = require(Services.BaseService)
 local HookService = require(Services.HookService)
 local SecretService = require(Services.SecretService)
 local TrainingService = require(Services.TrainingService)
+local HookShopService = require(Services.HookShopService)
 
 CarService.loadKit()
 CarService.loadMeshKit()
@@ -31,6 +32,7 @@ BaseService.init(WorldBuilder.bases)
 HookService.init()
 SecretService.init(WorldBuilder.map)
 TrainingService.init(WorldBuilder.bases, WorldBuilder.alley)
+HookShopService.init(HookService.isBusy)
 
 ------------------------------------------------------------------ état envoyé au client
 local dirty: { [Player]: boolean } = {}
@@ -51,6 +53,8 @@ local function sendState(player: Player)
 		tokens = profile.tokens,
 		force = profile.force,
 		trainLevel = profile.trainLevel,
+		hook = (profile :: any).hook,
+		hooks = (profile :: any).hooks,
 	})
 end
 
@@ -135,6 +139,7 @@ Players.PlayerRemoving:Connect(function(player)
 	HookService.onLeave(player)
 	SecretService.onLeave(player)
 	TrainingService.onLeave(player)
+	HookShopService.onLeave(player)
 	BaseService.release(player)
 	PlayerDataService.release(player)
 	dirty[player] = nil
