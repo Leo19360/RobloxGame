@@ -426,6 +426,9 @@ function CarFactory.build(carId: string, mystery: boolean?, withEffect: boolean?
 	if not built and not buildFromKit(model, car, mystery == true) then
 		buildFromParts(model, car, mystery == true)
 	end
+	if mystery then
+		model:SetAttribute("Mystery", true) -- pas d'effets client (CarVfx) sur une silhouette
+	end
 	if withEffect and not mystery then
 		CarFactory.addEffect(model, car.rarity)
 	end

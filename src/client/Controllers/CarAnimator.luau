@@ -17,11 +17,14 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local CarMeshKit = require(ReplicatedStorage:WaitForChild("Shared").Config.CarMeshKitAll) :: any
+local CarFx = require(ReplicatedStorage.Shared.Config.CarFx) :: any
+local CarVfx = require(script.Parent.CarVfx)
 
 local CarAnimator = {}
 
 local RADIUS = 200 -- au-delà : rien ne bouge
-local FX_RADIUS = 140 -- particules allumées en deçà
+local FX_RADIUS = CarFx.FX_RADIUS -- particules et effets allumés en deçà
+local MOTION = CarFx.MOTION
 local IDLE_SPIN = 1.2 -- rad/s : roues des voitures à l'arrêt (vitrines, bases)
 local TAU = math.pi * 2
 
@@ -37,7 +40,13 @@ type Entry = {
 	speed: number,
 	seed: number,
 	frame: number,
+	vfx: CarVfx.Fx?,
+	fxOn: boolean,
+	statics: { BasePart }, -- pièces fixes, déplacées seulement pour la lévitation
+	staticRest: { CFrame },
 }
+
+local ranked: { [Model]: boolean } = {} -- les FX_MAX_CARS voitures les plus proches (effets complets)
 
 local entries: { [Model]: Entry } = {}
 
@@ -122,7 +131,21 @@ local function register(inst: Instance)
 		if name and anim[name] then
 			local g = byName[name]
 			if not g then
-				g = { name = name, a = anim[name], parts = {}, rest = {}, transp = {}, angle = 0 }
+				local a = table.clone(anim[name])
+				local m = MOTION[a.kind]
+				if m then -- mouvements amplifiés (Config/CarFx.MOTION)
+					if a.kind == "flap" or a.kind == "wobble" then
+						a.amp = (a.amp or 15) * m
+						a.speed = (a.speed or 2) * (0.75 + m * 0.15)
+					elseif a.kind == "spin" then
+						a.speed = (a.speed or 1) * m
+					elseif a.kind == "puff" then
+						a.rise = (a.rise or 1.5) * m
+					else
+						a.amp = (a.amp or 0.15) * m
+					end
+				end
+				g = { name = name, a = a, parts = {}, rest = {}, transp = {}, angle = 0 }
 				byName[name] = g
 				table.insert(groups, g)
 			end
@@ -152,8 +175,24 @@ local function register(inst: Instance)
 		e.Parent = att
 		table.insert(emits, { e = e, kind = em.kind, rate = rate })
 	end
-	if #groups == 0 and #neon == 0 and #emits == 0 then
+	local vfx = CarVfx.attach(model, root, info)
+	if #groups == 0 and #neon == 0 and #emits == 0 and not vfx then
 		return
+	end
+	local statics, staticRest = {}, {}
+	if vfx and vfx.hover > 0 then
+		local grouped: { [BasePart]: boolean } = {}
+		for _, g in groups do
+			for _, p in g.parts do
+				grouped[p] = true
+			end
+		end
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") and d ~= root and not grouped[d] and d.Name ~= "UnderGlow" then
+				table.insert(statics, d)
+				table.insert(staticRest, root.CFrame:ToObjectSpace(d.CFrame))
+			end
+		end
 	end
 	model.Destroying:Once(function()
 		entries[model] = nil
@@ -168,6 +207,10 @@ local function register(inst: Instance)
 		speed = 0,
 		seed = math.random() * 100,
 		frame = 0,
+		vfx = vfx,
+		fxOn = false,
+		statics = statics,
+		staticRest = staticRest,
 	}
 end
 
@@ -250,7 +293,11 @@ RunService.RenderStepped:Connect(function(dt: number)
 			e.speed += (s - e.speed) * math.min(1, dt * 8)
 		end
 		e.lastPos = pos
-		local fxOn = dist < FX_RADIUS
+		local fxOn = dist < FX_RADIUS and (ranked[model] == true or not inWorld)
+		if e.vfx and fxOn ~= e.fxOn then
+			e.vfx.setActive(fxOn)
+		end
+		e.fxOn = fxOn
 		for _, em in e.emits do
 			local want = if not fxOn then 0 elseif em.kind == "exhaust" then (if math.abs(e.speed) > 2 then em.rate else 0) else em.rate
 			if em.e.Rate ~= want then
@@ -270,10 +317,30 @@ RunService.RenderStepped:Connect(function(dt: number)
 			step = dt * 2
 		end
 		local scale = model:GetScale()
+		-- lévitation des voitures les plus rares : monte, flotte et tangue doucement
+		local base = rootCF
+		local hoverNow = 0
+		local vfx = e.vfx
+		if vfx and vfx.hover > 0 and fxOn then
+			hoverNow = vfx.hover * (1 + 0.25 * math.sin(t * 1.6 + e.seed))
+			base = rootCF * CFrame.new(0, hoverNow, 0) * CFrame.Angles(math.sin(t * 1.1 + e.seed) * 0.035, 0, math.sin(t * 1.3 + e.seed) * 0.045)
+		end
+		for i, p in e.statics do
+			local cf = base * e.staticRest[i]
+			if inWorld then
+				table.insert(parts, p)
+				table.insert(cfs, cf)
+			else
+				p.CFrame = cf
+			end
+		end
+		if vfx and fxOn then
+			vfx.update(t, step, e.speed, hoverNow)
+		end
 		for _, g in e.groups do
 			local rot = groupRot(g, t, step, e.speed, scale, e)
 			local piv = CFrame.new(g.a.pivot * scale)
-			local m = rootCF * piv * rot * piv:Inverse()
+			local m = base * piv * rot * piv:Inverse()
 			for i, p in g.parts do
 				local cf = m * g.rest[i]
 				if inWorld then
@@ -290,6 +357,30 @@ RunService.RenderStepped:Connect(function(dt: number)
 	end
 	if #parts > 0 then
 		Workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end)
+
+-- classement des voitures proches : seules les FX_MAX_CARS plus proches ont tous leurs effets
+task.spawn(function()
+	while true do
+		local camera = Workspace.CurrentCamera
+		if camera then
+			local eye = camera.CFrame.Position
+			local list = {}
+			for model, e in entries do
+				if e.vfx and model:IsDescendantOf(Workspace) then
+					table.insert(list, { m = model, d = (e.root.Position - eye).Magnitude })
+				end
+			end
+			table.sort(list, function(a, b)
+				return a.d < b.d
+			end)
+			table.clear(ranked)
+			for i = 1, math.min(#list, CarFx.FX_MAX_CARS) do
+				ranked[list[i].m] = true
+			end
+		end
+		task.wait(0.4)
 	end
 end)
 
