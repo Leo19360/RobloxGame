@@ -19,6 +19,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ZoneConfig = require(Shared.Config.ZoneConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local GameConfig = require(Shared.Config.GameConfig)
+local HookConfig = require(Shared.Config.HookConfig)
 local WorldLayout = require(Shared.WorldLayout)
 local Odds = require(Shared.Odds)
 local Remotes = require(Shared.Remotes)
@@ -97,6 +98,13 @@ local function suspenseFor(rarityId: string, rerolled: boolean): number
 end
 
 local launch: (player: Player, state: State, gauge: number) -> ()
+
+-- Chance de base d'un joueur : celle du crochet équipé (HookConfig). Les autres multiplicateurs
+-- (renaissance) s'ajouteront ici.
+function HookService.luckFor(player: Player): number
+	local profile = PlayerDataService.get(player)
+	return HookConfig.luckOf(profile and (profile :: any).hook)
+end
 
 ------------------------------------------------------------------ fin d'un lancer
 local function setAuto(player: Player, state: State, on: boolean)
@@ -256,7 +264,7 @@ launch = function(player: Player, state: State, gauge: number)
 	if token ~= state.token or not player.Parent then
 		return
 	end
-	reveal(player, state, zone.index, 1, false)
+	reveal(player, state, zone.index, HookService.luckFor(player), false)
 end
 
 ------------------------------------------------------------------ Décrochage & Boost
@@ -356,7 +364,7 @@ function HookService.init()
 			end
 			-- La voiture précédente est relâchée (ni gardée ni vendue), nouveau tirage plus chanceux
 			state.pending = nil
-			reveal(player, state, result.zone, GameConfig.REROLL_LUCK, true)
+			reveal(player, state, result.zone, HookService.luckFor(player) * GameConfig.REROLL_LUCK, true)
 		end
 	end)
 end

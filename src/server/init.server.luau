@@ -163,9 +163,12 @@ if RunService:IsStudio() then
 				profile.index[carId] = (profile.index[carId] or 0) + 1
 			end
 		end
+		if grant.hook then
+			(profile :: any).hook = grant.hook
+		end
 		PlayerDataService.changed(player)
 		BaseService.refresh(player)
-		return true
+		return { luck = HookService.luckFor(player), money = profile.money }
 	end
 	debugGrant.Parent = script
 end
