@@ -53,8 +53,8 @@ local function sendState(player: Player)
 		tokens = profile.tokens,
 		force = profile.force,
 		trainLevel = profile.trainLevel,
-		hook = (profile :: any).hook,
-		hooks = (profile :: any).hooks,
+		hook = profile.hook,
+		hooks = profile.hooks,
 	})
 end
 
@@ -169,7 +169,8 @@ if RunService:IsStudio() then
 			end
 		end
 		if grant.hook then
-			(profile :: any).hook = grant.hook
+			profile.hooks[grant.hook] = true
+			profile.hook = grant.hook
 		end
 		PlayerDataService.changed(player)
 		BaseService.refresh(player)

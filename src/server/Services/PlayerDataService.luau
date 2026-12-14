@@ -1,6 +1,7 @@
 --!strict
 -- Données des joueurs (DataStore "HookRNG_Phase1", clé "User_<UserId>") : argent, voitures possédées,
--- index des voitures obtenues, statistiques, la Force et le palier du tir à la corde (TrainingService).
+-- index des voitures obtenues, statistiques, la Force, le palier du tir à la corde (TrainingService)
+-- et les crochets possédés / équipé (HookShopService).
 -- Verrou de session simple. Sans accès aux DataStores (Studio), le jeu reste jouable sans sauvegarde.
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -9,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CarConfig = require(ReplicatedStorage:WaitForChild("Shared").Config.CarConfig)
+local HookConfig = require(ReplicatedStorage:WaitForChild("Shared").Config.HookConfig)
 
 local STORE_NAME = "HookRNG_Phase1"
 local AUTOSAVE_INTERVAL = 120
@@ -26,6 +28,8 @@ export type Profile = {
 	secrets: { [string]: boolean }, -- secrets de la map déjà trouvés (SecretService)
 	tokens: number, -- jetons de relance
 	trainLevel: number, -- palier du tir à la corde (TrainingConfig)
+	hook: string, -- crochet équipé (HookConfig), sa chance s'applique au tirage
+	hooks: { [string]: boolean }, -- crochets possédés
 }
 
 local PlayerDataService = {}
@@ -59,6 +63,8 @@ local function defaultProfile(): Profile
 		secrets = {},
 		tokens = 3,
 		trainLevel = 1,
+		hook = HookConfig.DEFAULT,
+		hooks = { [HookConfig.DEFAULT] = true },
 	}
 end
 
@@ -86,6 +92,20 @@ local function reconcile(data: any): Profile
 		end
 	end
 	data.cars = kept
+	-- Crochets : seulement des ids connus, le premier toujours possédé, l'équipé doit être possédé
+	local hooks = {}
+	if type(data.hooks) == "table" then
+		for id, has in data.hooks do
+			if has == true and HookConfig.byId[id] then
+				hooks[id] = true
+			end
+		end
+	end
+	hooks[HookConfig.DEFAULT] = true
+	data.hooks = hooks
+	if type(data.hook) ~= "string" or not hooks[data.hook] then
+		data.hook = HookConfig.DEFAULT
+	end
 	return data
 end
 
@@ -156,6 +176,9 @@ function PlayerDataService.save(player: Player, release: boolean?)
 		warn("[Data] Sauvegarde ratée pour", player.Name, err)
 	end
 end
+
+-- Exposé pour les tests (Studio)
+PlayerDataService.reconcile = reconcile
 
 function PlayerDataService.get(player: Player): Profile?
 	return profiles[player]

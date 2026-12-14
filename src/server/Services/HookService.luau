@@ -109,7 +109,7 @@ end
 
 function HookService.luckFor(player: Player): number
 	local profile = PlayerDataService.get(player)
-	return HookConfig.luckOf(profile and (profile :: any).hook)
+	return HookConfig.luckOf(profile and profile.hook)
 end
 
 ------------------------------------------------------------------ fin d'un lancer

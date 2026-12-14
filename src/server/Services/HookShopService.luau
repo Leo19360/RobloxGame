@@ -26,25 +26,13 @@ local function notify(player: Player, text: string, color: Color3?)
 	Remotes.Notify:FireClient(player, text, color)
 end
 
--- Champs de crochets toujours présents (le chargement les remplit aussi, étape 2.12)
-local function ensure(profile: any)
-	if type(profile.hooks) ~= "table" then
-		profile.hooks = {}
-	end
-	profile.hooks[HookConfig.DEFAULT] = true
-	if not HookConfig.byId[profile.hook] or not profile.hooks[profile.hook] then
-		profile.hook = HookConfig.DEFAULT
-	end
-end
-
 -- Renvoie (ok, raison) ; ne touche au profil que si tout est valide.
 function HookShopService.buy(player: Player, hookId: string): (boolean, string)
-	local profile = PlayerDataService.get(player) :: any
+	local profile = PlayerDataService.get(player)
 	local hook = HookConfig.byId[hookId]
 	if not profile or not hook then
 		return false, "invalid"
 	end
-	ensure(profile)
 	if profile.hooks[hookId] then
 		return false, "owned"
 	end
@@ -59,11 +47,10 @@ function HookShopService.buy(player: Player, hookId: string): (boolean, string)
 end
 
 function HookShopService.equip(player: Player, hookId: string): (boolean, string)
-	local profile = PlayerDataService.get(player) :: any
+	local profile = PlayerDataService.get(player)
 	if not profile or not HookConfig.byId[hookId] then
 		return false, "invalid"
 	end
-	ensure(profile)
 	if not profile.hooks[hookId] then
 		return false, "notOwned"
 	end
