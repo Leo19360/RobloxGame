@@ -222,6 +222,57 @@ function UI.setFlight(distance: number, zoneIndex: number?)
 	end
 end
 
+------------------------------------------------------------------ Décrochage : barre de timing pendant le vol
+-- Le curseur avance avec le crochet ; les bandes colorées sont centrées sur le sommet de l'arc.
+local releaseBar = Ui.panel({ Name = "ReleaseBar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -150), Size = UDim2.fromOffset(480, 78), BackgroundColor3 = Ui.DARK, Visible = false, Parent = gui })
+local releaseTitle = Ui.label({ Size = UDim2.new(1, -16, 0, 28), Position = UDim2.fromOffset(8, 4), Text = "", Parent = releaseBar })
+local releaseTrack = Ui.new("Frame", { Name = "Track", Size = UDim2.new(1, -28, 0, 26), Position = UDim2.fromOffset(14, 40), BackgroundColor3 = Color3.fromRGB(60, 64, 82), Parent = releaseBar }, { Ui.corner(8) })
+local releaseBands: { [string]: Frame } = {}
+for i = #GameConfig.BOOST.TIERS, 1, -1 do
+	local tier = GameConfig.BOOST.TIERS[i]
+	releaseBands[tier.id] = Ui.new("Frame", { Name = tier.id, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(GameConfig.BOOST.APEX, 0), Size = UDim2.fromScale(0.1, 1), BackgroundColor3 = tier.color, ZIndex = 2 + #GameConfig.BOOST.TIERS - i, Parent = releaseTrack }, { Ui.corner(6) })
+end
+local releaseCursor = Ui.new("Frame", { Name = "Cursor", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.new(0, 8, 1, 14), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 6, Parent = releaseTrack }, { Ui.corner(4), Ui.stroke(Color3.new(0, 0, 0), 2) })
+local releaseToken = 0
+
+-- Affiche la barre pour un vol de « duration » secondes (largeur des bandes selon la durée).
+function UI.showRelease(duration: number, touch: boolean)
+	releaseToken += 1
+	for _, tier in GameConfig.BOOST.TIERS do
+		releaseBands[tier.id].Size = UDim2.fromScale(math.clamp(tier.window * 2 / duration, 0.02, 1), 1)
+	end
+	releaseTitle.Text = if touch then "TOUCHE AU SOMMET POUR DÉCROCHER !" else "CLIQUE AU SOMMET POUR DÉCROCHER !"
+	releaseTitle.TextColor3 = Ui.WHITE
+	releaseTrack.Visible = true
+	releaseBar.Visible = true
+end
+
+function UI.setRelease(a: number)
+	releaseCursor.Position = UDim2.fromScale(math.clamp(a, 0, 1), 0.5)
+end
+
+-- Résultat du décrochage : la barre affiche la qualité puis disparaît.
+function UI.releaseResult(quality: string, capped: boolean?)
+	releaseToken += 1
+	local token = releaseToken
+	local tier = GameConfig.boostTierById(quality)
+	releaseTitle.Text = if capped then tier.name .. "  (portée max)" else tier.name
+	releaseTitle.TextColor3 = tier.color
+	releaseTrack.Visible = false
+	releaseBar.Visible = true
+	pop(releaseBar, 0.5)
+	task.delay(1.1, function()
+		if releaseToken == token then
+			releaseBar.Visible = false
+		end
+	end)
+end
+
+function UI.hideRelease()
+	releaseToken += 1
+	releaseBar.Visible = false
+end
+
 ------------------------------------------------------------------ flash plein écran
 local overlay = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, ZIndex = 20, Parent = gui })
 function UI.flash(color: Color3, strength: number, duration: number)

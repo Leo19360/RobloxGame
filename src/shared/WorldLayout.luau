@@ -66,6 +66,13 @@ function WorldLayout.gauge(elapsed: number): number
 	return tri
 end
 
+-- Trajectoire du crochet : arc de « from » à « to », a = avancement de 0 à 1.
+-- Partagée pour que le serveur sache où est le crochet au moment du Décrochage.
+function WorldLayout.hookArc(from: Vector3, to: Vector3, a: number): Vector3
+	local height = 10 + (to - from).Magnitude * 0.08
+	return from:Lerp(to, a) + Vector3.new(0, math.sin(a * math.pi) * height, 0)
+end
+
 -- Bases : une rangée de 6 cases derrière la place, l'entrée (-Z local) tournée vers la place.
 WorldLayout.BASE_W = 116 -- largeur d'une case (X local)
 WorldLayout.BASE_D = 150 -- profondeur d'une case (Z local)

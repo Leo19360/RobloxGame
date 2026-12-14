@@ -51,17 +51,29 @@ local function distanceFor(g: number): number
 	return GameConfig.MIN_RANGE + g * (range - GameConfig.MIN_RANGE)
 end
 
--- Trajectoire du crochet (même calcul pour le crochet et pour la caméra)
-local function arcHeight(from: Vector3, to: Vector3): number
-	return 10 + (to - from).Magnitude * 0.08
-end
-
-local function hookPosition(from: Vector3, to: Vector3, a: number): Vector3
-	return from:Lerp(to, a) + Vector3.new(0, math.sin(a * math.pi) * arcHeight(from, to), 0)
-end
+-- Trajectoire du crochet : même calcul pour le crochet, la caméra et le serveur (WorldLayout)
+local hookPosition = WorldLayout.hookArc
 
 ------------------------------------------------------------------ entrée
+-- Vol en cours : le premier clic pendant le vol est le Décrochage (un seul par vol).
+type FlightInfo = { startedAt: number, duration: number, released: boolean }
+local flightInfo: FlightInfo? = nil
+
+local function release()
+	local f = flightInfo
+	if not f or f.released then
+		return
+	end
+	f.released = true
+	Remotes.Launch:FireServer("release", Workspace:GetServerTimeNow())
+	UI.setRelease((Workspace:GetServerTimeNow() - f.startedAt) / f.duration)
+end
+
 local function click()
+	if phase == "flying" then
+		release()
+		return
+	end
 	if phase ~= "idle" or not inLaunchZone() or player:GetAttribute("AutoLaunch") == true then
 		return
 	end
@@ -143,8 +155,24 @@ Remotes.Hook.OnClientEvent:Connect(function(event)
 		UI.showFlight(true)
 		UI.setFlight(0, nil)
 		startShot({ kind = "flight", from = event.from, to = event.to, duration = event.duration, startedAt = event.startedAt, angle = 0 })
+		if event.canRelease then
+			flightInfo = { startedAt = event.startedAt, duration = event.duration, released = false }
+			UI.showRelease(event.duration, UserInputService.TouchEnabled)
+		else
+			flightInfo = nil
+			UI.hideRelease()
+		end
+	elseif event.phase == "boost" then
+		UI.releaseResult(event.quality, event.capped)
+		local s = shot
+		if event.to and s and s.kind == "flight" then
+			-- Le crochet repart plus loin : la caméra suit la nouvelle trajectoire
+			s.from, s.to, s.duration, s.startedAt = event.from, event.to, event.duration, event.startedAt
+		end
 	elseif event.phase == "reveal" then
 		phase = "reveal"
+		flightInfo = nil
+		UI.hideRelease()
 		UI.showFlight(false)
 		UI.hideCard()
 		local at = event.at :: Vector3
@@ -167,6 +195,8 @@ Remotes.Hook.OnClientEvent:Connect(function(event)
 		end)
 	elseif event.phase == "closed" or event.phase == "cancel" then
 		phase = "idle"
+		flightInfo = nil
+		UI.hideRelease()
 		UI.hideSuspense()
 		UI.hideCard()
 		UI.showFlight(false)
@@ -196,8 +226,20 @@ RunService.RenderStepped:Connect(function()
 	local inZone = r ~= nil and WorldLayout.inLaunchZone(r.Position)
 	local auto = player:GetAttribute("AutoLaunch") == true
 	local ready = inZone and phase == "idle"
+	local f = flightInfo
+	if f and not f.released and phase == "flying" then
+		local a = (Workspace:GetServerTimeNow() - f.startedAt) / f.duration
+		UI.setRelease(a)
+		if a > 1 then
+			-- Fin du premier vol sans clic : décrochage raté
+			f.released = true
+			UI.releaseResult("miss")
+		end
+	end
 	UI.autoButton.Visible = inZone or auto
-	UI.launchButton.Visible = ready and not auto and UserInputService.TouchEnabled
+	local canRelease = f ~= nil and not f.released and phase == "flying"
+	UI.launchButton.Visible = (ready and not auto or canRelease) and UserInputService.TouchEnabled
+	UI.launchButton.Text = if canRelease then "DÉCROCHE !" else "LANCER"
 	if ready then
 		local g = WorldLayout.gauge(Workspace:GetServerTimeNow())
 		local zone = ZoneConfig.atDistance(distanceFor(g)) or ZoneConfig.list[1]
@@ -221,7 +263,8 @@ RunService.RenderStepped:Connect(function()
 end)
 
 ------------------------------------------------------------------ effets visibles par tous
-type Visual = { hook: Model?, a0: Attachment?, beam: Beam?, conn: RBXScriptConnection?, extras: { Instance } }
+type Path = { from: Vector3, to: Vector3, startedAt: number, duration: number }
+type Visual = { hook: Model?, a0: Attachment?, beam: Beam?, conn: RBXScriptConnection?, extras: { Instance }, path: Path? }
 local visuals: { [number]: Visual } = {}
 local fxFolder = Instance.new("Folder")
 fxFolder.Name = "HookVisuals"
@@ -232,7 +275,7 @@ local function getVisual(owner: number): Visual
 	if existing then
 		return existing
 	end
-	local v: Visual = { hook = nil, a0 = nil, beam = nil, conn = nil, extras = {} }
+	local v: Visual = { hook = nil, a0 = nil, beam = nil, conn = nil, extras = {}, path = nil }
 	visuals[owner] = v
 	return v
 end
@@ -455,11 +498,12 @@ Remotes.HookFx.OnClientEvent:Connect(function(event)
 			beam.Parent = hook.PrimaryPart
 			v.beam = beam
 		end
-		local from, to = event.from :: Vector3, event.to :: Vector3
+		v.path = { from = event.from, to = event.to, startedAt = event.startedAt, duration = event.duration }
 		v.conn = RunService.RenderStepped:Connect(function()
-			local a = math.clamp((Workspace:GetServerTimeNow() - event.startedAt) / event.duration, 0, 1)
-			local p = hookPosition(from, to, a)
-			local ahead = hookPosition(from, to, math.min(1, a + 0.02))
+			local path = v.path :: Path
+			local a = math.clamp((Workspace:GetServerTimeNow() - path.startedAt) / path.duration, 0, 1)
+			local p = hookPosition(path.from, path.to, a)
+			local ahead = hookPosition(path.from, path.to, math.min(1, a + 0.02))
 			if (ahead - p).Magnitude > 0.01 then
 				hook:PivotTo(CFrame.lookAt(p, ahead) * CFrame.Angles(math.rad(-90), 0, 0))
 			end
@@ -467,6 +511,12 @@ Remotes.HookFx.OnClientEvent:Connect(function(event)
 				v.beam.CurveSize0 = (1 - a) * 6
 			end
 		end)
+	elseif event.phase == "boost" then
+		-- Décrochage réussi : le crochet repart de sa position vers un point plus lointain
+		local v = visuals[owner]
+		if v and v.path then
+			v.path = { from = event.from, to = event.to, startedAt = event.startedAt, duration = event.duration }
+		end
 	elseif event.phase == "impact" then
 		local v = getVisual(owner)
 		if v.conn then

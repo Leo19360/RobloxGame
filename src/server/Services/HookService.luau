@@ -9,6 +9,8 @@
 --      carte de la voiture. Choix : GARDER (elle part sur la base), VENDRE, ou RELANCER avec un
 --      jeton (nouveau tirage dans la même zone, chance x GameConfig.REROLL_LUCK).
 --   4. Lancer automatique : le serveur relance seul tant que le joueur reste dans la zone.
+--   5. Décrochage & Boost : pendant le vol, un clic décroche le crochet ; près du sommet de
+--      l'arc, il file plus loin (GameConfig.BOOST). Le serveur juge le timing et le bonus.
 -- Le client n'envoie jamais de résultat : seulement « j'ai cliqué à tel instant » et ses choix.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -38,6 +40,18 @@ export type Result = {
 	rerolled: boolean,
 }
 
+-- Vol en cours. Après un Décrochage réussi, from/to/startedAt/duration décrivent la fin du vol.
+type Flight = {
+	from: Vector3,
+	to: Vector3,
+	startedAt: number,
+	duration: number,
+	distance: number,
+	range: number,
+	released: boolean,
+	boost: string?, -- qualité du décrochage (GameConfig.BOOST)
+}
+
 type State = {
 	phase: string, -- idle | busy | pending
 	lastLaunch: number,
@@ -46,6 +60,7 @@ type State = {
 	autoDecide: thread?,
 	auto: boolean,
 	token: number,
+	flight: Flight?,
 }
 
 local states: { [Player]: State } = {}
@@ -56,7 +71,7 @@ local function getState(player: Player): State
 	if existing then
 		return existing
 	end
-	local s: State = { phase = "idle", lastLaunch = 0, pending = nil, impact = nil, autoDecide = nil, auto = false, token = 0 }
+	local s: State = { phase = "idle", lastLaunch = 0, pending = nil, impact = nil, autoDecide = nil, auto = false, token = 0, flight = nil }
 	states[player] = s
 	return s
 end
@@ -207,7 +222,6 @@ launch = function(player: Player, state: State, gauge: number)
 	end
 	local range = GameConfig.rangeFor(profile.force)
 	local distance = GameConfig.MIN_RANGE + math.clamp(gauge, 0, 1) * (range - GameConfig.MIN_RANGE)
-	local zone = ZoneConfig.atDistance(distance) or ZoneConfig.list[1]
 	state.phase = "busy"
 	state.lastLaunch = os.clock()
 	state.token += 1
@@ -215,14 +229,27 @@ launch = function(player: Player, state: State, gauge: number)
 
 	local at = Vector3.new(math.clamp(root.Position.X, -16, 16) + random:NextNumber(-6, 6), 0.4, WorldLayout.zOfDistance(distance))
 	local from = root.Position + Vector3.new(0, 1.5, 0)
-	local flight = math.clamp(distance / GameConfig.HOOK_SPEED, 0.8, 4.5)
+	local duration = math.clamp(distance / GameConfig.HOOK_SPEED, 0.8, 4.5)
 	local now = workspace:GetServerTimeNow()
-	Remotes.Hook:FireClient(player, { phase = "flying", zone = zone.index, distance = math.floor(distance), from = from, to = at, duration = flight, startedAt = now, gauge = gauge })
-	Remotes.HookFx:FireAllClients({ phase = "throw", owner = player.UserId, from = from, to = at, duration = flight, startedAt = now })
-	task.wait(flight)
-	if token ~= state.token or not player.Parent then
-		return
+	local flight: Flight = { from = from, to = at, startedAt = now, duration = duration, distance = distance, range = range, released = state.auto, boost = nil }
+	state.flight = flight
+	local startZone = ZoneConfig.atDistance(distance) or ZoneConfig.list[1]
+	Remotes.Hook:FireClient(player, { phase = "flying", zone = startZone.index, distance = math.floor(distance), from = from, to = at, duration = duration, startedAt = now, gauge = gauge, canRelease = not state.auto })
+	Remotes.HookFx:FireAllClients({ phase = "throw", owner = player.UserId, from = from, to = at, duration = duration, startedAt = now })
+	-- Attend la fin du vol ; un Décrochage peut la repousser (flight est alors modifié)
+	while true do
+		local left = flight.startedAt + flight.duration - workspace:GetServerTimeNow()
+		if left <= 0 then
+			break
+		end
+		task.wait(math.min(left, 0.1))
+		if token ~= state.token or not player.Parent then
+			return
+		end
 	end
+	state.flight = nil
+	at = flight.to
+	local zone = ZoneConfig.atDistance(flight.distance) or ZoneConfig.list[1]
 	state.impact = at
 	Remotes.HookFx:FireAllClients({ phase = "impact", owner = player.UserId, at = at, zone = zone.index })
 	task.wait(0.35)
@@ -232,10 +259,49 @@ launch = function(player: Player, state: State, gauge: number)
 	reveal(player, state, zone.index, 1, false)
 end
 
+------------------------------------------------------------------ Décrochage & Boost
+-- Un seul décrochage par vol, jamais en lancer automatique. Le client n'envoie que l'instant
+-- de son clic ; la tolérance de retard suit le ping du joueur (au plus CLICK_TOLERANCE).
+local function release(player: Player, state: State, clickTime: number)
+	local f = state.flight
+	if state.phase ~= "busy" or not f or f.released then
+		return
+	end
+	f.released = true
+	local now = workspace:GetServerTimeNow()
+	local tolerance = math.clamp(player:GetNetworkPing() * 2 + 0.05, 0.05, GameConfig.CLICK_TOLERANCE)
+	local t = clickTime
+	if t > now + 0.05 or now - t > tolerance then
+		t = now
+	end
+	local tier = GameConfig.boostTier(t - f.startedAt, f.duration)
+	f.boost = tier.id
+	local newDistance = math.min(f.range, f.distance + tier.bonus * f.range)
+	if tier.bonus <= 0 or newDistance <= f.distance + 1 then
+		-- Raté, ou déjà au bout de la portée : le vol continue sans changement
+		Remotes.Hook:FireClient(player, { phase = "boost", quality = tier.id, capped = tier.bonus > 0 })
+		return
+	end
+	local a = math.clamp((now - f.startedAt) / f.duration, 0, 1)
+	local here = WorldLayout.hookArc(f.from, f.to, a)
+	local to = Vector3.new(f.to.X, f.to.Y, WorldLayout.zOfDistance(newDistance))
+	local extra = math.clamp((to - here).Magnitude / GameConfig.HOOK_SPEED, GameConfig.BOOST.MIN_EXTRA_TIME, GameConfig.BOOST.MAX_EXTRA_TIME)
+	f.from, f.to, f.startedAt, f.duration, f.distance = here, to, now, extra, newDistance
+	local event = { phase = "boost", quality = tier.id, from = here, to = to, duration = extra, startedAt = now, distance = math.floor(newDistance) }
+	Remotes.Hook:FireClient(player, event)
+	Remotes.HookFx:FireAllClients({ phase = "boost", owner = player.UserId, quality = tier.id, from = here, to = to, duration = extra, startedAt = now })
+end
+
 ------------------------------------------------------------------ remotes
 function HookService.init()
 	Remotes.Launch.OnServerEvent:Connect(function(player, action, value)
 		local state = getState(player)
+		if action == "release" then
+			if typeof(value) == "number" and value == value then
+				release(player, state, value :: number)
+			end
+			return
+		end
 		if action == "auto" then
 			setAuto(player, state, value == true)
 			if state.auto and state.phase == "idle" then

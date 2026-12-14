@@ -26,6 +26,23 @@ local GameConfig = {
 	AUTO_DECIDE_AFTER = 3.5, -- secondes d'affichage de la carte en lancer automatique
 	AUTO_KEEP_FROM = 3, -- en automatique : garde à partir de cette rareté (index), vend le reste
 
+	-- Décrochage & Boost : pendant le vol, un clic « décroche » le crochet. Plus le clic est
+	-- proche du sommet de l'arc (APEX, en part de la durée du premier vol), plus le crochet
+	-- file loin. Bonus = part de la portée du joueur ajoutée à la distance, sans jamais la
+	-- dépasser (les zones restent verrouillées par la Force). Fenêtres en secondes, de part
+	-- et d'autre du sommet. Le serveur seul calcule la qualité et le bonus.
+	BOOST = {
+		APEX = 0.5,
+		TIERS = {
+			{ id = "perfect", name = "PARFAIT !", window = 0.06, bonus = 0.2, color = Color3.fromRGB(255, 210, 60) },
+			{ id = "excellent", name = "EXCELLENT !", window = 0.13, bonus = 0.12, color = Color3.fromRGB(120, 220, 255) },
+			{ id = "good", name = "CORRECT", window = 0.24, bonus = 0.05, color = Color3.fromRGB(140, 235, 140) },
+		},
+		MISS = { id = "miss", name = "RATÉ", window = math.huge, bonus = 0, color = Color3.fromRGB(255, 110, 100) },
+		MIN_EXTRA_TIME = 0.5, -- durée minimale du vol après un boost (secondes)
+		MAX_EXTRA_TIME = 3,
+	},
+
 	-- Base et circuit
 	BASE_COUNT = 6, -- 6 circuits : régler aussi le nombre max de joueurs à 6
 	CIRCUIT_CAPACITY = 14, -- voitures qui roulent sur le circuit
@@ -40,6 +57,30 @@ local GameConfig = {
 function GameConfig.rangeFor(force: number?): number
 	local zone = ZoneConfig.list[ZoneConfig.unlockedFor(force)]
 	return math.min(GameConfig.MAX_RANGE, zone.to)
+end
+
+export type BoostTier = { id: string, name: string, window: number, bonus: number, color: Color3 }
+
+-- Qualité d'un décrochage fait « elapsed » secondes après le départ d'un vol de « duration » s.
+function GameConfig.boostTier(elapsed: number, duration: number): BoostTier
+	local diff = math.abs(elapsed - duration * GameConfig.BOOST.APEX)
+	if elapsed >= 0 and elapsed <= duration then
+		for _, tier in GameConfig.BOOST.TIERS do
+			if diff <= tier.window then
+				return tier
+			end
+		end
+	end
+	return GameConfig.BOOST.MISS
+end
+
+function GameConfig.boostTierById(id: string): BoostTier
+	for _, tier in GameConfig.BOOST.TIERS do
+		if tier.id == id then
+			return tier
+		end
+	end
+	return GameConfig.BOOST.MISS
 end
 
 return GameConfig
