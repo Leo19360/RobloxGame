@@ -21,7 +21,7 @@ local DailyController = {}
 local GOLD = Color3.fromRGB(255, 205, 60)
 local GREEN = Ui.GREEN
 local GREY = Color3.fromRGB(150, 155, 170)
-local handle = Panel.create("Daily", "QUÊTES DU JOUR", "QUÊTES", GOLD, Vector2.new(760, 520), 1)
+local handle = Panel.create("Daily", "QUÊTES DU JOUR", "Quêtes", GOLD, Vector2.new(760, 520), 7, "🎁")
 local body = handle.body
 local badge = Panel.badge(handle.button)
 

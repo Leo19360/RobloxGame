@@ -1,0 +1,208 @@
+--!strict
+-- Garage du joueur (menu « Voitures ») : chaque voiture possédée est soit posée sur la base (b = true,
+-- 24 places : 14 sur le circuit + 10 au parking), soit rangée au garage. Le joueur choisit,
+-- verrouille ses favorites (l = true : invendables) et vend depuis le menu.
+-- Client -> serveur : Remotes.Garage (action, arg)
+--   "place" uid | "unplace" uid | "lock" uid | "sell" uid | "best" | "sellGarage" | "auto" boolean
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CarConfig = require(Shared.Config.CarConfig)
+local GameConfig = require(Shared.Config.GameConfig)
+local RarityConfig = require(Shared.Config.RarityConfig)
+local Remotes = require(Shared.Remotes)
+
+local PlayerDataService = require(script.Parent.PlayerDataService)
+local BaseService = require(script.Parent.BaseService)
+
+local GarageService = {}
+GarageService.SLOTS = GameConfig.CIRCUIT_CAPACITY + GameConfig.PARKING_SLOTS
+
+local CALLS_PER_SECOND = 8
+local calls: { [Player]: { t: number, n: number } } = {}
+
+local function notify(player: Player, text: string, color: Color3?)
+	Remotes.Notify:FireClient(player, text, color)
+end
+
+local function valueOf(owned: PlayerDataService.OwnedCar): number
+	local car = CarConfig.byId[owned.carId]
+	return if car then car.value else 0
+end
+
+function GarageService.placedCount(profile: PlayerDataService.Profile): number
+	local n = 0
+	for _, owned in profile.cars do
+		if owned.b then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Ajoute une voiture au profil (capture, cadeau, admin) et décide où elle va :
+-- sur la base s'il reste une place ; sinon, en placement auto, elle remplace la moins chère
+-- de la base si elle vaut plus ; sinon au garage. Renvoie l'entrée et sa destination.
+function GarageService.add(profile: PlayerDataService.Profile, uid: number, carId: string): (PlayerDataService.OwnedCar, string)
+	local entry: PlayerDataService.OwnedCar = { uid = uid, carId = carId, t = os.time() }
+	table.insert(profile.cars, entry)
+	if GarageService.placedCount(profile) < GarageService.SLOTS then
+		entry.b = true
+		return entry, "base"
+	end
+	if profile.autoPlace then
+		local weakest: PlayerDataService.OwnedCar? = nil
+		for _, owned in profile.cars do
+			if owned.b and (not weakest or valueOf(owned) < valueOf(weakest)) then
+				weakest = owned
+			end
+		end
+		if weakest and valueOf(weakest) < valueOf(entry) then
+			weakest.b = nil
+			entry.b = true
+			return entry, "swap"
+		end
+	end
+	return entry, "garage"
+end
+
+local function find(profile: PlayerDataService.Profile, uid: any): (PlayerDataService.OwnedCar?, number?)
+	if type(uid) ~= "number" then
+		return nil, nil
+	end
+	for i, owned in profile.cars do
+		if owned.uid == uid then
+			return owned, i
+		end
+	end
+	return nil, nil
+end
+
+local function sellAt(player: Player, profile: PlayerDataService.Profile, i: number): number
+	local owned = table.remove(profile.cars, i) :: PlayerDataService.OwnedCar
+	local value = valueOf(owned)
+	profile.money += value
+	profile.stats.earned += value
+	profile.stats.sold += 1
+	PlayerDataService.track(player, "sell", 1)
+	PlayerDataService.track(player, "earn", value)
+	return value
+end
+
+local function placeBest(profile: PlayerDataService.Profile)
+	local sorted = table.clone(profile.cars)
+	table.sort(sorted, function(a, b)
+		local va, vb = valueOf(a), valueOf(b)
+		if va ~= vb then
+			return va > vb
+		end
+		return a.uid < b.uid
+	end)
+	for i, owned in sorted do
+		owned.b = if i <= GarageService.SLOTS then true else nil
+	end
+end
+
+local actions: { [string]: (Player, PlayerDataService.Profile, any) -> boolean } = {
+	place = function(player, profile, uid)
+		local owned = find(profile, uid)
+		if not owned or owned.b then
+			return false
+		end
+		if GarageService.placedCount(profile) >= GarageService.SLOTS then
+			notify(player, string.format("Ta base est pleine (%d/%d) : range d'abord une voiture au garage", GarageService.SLOTS, GarageService.SLOTS), Color3.fromRGB(255, 200, 80))
+			return false
+		end
+		owned.b = true
+		return true
+	end,
+	unplace = function(_, profile, uid)
+		local owned = find(profile, uid)
+		if not owned or not owned.b then
+			return false
+		end
+		owned.b = nil
+		return true
+	end,
+	lock = function(_, profile, uid)
+		local owned = find(profile, uid)
+		if not owned then
+			return false
+		end
+		owned.l = if owned.l then nil else true
+		return true
+	end,
+	sell = function(player, profile, uid)
+		local owned, i = find(profile, uid)
+		if not owned or not i then
+			return false
+		end
+		if owned.l then
+			notify(player, "Cette voiture est verrouillée : déverrouille-la pour la vendre", Color3.fromRGB(255, 200, 80))
+			return false
+		end
+		local car = CarConfig.byId[owned.carId]
+		local value = sellAt(player, profile, i)
+		notify(player, string.format("%s vendue %d $", car.name, value), RarityConfig.byId[car.rarity].color)
+		return true
+	end,
+	best = function(player, profile)
+		placeBest(profile)
+		notify(player, "Tes meilleures voitures sont sur ta base", Color3.fromRGB(120, 230, 140))
+		return true
+	end,
+	sellGarage = function(player, profile)
+		local total, n = 0, 0
+		for i = #profile.cars, 1, -1 do
+			local owned = profile.cars[i]
+			if not owned.b and not owned.l then
+				total += sellAt(player, profile, i)
+				n += 1
+			end
+		end
+		if n == 0 then
+			notify(player, "Rien à vendre au garage (les voitures verrouillées sont gardées)", Color3.fromRGB(255, 200, 80))
+			return false
+		end
+		notify(player, string.format("%d voiture%s du garage vendue%s : +%d $", n, if n > 1 then "s" else "", if n > 1 then "s" else "", total), Color3.fromRGB(120, 230, 140))
+		return true
+	end,
+	auto = function(_, profile, on)
+		if type(on) ~= "boolean" then
+			return false
+		end
+		profile.autoPlace = on
+		return true
+	end,
+}
+
+function GarageService.init()
+	Remotes.Garage.OnServerEvent:Connect(function(player: Player, action: any, arg: any)
+		local now = os.clock()
+		local c = calls[player]
+		if not c or now - c.t >= 1 then
+			c = { t = now, n = 0 }
+			calls[player] = c
+		end
+		c.n += 1
+		if c.n > CALLS_PER_SECOND then
+			return
+		end
+		local fn = type(action) == "string" and actions[action]
+		local profile = PlayerDataService.get(player)
+		if not fn or not profile then
+			return
+		end
+		if fn(player, profile, arg) then
+			PlayerDataService.changed(player)
+			BaseService.refresh(player)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		calls[player] = nil
+	end)
+end
+
+return GarageService

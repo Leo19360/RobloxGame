@@ -51,6 +51,8 @@ local GameConfig = {
 	CIRCUIT_CAPACITY = 14, -- voitures qui roulent sur le circuit
 	PARKING_SLOTS = 10, -- places de parking visibles en plus
 	CAR_LIMIT = Economy.CAR_LIMIT, -- voitures possédées au maximum
+	-- vrai : seules les voitures posées sur la base rapportent ; faux : tout le garage rapporte (équilibrage actuel)
+	INCOME_ONLY_IN_BASE = false,
 	TRACK_SPEED = 22, -- vitesse des voitures sur le circuit (studs/s)
 	INCOME_INTERVAL = 1, -- versement du revenu passif (secondes)
 }

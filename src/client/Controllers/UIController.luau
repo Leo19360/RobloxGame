@@ -17,6 +17,7 @@ local Odds = require(Shared.Odds)
 local Remotes = require(Shared.Remotes)
 
 local Ui = require(script.Parent.Ui)
+local MenuDock = require(script.Parent.MenuDock)
 local State = require(script.Parent.State)
 local Sfx = require(script.Parent.Sfx)
 
@@ -388,19 +389,18 @@ function UI.hideCard()
 end
 
 ------------------------------------------------------------------ déplacements rapides (gauche)
-local travel = Ui.new("Frame", { Name = "Travel", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.58, 0), Size = UDim2.fromOffset(150, 170), Parent = gui })
-Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = travel })
-for i, item in { { "MA BASE", "base", Color3.fromRGB(90, 200, 110) }, { "LANCER", "alley", Color3.fromRGB(255, 140, 40) }, { "COLLINE", "training", Color3.fromRGB(90, 160, 255) } } do
-	Ui.button({ Name = item[2], Text = item[1], Size = UDim2.fromOffset(150, 48), BackgroundColor3 = item[3], LayoutOrder = i, Parent = travel }, function()
+-- (tuiles de la colonne de menus, voir MenuDock)
+MenuDock.attach(gui)
+for i, item in { { "Ma base", "base", "🏠", Color3.fromRGB(70, 190, 95) }, { "Lancer", "alley", "🎯", Color3.fromRGB(245, 130, 35) }, { "Colline", "training", "⛰️", Color3.fromRGB(70, 145, 245) } } do
+	MenuDock.tile(item[2], item[1], item[3], item[4], i).Activated:Connect(function()
 		Sfx.play("click")
 		Remotes.Travel:FireServer(item[2])
 	end)
 end
-UI.travel = travel
 
 -- Pendant le vol et la révélation, on cache ce qui n'est pas utile
 function UI.setCinematic(on: boolean)
-	travel.Visible = not on
+	MenuDock.setVisible(not on)
 	stats.Visible = not on
 	zonePill.Visible = not on and zoneText.Text ~= ""
 end

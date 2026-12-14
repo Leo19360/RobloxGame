@@ -40,11 +40,7 @@ local function start()
 	started = true
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("AdminCall") :: RemoteFunction
 
-	local handle = Panel.create("AdminPanel", "ADMIN", "ADMIN", RED, Vector2.new(960, 580), 3)
-	local button = handle.button
-	button.AnchorPoint = Vector2.new(0, 0)
-	button.Position = UDim2.fromOffset(262, 62)
-	button.Size = UDim2.fromOffset(112, 40)
+	local handle = Panel.create("AdminPanel", "ADMIN", "Admin", RED, Vector2.new(960, 580), 10, "🛠️")
 	local body = handle.body
 	local panel = handle.panel
 

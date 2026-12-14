@@ -33,7 +33,7 @@ local TRIES = 5
 local LOCK_TIMEOUT = 330 -- un verrou plus vieux appartient à un serveur mort (rafraîchi toutes les 120 s)
 local LOCK_WAIT = 20 -- attente max qu'un autre serveur relâche le profil
 
-export type OwnedCar = { uid: number, carId: string, t: number }
+export type OwnedCar = { uid: number, carId: string, t: number, b: boolean?, l: boolean? } -- b : posée sur la base, l : verrouillée (invendable)
 export type Quest = { id: string, stat: string, goal: number, progress: number, claimed: boolean }
 
 export type Profile = {
@@ -53,6 +53,8 @@ export type Profile = {
 	daily: { day: number, streak: number, best: number }, -- dernière récompense de connexion prise (DailyService)
 	quests: { day: number, list: { Quest }, bonus: boolean }, -- quêtes du jour (DailyService)
 	gp: { races: number, wins: number, podiums: number, points: number }, -- Grand Prix (RaceService)
+	autoPlace: boolean, -- une nouvelle voiture prend la place de la moins chère de la base si elle vaut plus (GarageService)
+	garageReady: boolean, -- faux tant que les voitures n'ont pas été réparties entre base et garage (anciens profils)
 }
 
 local PlayerDataService = {}
@@ -95,6 +97,8 @@ local function defaultProfile(): Profile
 		daily = { day = 0, streak = 0, best = 0 },
 		quests = { day = 0, list = {}, bonus = false },
 		gp = { races = 0, wins = 0, podiums = 0, points = 0 },
+		autoPlace = true,
+		garageReady = false,
 	}
 end
 
@@ -148,11 +152,32 @@ local function reconcile(data: any): Profile
 	local kept = {}
 	for _, car in data.cars do
 		if type(car) == "table" and type(car.carId) == "string" and CarConfig.byId[car.carId] and type(car.uid) == "number" then
+			car.b = if car.b == true then true else nil
+			car.l = if car.l == true then true else nil
 			table.insert(kept, car)
 			data.serial = math.max(data.serial, car.uid)
 		end
 	end
 	data.cars = kept
+	-- base et garage : les anciens profils posent leurs meilleures voitures ; jamais plus que les places de la base
+	local slots = GameConfig.CIRCUIT_CAPACITY + GameConfig.PARKING_SLOTS
+	local byValue = table.clone(kept)
+	table.sort(byValue, function(a, b)
+		return CarConfig.byId[a.carId].value > CarConfig.byId[b.carId].value
+	end)
+	local placed = 0
+	for _, car in byValue do
+		if not data.garageReady and placed < slots then
+			car.b = true
+		end
+		if car.b then
+			placed += 1
+			if placed > slots then
+				car.b = nil
+			end
+		end
+	end
+	data.garageReady = true
 	local index = {}
 	for id, n in data.index do
 		if type(id) == "string" and type(n) == "number" and n > 0 then

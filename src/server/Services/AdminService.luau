@@ -21,6 +21,7 @@ local CarFactory = require(Shared.CarFactory)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local BaseService = require(script.Parent.BaseService)
+local GarageService = require(script.Parent.GarageService)
 local TrainingService = require(script.Parent.TrainingService)
 local RebirthService = require(script.Parent.RebirthService)
 local RaceService = require(script.Parent.RaceService)
@@ -270,7 +271,7 @@ actions.giveCar = function(admin, args)
 	end
 	for _ = 1, math.floor(count) do
 		profile.serial += 1
-		table.insert(profile.cars, { uid = profile.serial, carId = carId, t = os.time() })
+		GarageService.add(profile, profile.serial, carId)
 		profile.index[carId] = (profile.index[carId] or 0) + 1
 	end
 	refresh(target, profile)

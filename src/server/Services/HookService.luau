@@ -27,6 +27,7 @@ local Remotes = require(Shared.Remotes)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local BaseService = require(script.Parent.BaseService)
+local GarageService = require(script.Parent.GarageService)
 
 local HookService = {}
 
@@ -187,15 +188,20 @@ local function finish(player: Player, state: State, choice: string)
 	local rarity = RarityConfig.byId[result.rarity]
 	if profile then
 		if choice == "keep" and #profile.cars >= GameConfig.CAR_LIMIT then
-			notify(player, "Ta base est pleine : voiture vendue", Color3.fromRGB(255, 200, 80))
+			notify(player, string.format("Ton garage est plein (%d voitures) : voiture vendue", GameConfig.CAR_LIMIT), Color3.fromRGB(255, 200, 80))
 			choice = "sell"
 		end
 		if choice == "keep" then
-			table.insert(profile.cars, { uid = result.uid, carId = result.carId, t = os.time() })
+			local _, where = GarageService.add(profile, result.uid, result.carId)
 			PlayerDataService.changed(player)
-			BaseService.playArrival(player, result.carId)
 			PlayerDataService.track(player, "capture", 1)
-			notify(player, string.format("%s envoyée sur ta base !", result.name), rarity.color)
+			if where == "garage" then
+				BaseService.refresh(player)
+				notify(player, string.format("%s rangée au garage (base pleine)", result.name), rarity.color)
+			else
+				BaseService.playArrival(player, result.carId)
+				notify(player, string.format("%s envoyée sur ta base !", result.name), rarity.color)
+			end
 		else
 			profile.money += result.value
 			profile.stats.earned += result.value

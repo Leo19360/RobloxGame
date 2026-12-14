@@ -13,6 +13,7 @@ local Remotes = require(Shared.Remotes)
 local RebirthConfig = require(Shared.Config.RebirthConfig)
 
 local Ui = require(script.Parent.Ui)
+local MenuDock = require(script.Parent.MenuDock)
 local UI = require(script.Parent.UIController)
 local State = require(script.Parent.State)
 local Sfx = require(script.Parent.Sfx)
@@ -36,7 +37,8 @@ local function mult(n: number): string
 end
 
 ------------------------------------------------------------------ bouton d'ouverture
-local openButton = Ui.button({ Name = "RebirthButton", Text = "RENAISSANCE", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.58, 242), Size = UDim2.fromOffset(150, 48), BackgroundColor3 = PINK, Parent = gui }, function() end)
+local openButton = MenuDock.tile("RebirthButton", "Renaissance", "🔄", PINK, 8)
+local readyBadge = MenuDock.badge(openButton)
 
 ------------------------------------------------------------------ panneau principal
 local panel = Ui.panel({ Name = "Rebirth", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(560, 470), BackgroundColor3 = Ui.DARK, Visible = false, ZIndex = 40, Parent = gui })
@@ -116,7 +118,7 @@ local function refresh()
 		actionButton.BackgroundColor3 = GREY
 	end
 	-- Petit signal sur le bouton quand la renaissance est possible
-	openButton.Text = if canRebirth() then "RENAISSANCE !" else "RENAISSANCE"
+	readyBadge.Visible = canRebirth()
 	confirmText.Text = string.format("Tu perds %s et %s de Force. Ton argent et ta Force passeront à %s pour toujours.", Ui.formatMoney(money), Ui.formatNumber(force), mult(rebirths + 1))
 end
 
@@ -183,7 +185,6 @@ end)
 local setCinematic = UI.setCinematic
 UI.setCinematic = function(on: boolean)
 	setCinematic(on)
-	openButton.Visible = not on
 	if on then
 		Rebirth.setOpen(false)
 	end

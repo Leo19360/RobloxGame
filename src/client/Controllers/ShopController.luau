@@ -14,6 +14,7 @@ local HookConfig = require(Shared.Config.HookConfig)
 local Remotes = require(Shared.Remotes)
 
 local Ui = require(script.Parent.Ui)
+local MenuDock = require(script.Parent.MenuDock)
 local UI = require(script.Parent.UIController)
 local State = require(script.Parent.State)
 local Sfx = require(script.Parent.Sfx)
@@ -36,7 +37,7 @@ local owned: { [string]: boolean } = { [HookConfig.DEFAULT] = true }
 local equipped: string = HookConfig.DEFAULT
 
 ------------------------------------------------------------------ bouton d'ouverture
-local openButton = Ui.button({ Name = "HooksButton", Text = "CROCHETS", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.58, 186), Size = UDim2.fromOffset(150, 48), BackgroundColor3 = Color3.fromRGB(200, 120, 255), Parent = gui }, function() end)
+local openButton = MenuDock.tile("HooksButton", "Crochets", "🎣", Color3.fromRGB(175, 95, 240), 6)
 
 ------------------------------------------------------------------ panneau
 local panel = Ui.panel({ Name = "HookShop", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(820, 500), BackgroundColor3 = Ui.DARK, Visible = false, ZIndex = 40, Parent = gui })
@@ -184,7 +185,6 @@ end)
 local setCinematic = UI.setCinematic
 UI.setCinematic = function(on: boolean)
 	setCinematic(on)
-	openButton.Visible = not on
 	if on then
 		Shop.setOpen(false)
 	end

@@ -20,7 +20,7 @@ local LeaderboardController = {}
 local PURPLE = Color3.fromRGB(150, 120, 255)
 local GREY = Color3.fromRGB(150, 155, 170)
 local MEDALS = { Color3.fromRGB(255, 205, 60), Color3.fromRGB(205, 215, 230), Color3.fromRGB(225, 140, 80) }
-local handle = Panel.create("Leaderboards", "CLASSEMENTS", "CLASSEMENTS", PURPLE, Vector2.new(560, 520), 2)
+local handle = Panel.create("Leaderboards", "CLASSEMENTS", "Classements", PURPLE, Vector2.new(560, 520), 9, "🏆")
 local body = handle.body
 
 local current = RetentionConfig.BOARDS[1].id

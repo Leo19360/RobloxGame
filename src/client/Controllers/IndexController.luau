@@ -20,7 +20,7 @@ local Panel = require(script.Parent.Panel)
 local IndexController = {}
 
 local CYAN = Color3.fromRGB(80, 210, 230)
-local handle = Panel.create("CarIndex", "INDEX", "INDEX", CYAN, Vector2.new(860, 520), 0)
+local handle = Panel.create("CarIndex", "INDEX", "Index", CYAN, Vector2.new(860, 520), 5, "📘")
 local body = handle.body
 
 -- La collection, triée par zone puis par rareté

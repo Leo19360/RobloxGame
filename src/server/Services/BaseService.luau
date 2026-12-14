@@ -89,7 +89,7 @@ function BaseService.incomeOf(profile: PlayerDataService.Profile): number
 	local total = 0
 	for _, owned in profile.cars do
 		local car = CarConfig.byId[owned.carId]
-		if car then
+		if car and (owned.b or not GameConfig.INCOME_ONLY_IN_BASE) then
 			total += car.income
 		end
 	end
@@ -110,8 +110,8 @@ function BaseService.payIncome(player: Player)
 	end
 end
 
--- Reconstruit les voitures visibles de la base : les plus précieuses roulent sur le circuit,
--- les suivantes sont garées au parking.
+-- Reconstruit les voitures visibles de la base : seulement celles que le joueur a posées sur sa base
+-- (GarageService) ; les plus précieuses roulent sur le circuit, les suivantes sont garées au parking.
 local function rebuild(player: Player)
 	local base = BaseService.baseOf(player)
 	local profile = PlayerDataService.get(player)
@@ -120,7 +120,12 @@ local function rebuild(player: Player)
 	end
 	local folder = base:FindFirstChild("Cars") :: Folder
 	folder:ClearAllChildren()
-	local sorted = table.clone(profile.cars)
+	local sorted = {}
+	for _, owned in profile.cars do
+		if owned.b then
+			table.insert(sorted, owned)
+		end
+	end
 	table.sort(sorted, function(a, b)
 		local ca, cb = CarConfig.byId[a.carId], CarConfig.byId[b.carId]
 		if ca.value ~= cb.value then

@@ -20,6 +20,7 @@ local WorldBuilder = require(Services.WorldBuilder)
 local CarService = require(Services.CarService)
 local ZoneService = require(Services.ZoneService)
 local BaseService = require(Services.BaseService)
+local GarageService = require(Services.GarageService)
 local HookService = require(Services.HookService)
 local SecretService = require(Services.SecretService)
 local TrainingService = require(Services.TrainingService)
@@ -45,6 +46,7 @@ RaceService.init(BaseService.incomeOf)
 DailyService.init(BaseService.incomeOf)
 LeaderboardService.init()
 AdminService.init()
+GarageService.init()
 
 ------------------------------------------------------------------ état envoyé au client
 local dirty: { [Player]: boolean } = {}
@@ -70,6 +72,8 @@ local function sendState(player: Player)
 		rebirths = profile.rebirths,
 		daily = DailyService.snapshot(player, profile),
 		gp = profile.gp,
+		autoPlace = profile.autoPlace,
+		baseSlots = GarageService.SLOTS,
 	})
 end
 
@@ -183,7 +187,7 @@ if RunService:IsStudio() then
 		for _, carId in grant.cars or {} do
 			if CarConfig.byId[carId] then
 				profile.serial += 1
-				table.insert(profile.cars, { uid = profile.serial, carId = carId, t = os.time() })
+				GarageService.add(profile, profile.serial, carId)
 				profile.index[carId] = (profile.index[carId] or 0) + 1
 			end
 		end

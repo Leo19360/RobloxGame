@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local Ui = require(script.Parent.Ui)
 local UI = require(script.Parent.UIController)
 local Sfx = require(script.Parent.Sfx)
+local MenuDock = require(script.Parent.MenuDock)
 
 local gui = UI.gui :: ScreenGui
 
@@ -24,9 +25,9 @@ export type Handle = {
 
 local all: { Handle } = {}
 
--- slot : rang du bouton dans la 2e colonne à gauche, à côté de CROCHETS / RENAISSANCE (0 = le plus haut)
-function Panel.create(name: string, title: string, buttonText: string, color: Color3, size: Vector2, slot: number): Handle
-	local button = Ui.button({ Name = name .. "Button", Text = buttonText, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 170, 0.58, 130 + 56 * slot), Size = UDim2.fromOffset(150, 48), BackgroundColor3 = color, Parent = gui }, function() end)
+-- order : place de la tuile dans la colonne de menus (MenuDock) ; icon : emoji de la tuile
+function Panel.create(name: string, title: string, buttonText: string, color: Color3, size: Vector2, order: number, icon: string?): Handle
+	local button = MenuDock.tile(name .. "Button", buttonText, icon or "⭐", color, order)
 	local panel = Ui.panel({ Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(size.X, size.Y), BackgroundColor3 = Ui.DARK, Visible = false, ZIndex = 40, Parent = gui })
 	local stroke = panel:FindFirstChildOfClass("UIStroke") :: UIStroke
 	stroke.Color = color
@@ -85,10 +86,9 @@ function Panel.create(name: string, title: string, buttonText: string, color: Co
 	return handle
 end
 
--- Petit point rouge sur un bouton (quelque chose à réclamer)
+-- Pastille « ! » sur une tuile (quelque chose à réclamer)
 function Panel.badge(button: TextButton): Frame
-	local dot = Ui.new("Frame", { Name = "Badge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 4, 0, 4), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = Ui.RED, Visible = false, ZIndex = (button.ZIndex or 1) + 1, Parent = button }, { Ui.corner(9), Ui.stroke(Color3.new(1, 1, 1), 2) })
-	return dot
+	return MenuDock.badge(button)
 end
 
 return Panel
