@@ -1,21 +1,40 @@
 --!strict
--- Données des joueurs (DataStore "HookRNG_Phase1", clé "User_<UserId>") : argent, voitures possédées,
--- index des voitures obtenues, statistiques, la Force, le palier du tir à la corde (TrainingService)
--- et les crochets possédés / équipé (HookShopService).
--- Verrou de session simple. Sans accès aux DataStores (Studio), le jeu reste jouable sans sauvegarde.
+-- Données des joueurs (DataStore "HookRNG_Phase1", clé "User_<UserId>", UserId passé à chaque écriture
+-- pour la suppression RGPD automatique) : argent, voitures, index, statistiques, Force, palier du tir à la
+-- corde, crochets, renaissances, jetons, connexion / quêtes du jour (DailyService), Grand Prix.
+--
+-- Sauvegarde robuste (étape 6.6) :
+--  * UpdateAsync partout, 5 essais avec attente croissante (1, 2, 4, 8 s).
+--  * Verrou de session : un serveur prend le profil en y écrivant son JobId. Si un autre serveur le tient
+--    encore (verrou rafraîchi il y a moins de LOCK_TIMEOUT s), on attend qu'il le relâche (il sauvegarde au
+--    départ du joueur) ; passé LOCK_WAIT s on le prend. Une sauvegarde ne s'écrit que si le verrou est
+--    toujours à nous : un ancien serveur ne peut pas écraser les progrès du nouveau.
+--  * Données corrompues ou chargement impossible : jamais de remise à zéro silencieuse. Le joueur joue
+--    sans sauvegarde (canSave = false), un message le prévient, rien n'est écrit sur ses données.
+--  * Version et migration (MIGRATIONS), validation de chaque champ (reconcile).
+--  * Sauvegarde automatique toutes les 2 min, au départ, et à la fermeture du serveur (BindToClose attend
+--    la fin des sauvegardes, 25 s au plus).
+-- Sans accès aux DataStores (Studio non publié), le jeu reste jouable sans sauvegarde.
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local CarConfig = require(ReplicatedStorage:WaitForChild("Shared").Config.CarConfig)
-local HookConfig = require(ReplicatedStorage:WaitForChild("Shared").Config.HookConfig)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CarConfig = require(Shared.Config.CarConfig)
+local HookConfig = require(Shared.Config.HookConfig)
+local GameConfig = require(Shared.Config.GameConfig)
 
 local STORE_NAME = "HookRNG_Phase1"
 local AUTOSAVE_INTERVAL = 120
+local VERSION = 2
+local TRIES = 5
+local LOCK_TIMEOUT = 330 -- un verrou plus vieux appartient à un serveur mort (rafraîchi toutes les 120 s)
+local LOCK_WAIT = 20 -- attente max qu'un autre serveur relâche le profil
 
 export type OwnedCar = { uid: number, carId: string, t: number }
+export type Quest = { id: string, stat: string, goal: number, progress: number, claimed: boolean }
 
 export type Profile = {
 	version: number,
@@ -31,16 +50,22 @@ export type Profile = {
 	hook: string, -- crochet équipé (HookConfig), sa chance s'applique au tirage
 	hooks: { [string]: boolean }, -- crochets possédés
 	rebirths: number, -- renaissances faites (RebirthConfig)
+	daily: { day: number, streak: number, best: number }, -- dernière récompense de connexion prise (DailyService)
+	quests: { day: number, list: { Quest }, bonus: boolean }, -- quêtes du jour (DailyService)
+	gp: { races: number, wins: number, podiums: number, points: number }, -- Grand Prix (RaceService)
 }
 
 local PlayerDataService = {}
 
 local profiles: { [Player]: Profile } = {}
 local canSave: { [Player]: boolean } = {}
+local saving: { [Player]: number } = {}
 local changedSignal = Instance.new("BindableEvent")
 PlayerDataService.Changed = changedSignal.Event -- (player, profile)
+local trackSignal = Instance.new("BindableEvent")
+PlayerDataService.Tracked = trackSignal.Event -- (player, stat, amount) : progrès des quêtes
 
-local store: DataStore? = nil
+local store: any = nil
 do
 	local ok, result = pcall(function()
 		return DataStoreService:GetDataStore(STORE_NAME)
@@ -54,7 +79,7 @@ end
 
 local function defaultProfile(): Profile
 	return {
-		version = 1,
+		version = VERSION,
 		money = 0,
 		force = 0,
 		cars = {},
@@ -62,56 +87,94 @@ local function defaultProfile(): Profile
 		index = {},
 		stats = { captures = 0, sold = 0, earned = 0, best = 0 },
 		secrets = {},
-		tokens = 3,
+		tokens = GameConfig.START_TOKENS,
 		trainLevel = 1,
 		hook = HookConfig.DEFAULT,
 		hooks = { [HookConfig.DEFAULT] = true },
 		rebirths = 0,
+		daily = { day = 0, streak = 0, best = 0 },
+		quests = { day = 0, list = {}, bonus = false },
+		gp = { races = 0, wins = 0, podiums = 0, points = 0 },
 	}
 end
 
--- Complète un profil chargé et retire les voitures qui n'existent plus dans CarConfig.
+-- Migrations : MIGRATIONS[v] passe une sauvegarde de la version v à v + 1.
+local MIGRATIONS: { [number]: (any) -> () } = {
+	[1] = function(data)
+		-- v2 : connexion, quêtes et Grand Prix (remplis par reconcile)
+		data.daily = nil
+		data.quests = nil
+		data.gp = nil
+	end,
+}
+
+local function num(v: any, default: number, min: number, max: number): number
+	if type(v) ~= "number" or v ~= v then
+		return default
+	end
+	return math.clamp(v, min, max)
+end
+
+-- Remet un profil chargé en état valide (champs manquants, valeurs hors limites, ids inconnus).
+-- Ne doit recevoir qu'une table (voir load).
 local function reconcile(data: any): Profile
 	local def = defaultProfile()
-	if type(data) ~= "table" then
-		return def
+	local version = num(data.version, 1, 1, VERSION)
+	while version < VERSION do
+		local migrate = MIGRATIONS[version]
+		if migrate then
+			migrate(data)
+		end
+		version += 1
 	end
+	data.version = VERSION
 	for k, v in def :: any do
-		if data[k] == nil then
+		if type(data[k]) ~= type(v) then
 			data[k] = v
-		elseif type(v) == "table" and type(data[k]) == "table" and k == "stats" then
+		elseif type(v) == "table" and next(v) ~= nil and k ~= "hooks" then
 			for k2, v2 in v do
-				if data[k][k2] == nil then
+				if type(data[k][k2]) ~= type(v2) then
 					data[k][k2] = v2
 				end
 			end
 		end
 	end
+	data.money = num(data.money, 0, 0, 1e15)
+	data.force = num(data.force, 0, 0, 1e15)
+	data.tokens = math.floor(num(data.tokens, 0, 0, 1e6))
+	data.serial = math.floor(num(data.serial, 0, 0, 1e12))
+	data.trainLevel = math.floor(num(data.trainLevel, 1, 1, 1000))
+	data.rebirths = math.floor(num(data.rebirths, 0, 0, 1000))
 	local kept = {}
 	for _, car in data.cars do
-		if type(car) == "table" and CarConfig.byId[car.carId] then
+		if type(car) == "table" and type(car.carId) == "string" and CarConfig.byId[car.carId] and type(car.uid) == "number" then
 			table.insert(kept, car)
+			data.serial = math.max(data.serial, car.uid)
 		end
 	end
 	data.cars = kept
+	local index = {}
+	for id, n in data.index do
+		if type(id) == "string" and type(n) == "number" and n > 0 then
+			index[id] = math.floor(n)
+		end
+	end
+	data.index = index
 	-- Crochets : seulement des ids connus, le premier toujours possédé, l'équipé doit être possédé
 	local hooks = {}
-	if type(data.hooks) == "table" then
-		for id, has in data.hooks do
-			if has == true and HookConfig.byId[id] then
-				hooks[id] = true
-			end
+	for id, has in data.hooks do
+		if has == true and HookConfig.byId[id] then
+			hooks[id] = true
 		end
 	end
 	hooks[HookConfig.DEFAULT] = true
 	data.hooks = hooks
-	if type(data.hook) ~= "string" or not hooks[data.hook] then
+	if not hooks[data.hook] then
 		data.hook = HookConfig.DEFAULT
 	end
-	if type(data.rebirths) ~= "number" or data.rebirths ~= data.rebirths or data.rebirths < 0 then
-		data.rebirths = 0
+	if type(data.quests.list) ~= "table" then
+		data.quests.list = {}
 	end
-	data.rebirths = math.clamp(math.floor(data.rebirths), 0, 1000)
 	return data
 end
 
@@ -119,43 +182,78 @@ local function key(player: Player): string
 	return "User_" .. player.UserId
 end
 
-local function withRetries<T>(fn: () -> T, tries: number): (boolean, T | string)
+local function withRetries<T>(fn: () -> T): (boolean, T | string)
 	local lastErr
-	for i = 1, tries do
+	for i = 1, TRIES do
 		local ok, res = pcall(fn)
 		if ok then
 			return true, res
 		end
 		lastErr = res
-		if tostring(res):find("StudioAccessToApisNotAllowed") then
+		if tostring(res):find("StudioAccessToApisNotAllowed") or tostring(res):find("publish this place") then
 			break
 		end
-		task.wait(1.5 * i)
+		if i < TRIES then
+			task.wait(2 ^ (i - 1))
+		end
 	end
 	return false, tostring(lastErr)
 end
 
+local function notify(player: Player, text: string)
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	local re = remotes and remotes:FindFirstChild("Notify")
+	if re and player.Parent then
+		(re :: RemoteEvent):FireClient(player, text, Color3.fromRGB(255, 120, 90))
+	end
+end
+
+-- Charge (et verrouille) le profil. Renvoie toujours un profil jouable.
 function PlayerDataService.load(player: Player): Profile
 	local profile = defaultProfile()
 	local saveOk = false
 	local currentStore = store
 	if currentStore then
-		local ok, result = withRetries(function()
-			local loaded
-			currentStore:UpdateAsync(key(player), function(old)
-				old = reconcile(old)
-				;(old :: any).lock = { job = game.JobId, t = os.time() }
-				loaded = old
-				return old, { player.UserId }
+		local started = os.clock()
+		local status: string, result: any = "retry", nil
+		while status == "retry" do
+			local ok, res = withRetries(function()
+				local outcome, loaded = "ok", nil
+				currentStore:UpdateAsync(key(player), function(old)
+					if old ~= nil and type(old) ~= "table" then
+						outcome = "corrupt"
+						return nil -- n'écrit rien
+					end
+					local lock = old and old.lock
+					if type(lock) == "table" and lock.job ~= game.JobId and type(lock.t) == "number" and os.time() - lock.t < LOCK_TIMEOUT and os.clock() - started < LOCK_WAIT then
+						outcome = "locked"
+						return nil
+					end
+					local data = reconcile(old or defaultProfile())
+					;(data :: any).lock = { job = game.JobId, t = os.time() }
+					loaded = data
+					return data, { player.UserId }
+				end)
+				return { outcome, loaded }
 			end)
-			return loaded
-		end, 3)
-		if ok and type(result) == "table" then
-			profile = reconcile(result)
+			if not ok then
+				status, result = "error", res
+			elseif (res :: any)[1] == "locked" then
+				task.wait(3)
+				if not player.Parent then
+					status = "left"
+				end
+			else
+				status, result = (res :: any)[1], (res :: any)[2]
+			end
+		end
+		if status == "ok" and type(result) == "table" then
+			profile = result
 			;(profile :: any).lock = nil
 			saveOk = true
-		else
-			warn("[Data] Chargement impossible pour", player.Name, result, "- partie sans sauvegarde")
+		elseif status ~= "left" then
+			warn("[Data] Chargement impossible pour", player.Name, status, result, "- partie sans sauvegarde")
+			task.delay(4, notify, player, "Tes données n'ont pas pu être chargées : cette partie ne sera pas sauvegardée. Reviens plus tard, ta progression est intacte.")
 		end
 	end
 	profiles[player] = profile
@@ -163,28 +261,48 @@ function PlayerDataService.load(player: Player): Profile
 	return profile
 end
 
-function PlayerDataService.save(player: Player, release: boolean?)
+-- Écrit le profil si ce serveur tient toujours le verrou. release = relâcher le verrou (départ).
+function PlayerDataService.save(player: Player, release: boolean?): boolean
 	local profile = profiles[player]
 	local currentStore = store
 	if not profile or not canSave[player] or not currentStore then
-		return
+		return false
 	end
+	saving[player] = (saving[player] or 0) + 1
 	local snapshot = table.clone(profile)
+	local lost = false
 	local ok, err = withRetries(function()
-		currentStore:UpdateAsync(key(player), function()
+		currentStore:UpdateAsync(key(player), function(old)
+			local lock = type(old) == "table" and old.lock
+			if type(lock) == "table" and lock.job ~= game.JobId then
+				lost = true
+				return nil -- un autre serveur a repris le profil : on n'écrase rien
+			end
 			local data = table.clone(snapshot) :: any
 			data.lock = if release then nil else { job = game.JobId, t = os.time() }
 			return data, { player.UserId }
 		end)
 		return true
-	end, 3)
+	end)
+	saving[player] = (saving[player] or 1) - 1
+	if lost then
+		canSave[player] = false
+		warn("[Data] Verrou perdu pour", player.Name, "- sauvegarde arrêtée sur ce serveur")
+		return false
+	end
 	if not ok then
 		warn("[Data] Sauvegarde ratée pour", player.Name, err)
 	end
+	return ok
 end
 
--- Exposé pour les tests (Studio)
+-- Exposé pour les tests (Studio) : reconcile, et un faux DataStore pour tester verrou et migration.
 PlayerDataService.reconcile = reconcile
+PlayerDataService.VERSION = VERSION
+function PlayerDataService._setStore(fake: any)
+	assert(RunService:IsStudio(), "Studio uniquement")
+	store = fake
+end
 
 function PlayerDataService.get(player: Player): Profile?
 	return profiles[player]
@@ -201,6 +319,13 @@ function PlayerDataService.changed(player: Player)
 	end
 end
 
+-- Progrès d'une statistique du jour (quêtes) : capture, sell, rare, reroll, train, race, podium, earn
+function PlayerDataService.track(player: Player, stat: string, amount: number?)
+	if profiles[player] then
+		trackSignal:Fire(player, stat, amount or 1)
+	end
+end
+
 function PlayerDataService.addMoney(player: Player, amount: number)
 	local profile = profiles[player]
 	if not profile or amount <= 0 then
@@ -208,6 +333,7 @@ function PlayerDataService.addMoney(player: Player, amount: number)
 	end
 	profile.money += amount
 	profile.stats.earned += amount
+	PlayerDataService.track(player, "earn", amount)
 	PlayerDataService.changed(player)
 end
 
@@ -215,16 +341,28 @@ function PlayerDataService.release(player: Player)
 	PlayerDataService.save(player, true)
 	profiles[player] = nil
 	canSave[player] = nil
+	saving[player] = nil
 end
 
 game:BindToClose(function()
-	if RunService:IsStudio() and not store then
+	if not store then
 		return
 	end
 	for _, player in Players:GetPlayers() do
 		task.spawn(PlayerDataService.save, player, true)
 	end
-	task.wait(3)
+	local deadline = os.clock() + 25
+	task.wait(0.5)
+	while os.clock() < deadline do
+		local busy = false
+		for _, n in saving do
+			busy = busy or n > 0
+		end
+		if not busy then
+			break
+		end
+		task.wait(0.25)
+	end
 end)
 
 task.spawn(function()
