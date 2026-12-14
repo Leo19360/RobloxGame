@@ -1,0 +1,9 @@
+﻿Zone;Nom;Force requise;Ouverte après (médiane);Valeur moy. par lancer ($);Revenu moy. par voiture ($/s);Lancer moy. (s);$/s en vendant tout;Chance Légendaire+ (rouillé);Chance Légendaire+ (céleste)
+1;Canyon du désert;0;0 min 00 s;199;0.8719;5.521;36;aucune voiture;aucune voiture
+2;Vallée de glace;400;4 min 41 s;577;2.112;5.576;103;aucune voiture;aucune voiture
+3;Terres du volcan;1300;10 min 36 s;3946;11.32;6.309;625;1 en 13;1 en 4
+4;Forêt des champignons;5000;30 min 34 s;4780;13.24;6.804;702;1 en 10;1 en 3
+5;Pays des bonbons;20000;1 h 12;14888;34.36;7.55;1972;1 en 3;1 en 2
+6;Ruines oubliées;120000;2 h 31;20282;44.03;8.084;2509;1 en 2;1 en 1
+7;Nuit étoilée;1500000;3 h 11;51180;98.03;8.958;5713;1 en 1;1 en 1
+8;Temple céleste;5000000;4 h 52;66571;121.1;9.483;7020;1 en 1;1 en 1
