@@ -243,6 +243,7 @@ function UI.showRelease(duration: number, touch: boolean)
 	end
 	releaseTitle.Text = if touch then "TOUCHE AU SOMMET POUR DÉCROCHER !" else "CLIQUE AU SOMMET POUR DÉCROCHER !"
 	releaseTitle.TextColor3 = Ui.WHITE
+	releaseBar.Size = UDim2.fromOffset(480, 78)
 	releaseTrack.Visible = true
 	releaseBar.Visible = true
 end
@@ -258,6 +259,7 @@ function UI.releaseResult(quality: string, capped: boolean?)
 	local tier = GameConfig.boostTierById(quality)
 	releaseTitle.Text = if capped then tier.name .. "  (portée max)" else tier.name
 	releaseTitle.TextColor3 = tier.color
+	releaseBar.Size = UDim2.fromOffset(480, 40)
 	releaseTrack.Visible = false
 	releaseBar.Visible = true
 	pop(releaseBar, 0.5)

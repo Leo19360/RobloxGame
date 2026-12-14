@@ -477,6 +477,60 @@ local function revealFx(v: Visual, owner: number, carId: string, at: Vector3, su
 	end)
 end
 
+-- Effets du Décrochage réussi, visibles par tous : onde de choc et gerbe d'étincelles à la couleur
+-- de la qualité, traînée du crochet qui s'allonge et prend cette couleur. Pour le lanceur : élan
+-- de caméra et léger flash. L'intensité grandit avec la qualité (index dans GameConfig.BOOST.TIERS).
+local function boostFx(v: Visual, quality: string, at: Vector3, mine: boolean)
+	local tier = GameConfig.boostTierById(quality)
+	if tier.bonus <= 0 then
+		return
+	end
+	local power = 1
+	for i, t in GameConfig.BOOST.TIERS do
+		if t.id == quality then
+			power = #GameConfig.BOOST.TIERS - i + 1 -- parfait = 3, excellent = 2, correct = 1
+		end
+	end
+	local ring = fxPart({ Shape = Enum.PartType.Ball, Material = Enum.Material.Neon, Color = tier.color, Size = Vector3.one * 2, CFrame = CFrame.new(at), Transparency = 0.15 })
+	TweenService:Create(ring, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.one * (10 + power * 8), Transparency = 1 }):Play()
+	task.delay(0.5, function()
+		ring:Destroy()
+	end)
+	local host = fxPart({ Size = Vector3.one, CFrame = CFrame.new(at), Transparency = 1 })
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparks.Color = ColorSequence.new(tier.color, Color3.new(1, 1, 1))
+	sparks.LightEmission = 1
+	sparks.Size = NumberSequence.new(1.4 + power * 0.3, 0)
+	sparks.Lifetime = NumberRange.new(0.4, 0.8)
+	sparks.Speed = NumberRange.new(25, 45 + power * 10)
+	sparks.SpreadAngle = Vector2.new(180, 180)
+	sparks.Drag = 2
+	sparks.Rate = 0
+	sparks.Parent = host
+	sparks:Emit(12 + power * 14)
+	task.delay(1.2, function()
+		host:Destroy()
+	end)
+	local core = v.hook and v.hook.PrimaryPart
+	local trail = core and core:FindFirstChildOfClass("Trail")
+	if trail then
+		trail.Color = ColorSequence.new(Color3.new(1, 1, 1), tier.color)
+		trail.Lifetime = 0.5 + power * 0.25
+		trail.WidthScale = NumberSequence.new(1 + power * 0.5, 0)
+	end
+	local light = core and core:FindFirstChildOfClass("PointLight")
+	if light then
+		light.Color = tier.color
+		light.Range = 14 + power * 6
+	end
+	if mine then
+		CameraController.kickBy(4 + power * 4, 0.6)
+		CameraController.shake(0.2 + power * 0.2)
+		UI.flash(tier.color, 0.12 + power * 0.06, 0.35)
+	end
+end
+
 Remotes.HookFx.OnClientEvent:Connect(function(event)
 	local owner = event.owner :: number
 	if event.phase == "throw" then
@@ -516,6 +570,9 @@ Remotes.HookFx.OnClientEvent:Connect(function(event)
 		local v = visuals[owner]
 		if v and v.path then
 			v.path = { from = event.from, to = event.to, startedAt = event.startedAt, duration = event.duration }
+		end
+		if v then
+			boostFx(v, event.quality, event.from, owner == player.UserId)
 		end
 	elseif event.phase == "impact" then
 		local v = getVisual(owner)

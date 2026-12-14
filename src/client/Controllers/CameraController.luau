@@ -17,6 +17,13 @@ function CameraController.kick()
 	TweenService:Create(camera, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { FieldOfView = BASE_FOV }):Play()
 end
 
+-- Élan plus fort et réglable (Décrochage & Boost)
+function CameraController.kickBy(extra: number, duration: number)
+	local camera = Workspace.CurrentCamera
+	camera.FieldOfView = BASE_FOV + extra
+	TweenService:Create(camera, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { FieldOfView = BASE_FOV }):Play()
+end
+
 function CameraController.shake(strength: number)
 	shakeStrength = strength
 	shakeUntil = os.clock() + 0.35
