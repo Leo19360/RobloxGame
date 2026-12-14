@@ -46,6 +46,8 @@ function Loader.build(): Model
 		part.Parent = kit
 	end
 	kit.Parent = ServerStorage
+	-- collisions des modèles (comme pour le kit importé)
+	require((game :: any).ServerScriptService.Server.Services.TownKit).prepare(kit)
 	return kit
 end
 

@@ -48,6 +48,17 @@ if folder then
 	end
 end
 
+-- À lancer en mode Édition (plugin ou barre de commande) après avoir inséré le kit : règle la
+-- collision de chaque modèle (boîte ou enveloppe sur ce qu'on touche, boîte sinon).
+function TownKit.prepare(kit: Instance)
+	for _, d in kit:GetDescendants() do
+		if d:IsA("MeshPart") then
+			d.CollisionFidelity = SOLID[d.Name] or Enum.CollisionFidelity.Box
+			d.Anchored = true
+		end
+	end
+end
+
 function TownKit.available(): boolean
 	return templates.WinFrame ~= nil and templates.TreeCrownA ~= nil
 end
@@ -78,11 +89,8 @@ function TownKit.place(parent: Instance, piece: string, cf: CFrame, size: Vector
 	p.CanCollide = collide
 	p.CanQuery = collide
 	p.CanTouch = false
-	if collide then
-		p.CollisionFidelity = fidelity :: Enum.CollisionFidelity
-	else
-		p.CollisionFidelity = Enum.CollisionFidelity.Box
-	end
+	-- CollisionFidelity ne s'écrit pas en jeu : elle est réglée sur les modèles du kit dans Studio
+	-- (TownKit.prepare, lancé une fois en mode Édition après l'insertion du kit).
 	-- petites pièces : pas d'ombre (moins de travail pour le moteur, rien ne se voit en moins)
 	p.CastShadow = bit32.band(f, NOSHADOW) == 0 and size.Magnitude > 3
 	p.Parent = parent
