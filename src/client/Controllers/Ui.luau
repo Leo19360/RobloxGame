@@ -93,6 +93,14 @@ function Ui.formatMoney(n: number): string
 	return (formatted:gsub("^ ", "")) .. " $"
 end
 
+-- Revenu par seconde : une décimale tant qu'il est petit et pas entier (multiplicateur de renaissance)
+function Ui.formatRate(n: number): string
+	if n < 100 and n ~= math.floor(n) then
+		return (string.format("%.1f", n):gsub("%.", ","))
+	end
+	return Ui.formatNumber(n)
+end
+
 function Ui.formatNumber(n: number): string
 	local s = tostring(math.floor(n))
 	local formatted = s:reverse():gsub("(%d%d%d)", "%1 "):reverse()

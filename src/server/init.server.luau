@@ -23,6 +23,7 @@ local HookService = require(Services.HookService)
 local SecretService = require(Services.SecretService)
 local TrainingService = require(Services.TrainingService)
 local HookShopService = require(Services.HookShopService)
+local RebirthService = require(Services.RebirthService)
 
 CarService.loadKit()
 CarService.loadMeshKit()
@@ -33,6 +34,7 @@ HookService.init()
 SecretService.init(WorldBuilder.map)
 TrainingService.init(WorldBuilder.bases, WorldBuilder.alley)
 HookShopService.init(HookService.isBusy)
+RebirthService.init(HookService.isIdle)
 
 ------------------------------------------------------------------ état envoyé au client
 local dirty: { [Player]: boolean } = {}
@@ -55,6 +57,7 @@ local function sendState(player: Player)
 		trainLevel = profile.trainLevel,
 		hook = profile.hook,
 		hooks = profile.hooks,
+		rebirths = profile.rebirths,
 	})
 end
 
@@ -125,6 +128,7 @@ local function onPlayerAdded(player: Player)
 	player:SetAttribute("Money", profile.money)
 	player:SetAttribute("CarCount", #profile.cars)
 	TrainingService.onLoaded(player, profile)
+	RebirthService.onLoaded(player, profile)
 	player:SetAttribute("Loaded", true)
 	BaseService.refresh(player)
 	sendState(player)
@@ -140,6 +144,7 @@ Players.PlayerRemoving:Connect(function(player)
 	SecretService.onLeave(player)
 	TrainingService.onLeave(player)
 	HookShopService.onLeave(player)
+	RebirthService.onLeave(player)
 	BaseService.release(player)
 	PlayerDataService.release(player)
 	dirty[player] = nil

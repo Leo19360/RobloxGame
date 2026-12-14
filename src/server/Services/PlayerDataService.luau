@@ -30,6 +30,7 @@ export type Profile = {
 	trainLevel: number, -- palier du tir à la corde (TrainingConfig)
 	hook: string, -- crochet équipé (HookConfig), sa chance s'applique au tirage
 	hooks: { [string]: boolean }, -- crochets possédés
+	rebirths: number, -- renaissances faites (RebirthConfig)
 }
 
 local PlayerDataService = {}
@@ -65,6 +66,7 @@ local function defaultProfile(): Profile
 		trainLevel = 1,
 		hook = HookConfig.DEFAULT,
 		hooks = { [HookConfig.DEFAULT] = true },
+		rebirths = 0,
 	}
 end
 
@@ -106,6 +108,10 @@ local function reconcile(data: any): Profile
 	if type(data.hook) ~= "string" or not hooks[data.hook] then
 		data.hook = HookConfig.DEFAULT
 	end
+	if type(data.rebirths) ~= "number" or data.rebirths ~= data.rebirths or data.rebirths < 0 then
+		data.rebirths = 0
+	end
+	data.rebirths = math.clamp(math.floor(data.rebirths), 0, 1000)
 	return data
 end
 

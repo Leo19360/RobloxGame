@@ -74,7 +74,7 @@ player:GetAttributeChangedSignal("Money"):Connect(refreshMoney)
 player:GetAttributeChangedSignal("CarCount"):Connect(refreshMoney)
 refreshMoney()
 State.observe(function(data)
-	incomeLabel.Text = if data.income > 0 then string.format("+%s $/s sur ta base", Ui.formatNumber(data.income)) else "Garde des voitures pour gagner de l'argent"
+	incomeLabel.Text = if data.income > 0 then string.format("+%s $/s sur ta base", Ui.formatRate(data.income)) else "Garde des voitures pour gagner de l'argent"
 	setTokens(data.tokens or 0)
 end)
 
@@ -371,7 +371,7 @@ function UI.showCard(result: any, tokenCount: number)
 	nameLabel.Text = result.name
 	oddsLabel.Text = Odds.oneIn(result.chance)
 	oddsLabel.TextColor3 = rarity.color
-	valueLabel.Text = string.format("+%s $/s sur ta base  ·  valeur %s", Ui.formatNumber(result.income), Ui.formatMoney(result.value))
+	valueLabel.Text = string.format("+%s $/s sur ta base  ·  valeur %s", Ui.formatRate(result.income), Ui.formatMoney(result.value))
 	sellButton.Text = "VENDRE " .. Ui.formatMoney(result.value)
 	rerollButton.Text = string.format("RELANCER x%d (%d)", GameConfig.REROLL_LUCK, tokenCount)
 	rerollButton.BackgroundColor3 = if tokenCount > 0 then Color3.fromRGB(150, 90, 255) else Color3.fromRGB(80, 80, 96)

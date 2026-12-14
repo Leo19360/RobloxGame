@@ -11,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CarConfig = require(Shared.Config.CarConfig)
 local GameConfig = require(Shared.Config.GameConfig)
+local RebirthConfig = require(Shared.Config.RebirthConfig)
 local WorldLayout = require(Shared.WorldLayout)
 local CarFactory = require(Shared.CarFactory)
 
@@ -92,7 +93,7 @@ function BaseService.incomeOf(profile: PlayerDataService.Profile): number
 			total += car.income
 		end
 	end
-	return total
+	return total * RebirthConfig.multiplier(profile.rebirths)
 end
 
 function BaseService.payIncome(player: Player)

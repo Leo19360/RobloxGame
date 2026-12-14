@@ -20,6 +20,7 @@ local ZoneConfig = require(Shared.Config.ZoneConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local GameConfig = require(Shared.Config.GameConfig)
 local HookConfig = require(Shared.Config.HookConfig)
+local RebirthConfig = require(Shared.Config.RebirthConfig)
 local WorldLayout = require(Shared.WorldLayout)
 local Odds = require(Shared.Odds)
 local Remotes = require(Shared.Remotes)
@@ -101,6 +102,12 @@ local launch: (player: Player, state: State, gauge: number) -> ()
 
 -- Chance de base d'un joueur : celle du crochet équipé (HookConfig). Les autres multiplicateurs
 -- (renaissance) s'ajouteront ici.
+-- Vrai quand le crochet est au repos (ni vol, ni carte de voiture ouverte)
+function HookService.isIdle(player: Player): boolean
+	local s = states[player]
+	return s == nil or s.phase == "idle"
+end
+
 -- Vrai pendant le vol du crochet (le tirage n'a pas encore eu lieu)
 function HookService.isBusy(player: Player): boolean
 	local s = states[player]
@@ -186,8 +193,8 @@ local function reveal(player: Player, state: State, zoneIndex: number, luck: num
 		carId = car.id,
 		name = car.name,
 		rarity = car.rarity,
-		value = car.value,
-		income = car.income,
+		value = math.floor(car.value * RebirthConfig.multiplier(profile.rebirths)),
+		income = car.income * RebirthConfig.multiplier(profile.rebirths),
 		zone = zoneIndex,
 		chance = chance,
 		rerolled = rerolled,
