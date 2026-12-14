@@ -132,7 +132,10 @@ end
 
 function HookService.luckFor(player: Player): number
 	local profile = PlayerDataService.get(player)
-	return HookConfig.luckOf(profile and profile.hook)
+	-- bonus de chance du serveur lancé depuis le panneau admin (AdminService, attribut ServerLuck)
+	local boost = workspace:GetAttribute("ServerLuck")
+	local mult = if type(boost) == "number" and boost > 1 then boost else 1
+	return HookConfig.luckOf(profile and profile.hook) * mult
 end
 
 ------------------------------------------------------------------ fin d'un lancer

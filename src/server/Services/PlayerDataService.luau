@@ -326,6 +326,23 @@ function PlayerDataService.track(player: Player, stat: string, amount: number?)
 	end
 end
 
+-- Remise à zéro (panneau admin) : profil neuf à la place de l'ancien, sauvegardé normalement ensuite
+function PlayerDataService.reset(player: Player): Profile?
+	local profile = profiles[player] :: any
+	if not profile then
+		return nil
+	end
+	-- sur place : les services qui gardent une référence au profil voient le profil neuf
+	for k in profile do
+		profile[k] = nil
+	end
+	for k, v in defaultProfile() :: any do
+		profile[k] = v
+	end
+	PlayerDataService.changed(player)
+	return profile
+end
+
 function PlayerDataService.addMoney(player: Player, amount: number)
 	local profile = profiles[player]
 	if not profile or amount <= 0 then

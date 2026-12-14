@@ -28,6 +28,7 @@ local RebirthService = require(Services.RebirthService)
 local RaceService = require(Services.RaceService)
 local DailyService = require(Services.DailyService)
 local LeaderboardService = require(Services.LeaderboardService)
+local AdminService = require(Services.AdminService)
 
 CarService.loadKit()
 CarService.loadMeshKit()
@@ -43,6 +44,7 @@ RebirthService.init(HookService.isIdle, HookService.stopAuto)
 RaceService.init(BaseService.incomeOf)
 DailyService.init(BaseService.incomeOf)
 LeaderboardService.init()
+AdminService.init()
 
 ------------------------------------------------------------------ état envoyé au client
 local dirty: { [Player]: boolean } = {}
