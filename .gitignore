@@ -7,3 +7,8 @@
 /*.rbxl.lock
 
 sourcemap.json
+
+# Exports de test Blender (blender/carmesh.py avec une seule voiture)
+assets/carmesh/carmesh_test.fbx
+# Sauvegardes automatiques de Blender
+*.blend1
