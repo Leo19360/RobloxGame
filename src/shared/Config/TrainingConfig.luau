@@ -1,0 +1,120 @@
+--!strict
+-- Entraînement de la Force : le tir à la corde de la base.
+-- Le joueur se place sur le tapis de tir de SA base et s'entraîne tout seul : il tire une voiture au
+-- bout d'une corde, traction après traction, jusqu'à lui ; la voiture repart au départ et ça recommence.
+-- Chaque traction donne la Force du palier. Améliorer le palier (argent) change la voiture, plus
+-- lourde, et augmente la Force gagnée.
+--
+-- Le cycle est déterministe (heure du serveur) : le serveur compte les tractions avec cycle(), et
+-- chaque client anime la voiture, la corde et le personnage avec la même fonction.
+
+export type Tier = {
+	level: number,
+	carId: string, -- voiture tirée (modèle de la collection, Shared.CarModels)
+	name: string,
+	cost: number, -- prix pour atteindre ce palier (0 pour le premier)
+	gain: number, -- Force gagnée à chaque traction
+	effort: number, -- 0 à 1 : lourdeur ressentie (inclinaison du corps, vitesse de la voiture)
+}
+
+local TIERS: { Tier } = {
+	{ level = 1, carId = "dune_hopper", name = "Dune Hopper", cost = 0, gain = 1, effort = 0.1 },
+	{ level = 2, carId = "frost_rally", name = "Frost Rally", cost = 300, gain = 3, effort = 0.22 },
+	{ level = 3, carId = "red_rock_v8", name = "Red Rock V8", cost = 2000, gain = 8, effort = 0.34 },
+	{ level = 4, carId = "canyon_runner", name = "Canyon Runner", cost = 10000, gain = 20, effort = 0.46 },
+	{ level = 5, carId = "stone_chariot", name = "Stone Chariot", cost = 50000, gain = 50, effort = 0.58 },
+	{ level = 6, carId = "relic_raider", name = "Relic Raider", cost = 250000, gain = 130, effort = 0.7 },
+	{ level = 7, carId = "basalt_bruiser", name = "Basalt Bruiser", cost = 1200000, gain = 330, effort = 0.84 },
+	{ level = 8, carId = "snowplow_titan", name = "Snowplow Titan", cost = 6000000, gain = 850, effort = 1 },
+}
+
+local TrainingConfig = {
+	tiers = TIERS,
+	count = #TIERS,
+
+	-- Rythme : PULLS tractions amènent la voiture au joueur, puis elle recule au départ.
+	PULL_TIME = 1.25, -- secondes par traction
+	STROKE = 0.42, -- part de la traction où la voiture avance (le reste : on reprend la corde)
+	PULLS = 8,
+	RESET_TIME = 1.8,
+
+	-- Géométrie, dans le repère de la base (-Z local = entrée côté place).
+	PAD = Vector3.new(0, 0, 48), -- tapis où se place le joueur (il regarde vers -Z, la voiture)
+	PAD_RADIUS = 4.5,
+	LANE_Z0 = 0, -- piste de tir : de LANE_Z0 à LANE_Z1, largeur LANE_W
+	LANE_Z1 = 45,
+	LANE_W = 11,
+	LANE_TOP = 0.55, -- hauteur du dessus de la piste (les roues posent dessus)
+	TRAVEL = 24, -- distance parcourue par la voiture en un passage
+	GAP = 4.5, -- distance entre le joueur et l'avant de la voiture en fin de passage
+}
+
+function TrainingConfig.tier(level: number?): Tier
+	return TIERS[math.clamp(level or 1, 1, #TIERS)]
+end
+
+local function ease(x: number): number
+	x = math.clamp(x, 0, 1)
+	return 1 - (1 - x) * (1 - x)
+end
+
+local function smooth(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+-- État du cycle après `elapsed` secondes d'entraînement :
+--   pulls    : tractions terminées depuis le début (sert au serveur pour donner la Force)
+--   progress : 0 au départ, 1 quand la voiture est arrivée au joueur
+--   heave    : 0 à 1, intensité de l'effort à cet instant (pour l'animation du personnage)
+--   taut     : 0 corde molle, 1 corde tendue
+--   resetting: la voiture recule vers le départ
+export type Cycle = { pulls: number, progress: number, heave: number, taut: number, resetting: boolean }
+
+function TrainingConfig.cycle(elapsed: number): Cycle
+	local pt, n = TrainingConfig.PULL_TIME, TrainingConfig.PULLS
+	local pullSpan = pt * n
+	local run = pullSpan + TrainingConfig.RESET_TIME
+	elapsed = math.max(0, elapsed)
+	local k = math.floor(elapsed / run)
+	local t = elapsed - k * run
+	if t >= pullSpan then
+		local r = (t - pullSpan) / TrainingConfig.RESET_TIME
+		return { pulls = (k + 1) * n, progress = 1 - smooth(r), heave = 0, taut = 0, resetting = true }
+	end
+	local i = math.floor(t / pt)
+	local f = (t - i * pt) / pt
+	local s = TrainingConfig.STROKE
+	local done = if f >= s then 1 else 0
+	local heave, taut
+	if f < s then
+		heave = math.sin(f / s * math.pi * 0.5) -- on tire de plus en plus fort
+		taut = 1
+	else
+		local g = (f - s) / (1 - s)
+		heave = 1 - smooth(g) -- on relâche et on reprend la corde
+		taut = 0.35 + 0.65 * smooth(g)
+	end
+	return {
+		pulls = k * n + i + done,
+		progress = (i + ease(f / s)) / n,
+		heave = heave,
+		taut = taut,
+		resetting = false,
+	}
+end
+
+-- Position (repère de la base) de la voiture pour un avancement donné ; la voiture regarde le joueur.
+function TrainingConfig.carLocal(progress: number, carLength: number): CFrame
+	local zEnd = TrainingConfig.PAD.Z - TrainingConfig.GAP - carLength / 2
+	local z = zEnd - TrainingConfig.TRAVEL * (1 - progress)
+	return CFrame.new(0, TrainingConfig.LANE_TOP, z) * CFrame.Angles(0, math.pi, 0)
+end
+
+-- Le joueur est-il sur le tapis ? (position dans le repère de la base)
+function TrainingConfig.onPad(localPos: Vector3): boolean
+	local d = localPos - TrainingConfig.PAD
+	return Vector2.new(d.X, d.Z).Magnitude <= TrainingConfig.PAD_RADIUS and d.Y > -3 and d.Y < 8
+end
+
+return TrainingConfig

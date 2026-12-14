@@ -50,7 +50,11 @@ local function watch(container: Instance)
 end
 
 task.spawn(function()
-	local map = Workspace:WaitForChild("Map")
+	-- La map peut mettre plus de 5 s à se construire (montagnes) : attente sans avertissement
+	while not Workspace:FindFirstChild("Map") do
+		Workspace.ChildAdded:Wait()
+	end
+	local map = Workspace:FindFirstChild("Map") :: Instance
 	local bases = map:WaitForChild("PlayerBases")
 	local function watchBase(base: Instance)
 		task.spawn(function()

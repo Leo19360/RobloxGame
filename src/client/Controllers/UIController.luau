@@ -1,11 +1,11 @@
 --!strict
--- Interface minimale de la phase 1 : argent et voitures possédées, indicateur de zone, bouton LANCER
--- avec jauge, barre du treuil, fenêtre GARDER / VENDRE, déplacements rapides et messages.
+-- Interface : argent et voitures, indicateur de lieu, jauge de puissance verticale avec
+-- « CLIQUE POUR LANCER ! », compteur de distance pendant le vol, suspense de la révélation,
+-- carte de la voiture (GARDER / VENDRE / RELANCER), lancer automatique, déplacements et messages.
 -- Maquette pensée pour 1280 x 720, mise à l'échelle pour les téléphones et les grands écrans.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -13,7 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ZoneConfig = require(Shared.Config.ZoneConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local GameConfig = require(Shared.Config.GameConfig)
-local CarFactory = require(Shared.CarFactory)
+local Odds = require(Shared.Odds)
 local Remotes = require(Shared.Remotes)
 
 local Ui = require(script.Parent.Ui)
@@ -38,14 +38,32 @@ end
 Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 rescale()
 
+local function pop(target: GuiObject, from: number?)
+	local s = Instance.new("UIScale")
+	s.Scale = from or 0.6
+	s.Parent = target
+	TweenService:Create(s, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	task.delay(0.4, function()
+		s:Destroy()
+	end)
+end
+
 ------------------------------------------------------------------ stats (haut gauche)
-local stats = Ui.panel({ Name = "Stats", Size = UDim2.fromOffset(240, 118), Position = UDim2.fromOffset(12, 62), BackgroundTransparency = 0.12, Parent = gui })
+local stats = Ui.panel({ Name = "Stats", Size = UDim2.fromOffset(240, 172), Position = UDim2.fromOffset(12, 62), BackgroundTransparency = 0.12, Parent = gui })
 Ui.padding(10).Parent = stats
 Ui.new("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder, Parent = stats })
 local moneyLabel = Ui.label({ Name = "Money", Size = UDim2.new(1, 0, 0, 40), Text = "0 $", TextColor3 = Color3.fromRGB(120, 240, 120), TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 1, Parent = stats })
 local carsLabel = Ui.label({ Name = "Cars", Size = UDim2.new(1, 0, 0, 26), Text = "0 voiture", TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 2, Parent = stats })
-local incomeLabel = Ui.label({ Name = "Income", Size = UDim2.new(1, 0, 0, 20), Text = "", Font = Ui.BODY, TextColor3 = Color3.fromRGB(255, 220, 120), TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 3, Parent = stats })
-local lastLabel = Ui.label({ Name = "LastCar", Size = UDim2.fromOffset(300, 22), Position = UDim2.fromOffset(14, 186), Text = "", Font = Ui.BODY, TextXAlignment = Enum.TextXAlignment.Left, Parent = gui })
+local tokensLabel = Ui.label({ Name = "Tokens", Size = UDim2.new(1, 0, 0, 22), Text = "", TextColor3 = Color3.fromRGB(150, 255, 170), TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 3, Parent = stats })
+local incomeLabel = Ui.label({ Name = "Income", Size = UDim2.new(1, 0, 0, 20), Text = "", Font = Ui.BODY, TextColor3 = Color3.fromRGB(255, 220, 120), TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 4, Parent = stats })
+local forceLabel = Ui.label({ Name = "Force", Size = UDim2.new(1, 0, 0, 22), Text = "Force 0", TextColor3 = Color3.fromRGB(140, 255, 150), TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 5, Parent = stats })
+local lastLabel = Ui.label({ Name = "LastCar", Size = UDim2.fromOffset(320, 22), Position = UDim2.fromOffset(14, 240), Text = "", Font = Ui.BODY, TextXAlignment = Enum.TextXAlignment.Left, Parent = gui })
+
+local tokens = 0
+local function setTokens(n: number)
+	tokens = n
+	tokensLabel.Text = string.format("%d jeton%s de relance", n, if n > 1 then "s" else "")
+end
 
 local function refreshMoney()
 	moneyLabel.Text = Ui.formatMoney((player:GetAttribute("Money") :: number?) or 0)
@@ -57,9 +75,10 @@ player:GetAttributeChangedSignal("CarCount"):Connect(refreshMoney)
 refreshMoney()
 State.observe(function(data)
 	incomeLabel.Text = if data.income > 0 then string.format("+%s $/s sur ta base", Ui.formatNumber(data.income)) else "Garde des voitures pour gagner de l'argent"
+	setTokens(data.tokens or 0)
 end)
 
------------------------------------------------------------------- indicateur de zone (haut centre)
+------------------------------------------------------------------ indicateur de lieu (haut centre)
 local zonePill = Ui.panel({ Name = "ZoneIndicator", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(380, 44), BackgroundColor3 = Ui.DARK, Parent = gui })
 local zoneStroke = zonePill:FindFirstChildOfClass("UIStroke") :: UIStroke
 zoneStroke.Thickness = 3
@@ -99,128 +118,193 @@ Remotes.Notify.OnClientEvent:Connect(function(text: string, color: Color3?)
 	UI.notify(text, color)
 end)
 
------------------------------------------------------------------- bouton LANCER et jauge (bas centre)
-local launchButton = Ui.button({ Name = "Launch", Text = "LANCER", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(230, 74), BackgroundColor3 = Color3.fromRGB(255, 120, 30), Parent = gui }, function() end)
-launchButton.Visible = false
-UI.launchButton = launchButton
-local hint = Ui.label({ Name = "Hint", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -158), Size = UDim2.fromOffset(560, 26), Font = Ui.BODY, Text = "", Parent = gui })
-function UI.setHint(text: string)
-	hint.Text = text
-end
+------------------------------------------------------------------ jauge de puissance verticale (droite)
+-- Une bande par zone, de la zone 1 (en bas) à la zone 8 (en haut) : plus le curseur est haut,
+-- plus le crochet part loin.
+local GAUGE_H = 380
+local gaugeFrame = Ui.panel({ Name = "PowerGauge", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -40, 0.5, 0), Size = UDim2.fromOffset(78, GAUGE_H + 64), BackgroundColor3 = Ui.DARK, Visible = false, Parent = gui })
+Ui.label({ Size = UDim2.new(1, -8, 0, 22), Position = UDim2.fromOffset(4, 6), Text = "PUISSANCE", Parent = gaugeFrame })
+local bands = Ui.new("Frame", { Name = "Bands", BackgroundTransparency = 1, Size = UDim2.fromOffset(46, GAUGE_H), Position = UDim2.new(0.5, -23, 0, 34), ClipsDescendants = true, Parent = gaugeFrame }, { Ui.corner(10) })
+local needle = Ui.new("Frame", { Name = "Needle", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(70, 10), Position = UDim2.new(0.5, 0, 0, 34 + GAUGE_H), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3, Parent = gaugeFrame }, { Ui.corner(5), Ui.stroke(Color3.new(0, 0, 0), 2.5) })
+local needleText = Ui.label({ AnchorPoint = Vector2.new(1, 0.5), Size = UDim2.fromOffset(150, 30), Position = UDim2.new(0, -10, 0.5, 0), Text = "", TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3, Parent = needle })
 
-local gaugeFrame = Ui.panel({ Name = "Gauge", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -100), Size = UDim2.fromOffset(560, 46), BackgroundColor3 = Ui.DARK, Visible = false, Parent = gui })
-local segments = Ui.new("Frame", { Name = "Segments", BackgroundTransparency = 1, Size = UDim2.new(1, -12, 1, -12), Position = UDim2.fromOffset(6, 6), ClipsDescendants = true, Parent = gaugeFrame })
-local needle = Ui.new("Frame", { Name = "Needle", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.new(0, 6, 1, 14), Position = UDim2.fromScale(0, 0.5), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3, Parent = gaugeFrame }, { Ui.corner(3), Ui.stroke(Color3.new(0, 0, 0), 2) })
-
-local function buildSegments(range: number)
-	segments:ClearAllChildren()
+local function buildBands(range: number)
+	bands:ClearAllChildren()
+	Ui.corner(10).Parent = bands
 	local span = range - GameConfig.MIN_RANGE
 	for _, zone in ZoneConfig.list do
 		local a = math.clamp((zone.from - GameConfig.MIN_RANGE) / span, 0, 1)
 		local b = math.clamp((zone.to - GameConfig.MIN_RANGE) / span, 0, 1)
 		if b > a then
-			local seg = Ui.new("Frame", { Size = UDim2.new(b - a, -2, 1, 0), Position = UDim2.new(a, 1, 0, 0), BackgroundColor3 = zone.color, Parent = segments }, { Ui.corner(6) })
-			Ui.label({ Size = UDim2.new(1, -6, 0.7, 0), Position = UDim2.new(0, 3, 0.15, 0), Text = tostring(zone.index), TextColor3 = Color3.new(1, 1, 1), Parent = seg })
+			local seg = Ui.new("Frame", { Size = UDim2.new(1, 0, b - a, -2), Position = UDim2.new(0, 0, 1 - b, 1), BackgroundColor3 = zone.color, Parent = bands })
+			Ui.label({ Size = UDim2.new(1, 0, 0.8, 0), Position = UDim2.fromScale(0, 0.1), Text = tostring(zone.index), Parent = seg })
 		end
 	end
 end
-buildSegments(GameConfig.rangeFor(nil))
+-- La jauge couvre les zones ouvertes par la Force : on la refait quand une zone se débloque
+local shownRange = GameConfig.rangeFor(player:GetAttribute("Force") :: number?)
+buildBands(shownRange)
+local function refreshForce()
+	local force = (player:GetAttribute("Force") :: number?) or 0
+	local unlocked = ZoneConfig.unlockedFor(force)
+	local nextZone = ZoneConfig.list[unlocked + 1]
+	forceLabel.Text = if nextZone
+		then string.format("Force %s · zone %d à %s", Ui.formatNumber(force), nextZone.index, Ui.formatNumber(nextZone.force))
+		else "Force " .. Ui.formatNumber(force)
+	local range = GameConfig.rangeFor(force)
+	if range ~= shownRange then
+		shownRange = range
+		buildBands(range)
+	end
+end
+player:GetAttributeChangedSignal("Force"):Connect(refreshForce)
+refreshForce()
 
-function UI.setGauge(visible: boolean, g: number?)
+function UI.setGauge(visible: boolean, g: number?, label: string?, color: Color3?)
 	gaugeFrame.Visible = visible
 	if g then
-		needle.Position = UDim2.new(0, 6 + g * 548, 0.5, 0)
+		needle.Position = UDim2.new(0.5, 0, 0, 34 + (1 - g) * GAUGE_H)
+		needleText.Text = label or ""
+		needleText.TextColor3 = color or Ui.WHITE
 	end
 end
 
------------------------------------------------------------------- barre du treuil
-local progress = Ui.panel({ Name = "WinchBar", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 60), Size = UDim2.fromOffset(420, 42), BackgroundColor3 = Ui.DARK, Visible = false, Parent = gui })
-local fill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(255, 190, 40), Parent = progress }, { Ui.corner(14) })
-local progressText = Ui.label({ Size = UDim2.new(1, -16, 1, -12), Position = UDim2.fromOffset(8, 6), Text = "", ZIndex = 2, Parent = progress })
-local progressToken = 0
-function UI.showProgress(text: string, duration: number, startedAt: number, color: Color3?)
-	progressToken += 1
-	local token = progressToken
-	progress.Visible = true
-	fill.BackgroundColor3 = color or Color3.fromRGB(255, 190, 40)
-	task.spawn(function()
-		while progressToken == token do
-			local a = math.clamp((Workspace:GetServerTimeNow() - startedAt) / duration, 0, 1)
-			fill.Size = UDim2.fromScale(a, 1)
-			progressText.Text = string.format("%s  %d %%", text, math.floor(a * 100))
-			if a >= 1 then
-				break
-			end
-			task.wait()
-		end
-	end)
-end
-function UI.hideProgress()
-	progressToken += 1
-	progress.Visible = false
+------------------------------------------------------------------ appel à l'action, bouton tactile, lancer auto
+local callout = Ui.label({ Name = "Callout", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -96), Size = UDim2.fromOffset(640, 54), Text = "", Parent = gui })
+function UI.setCallout(text: string, color: Color3?)
+	callout.Text = text
+	callout.TextColor3 = color or Ui.WHITE
 end
 
------------------------------------------------------------------- déplacements rapides (gauche)
-local travel = Ui.new("Frame", { Name = "Travel", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.55, 0), Size = UDim2.fromOffset(150, 170), Parent = gui })
-Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = travel })
-for i, item in { { "MA BASE", "base", Color3.fromRGB(90, 200, 110) }, { "ALLÉE", "alley", Color3.fromRGB(255, 140, 40) }, { "ENTRAÎNEMENT", "training", Color3.fromRGB(90, 160, 255) } } do
-	Ui.button({ Name = item[2], Text = item[1], Size = UDim2.fromOffset(150, 48), BackgroundColor3 = item[3], LayoutOrder = i, Parent = travel }, function()
-		Sfx.play("click")
-		Remotes.Travel:FireServer(item[2])
-	end)
+local hint = Ui.label({ Name = "Hint", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -66), Size = UDim2.fromOffset(560, 24), Font = Ui.BODY, Text = "", Parent = gui })
+function UI.setHint(text: string)
+	hint.Text = text
 end
 
------------------------------------------------------------------- fenêtre de récupération : GARDER / VENDRE
-local overlay = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, ZIndex = 20, Parent = gui })
-local window = Ui.panel({ Name = "CarReward", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(500, 400), BackgroundColor3 = Ui.DARK, Visible = false, ZIndex = 30, Parent = gui })
-local windowStroke = window:FindFirstChildOfClass("UIStroke") :: UIStroke
-windowStroke.Thickness = 4
-local glow = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.7, ZIndex = 30, Parent = window }, { Ui.corner(14) })
-local gradient: UIGradient = Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.2, 1), Parent = glow })
-local viewport: ViewportFrame = Ui.new("ViewportFrame", { Size = UDim2.new(1, -20, 0, 200), Position = UDim2.fromOffset(10, 8), BackgroundTransparency = 1, ZIndex = 31, Ambient = Color3.fromRGB(200, 200, 210), LightColor = Color3.new(1, 1, 1), Parent = window })
-local rarityLabel = Ui.label({ Size = UDim2.new(1, -20, 0, 40), Position = UDim2.fromOffset(10, 206), Text = "", ZIndex = 32, Parent = window })
-local nameLabel = Ui.label({ Size = UDim2.new(1, -20, 0, 32), Position = UDim2.fromOffset(10, 246), Text = "", ZIndex = 32, Parent = window })
-local valueLabel = Ui.label({ Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 280), Text = "", Font = Ui.BODY, TextColor3 = Color3.fromRGB(150, 240, 150), ZIndex = 32, Parent = window })
-local buttons = Ui.new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, -20, 0, 62), Position = UDim2.new(0, 10, 1, -72), ZIndex = 32, Parent = window })
-Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12), HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = buttons })
-local keepButton = Ui.button({ Name = "Keep", Text = "GARDER", Size = UDim2.new(0.47, 0, 1, 0), BackgroundColor3 = Ui.GREEN, ZIndex = 33, Parent = buttons }, function()
+local launchButton = Ui.button({ Name = "Launch", Text = "LANCER", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -130, 1, -20), Size = UDim2.fromOffset(190, 70), BackgroundColor3 = Color3.fromRGB(255, 120, 30), Parent = gui }, function() end)
+launchButton.Visible = false
+UI.launchButton = launchButton
+
+local autoButton = Ui.button({ Name = "Auto", Text = "AUTO : NON", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -130, 0.5, GAUGE_H / 2 + 70), Size = UDim2.fromOffset(150, 42), BackgroundColor3 = Color3.fromRGB(90, 96, 120), Visible = false, Parent = gui }, function()
 	Sfx.play("click")
-	Remotes.Decide:FireServer("keep")
+	Remotes.Launch:FireServer("auto", not (player:GetAttribute("AutoLaunch") == true))
 end)
-local sellButton = Ui.button({ Name = "Sell", Text = "VENDRE", Size = UDim2.new(0.47, 0, 1, 0), BackgroundColor3 = Color3.fromRGB(255, 140, 30), ZIndex = 33, Parent = buttons }, function()
-	Sfx.play("buy")
-	Remotes.Decide:FireServer("sell")
-end)
-UI.keepButton, UI.sellButton = keepButton, sellButton
+UI.autoButton = autoButton
+local function refreshAuto()
+	local on = player:GetAttribute("AutoLaunch") == true
+	autoButton.Text = if on then "AUTO : OUI" else "AUTO : NON"
+	autoButton.BackgroundColor3 = if on then Ui.GREEN else Color3.fromRGB(90, 96, 120)
+end
+player:GetAttributeChangedSignal("AutoLaunch"):Connect(refreshAuto)
+refreshAuto()
 
-local spin: RBXScriptConnection? = nil
+------------------------------------------------------------------ vol du crochet : distance et zone traversée
+local flight = Ui.new("Frame", { Name = "Flight", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 64), Size = UDim2.fromOffset(520, 110), BackgroundTransparency = 1, Visible = false, Parent = gui })
+local flightDistance = Ui.label({ Size = UDim2.new(1, 0, 0, 64), Text = "0 m", Parent = flight })
+local flightZone = Ui.label({ Size = UDim2.new(1, 0, 0, 36), Position = UDim2.fromOffset(0, 66), Text = "", Parent = flight })
 
-local function flash(color: Color3, strength: number, duration: number)
+function UI.showFlight(visible: boolean)
+	flight.Visible = visible
+end
+
+local lastZone = 0
+function UI.setFlight(distance: number, zoneIndex: number?)
+	flightDistance.Text = string.format("%d m", math.floor(distance))
+	if zoneIndex and zoneIndex ~= lastZone then
+		lastZone = zoneIndex
+		local zone = ZoneConfig.list[zoneIndex]
+		flightZone.Text = string.format("%d · %s", zone.index, zone.name)
+		flightZone.TextColor3 = zone.color
+		pop(flightZone, 0.5)
+	elseif not zoneIndex then
+		lastZone = 0
+		flightZone.Text = ""
+	end
+end
+
+------------------------------------------------------------------ flash plein écran
+local overlay = Ui.new("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, ZIndex = 20, Parent = gui })
+function UI.flash(color: Color3, strength: number, duration: number)
 	overlay.BackgroundColor3 = color
 	overlay.BackgroundTransparency = 1 - strength
 	TweenService:Create(overlay, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 }):Play()
 end
 
-function UI.showReveal(result: any)
-	local rarity = RarityConfig.byId[result.rarity]
-	viewport:ClearAllChildren()
-	local camera = Instance.new("Camera")
-	camera.FieldOfView = 40
-	camera.Parent = viewport
-	viewport.CurrentCamera = camera
-	local model = CarFactory.build(result.carId, false, false)
-	model.Parent = viewport
-	local length = (model:GetAttribute("Length") :: number?) or 10
-	local angle = 0
-	if spin then
-		spin:Disconnect()
-	end
-	spin = RunService.RenderStepped:Connect(function(dt)
-		angle += dt * 0.8
-		local dist = length * 1.15 + 3
-		camera.CFrame = CFrame.lookAt(Vector3.new(math.sin(angle) * dist, length * 0.4 + 2, math.cos(angle) * dist), Vector3.new(0, 1.6, 0))
+------------------------------------------------------------------ suspense : la rareté défile
+local suspense = Ui.label({ Name = "Suspense", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromOffset(620, 70), Text = "", Visible = false, ZIndex = 25, Parent = gui })
+local suspenseToken = 0
+
+-- Fait défiler les raretés de plus en plus lentement, puis s'arrête sur la vraie.
+function UI.showSuspense(duration: number, finalRarity: string)
+	suspenseToken += 1
+	local token = suspenseToken
+	suspense.Visible = true
+	task.spawn(function()
+		local t0 = os.clock()
+		local step = 0.06
+		local i = 0
+		while suspenseToken == token and os.clock() - t0 < duration - 0.25 do
+			i += 1
+			local r = RarityConfig.list[(i % RarityConfig.count) + 1]
+			suspense.Text = string.upper(r.name) .. " ?"
+			suspense.TextColor3 = r.color
+			Sfx.play("reveal_build", 0.8 + (i % 7) * 0.08)
+			task.wait(step)
+			step = math.min(step * 1.12, 0.35)
+		end
+		if suspenseToken == token then
+			local r = RarityConfig.byId[finalRarity]
+			suspense.Text = string.upper(r.name) .. " !"
+			suspense.TextColor3 = r.color
+			pop(suspense, 0.4)
+		end
 	end)
-	windowStroke.Color = rarity.color
+end
+
+function UI.hideSuspense()
+	suspenseToken += 1
+	suspense.Visible = false
+end
+
+------------------------------------------------------------------ carte de la voiture
+local card = Ui.panel({ Name = "CarCard", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(640, 250), BackgroundColor3 = Ui.DARK, Visible = false, ZIndex = 30, Parent = gui })
+local cardStroke = card:FindFirstChildOfClass("UIStroke") :: UIStroke
+cardStroke.Thickness = 4
+local glow = Ui.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.6, ZIndex = 30, Parent = card }, { Ui.corner(14) })
+local gradient: UIGradient = Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.1, 1), Parent = glow })
+local rarityTag = Ui.panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(220, 40), ZIndex = 33, Parent = card })
+local rarityLabel = Ui.label({ Size = UDim2.new(1, -12, 1, -8), Position = UDim2.fromOffset(6, 4), Text = "", ZIndex = 34, Parent = rarityTag })
+local nameLabel = Ui.label({ Size = UDim2.new(1, -24, 0, 50), Position = UDim2.fromOffset(12, 26), Text = "", ZIndex = 32, Parent = card })
+local oddsLabel = Ui.label({ Size = UDim2.new(1, -24, 0, 34), Position = UDim2.fromOffset(12, 78), Text = "", ZIndex = 32, Parent = card })
+local valueLabel = Ui.label({ Size = UDim2.new(1, -24, 0, 24), Position = UDim2.fromOffset(12, 114), Text = "", Font = Ui.BODY, TextColor3 = Color3.fromRGB(150, 240, 150), ZIndex = 32, Parent = card })
+local buttons = Ui.new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, -24, 0, 70), Position = UDim2.new(0, 12, 1, -84), ZIndex = 32, Parent = card })
+Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = buttons })
+
+local function decide(choice: string)
+	Remotes.Decide:FireServer(choice)
+end
+local keepButton = Ui.button({ Name = "Keep", Text = "GARDER", Size = UDim2.new(0.32, -7, 1, 0), BackgroundColor3 = Ui.GREEN, ZIndex = 33, LayoutOrder = 1, Parent = buttons }, function()
+	Sfx.play("click")
+	decide("keep")
+end)
+local sellButton = Ui.button({ Name = "Sell", Text = "VENDRE", Size = UDim2.new(0.32, -7, 1, 0), BackgroundColor3 = Color3.fromRGB(255, 140, 30), ZIndex = 33, LayoutOrder = 2, Parent = buttons }, function()
+	Sfx.play("buy")
+	decide("sell")
+end)
+local rerollButton = Ui.button({ Name = "Reroll", Text = "RELANCER", Size = UDim2.new(0.36, -7, 1, 0), BackgroundColor3 = Color3.fromRGB(150, 90, 255), ZIndex = 33, LayoutOrder = 3, Parent = buttons }, function()
+	if tokens > 0 then
+		Sfx.play("click")
+		decide("reroll")
+	else
+		Sfx.play("fail")
+	end
+end)
+UI.keepButton, UI.sellButton, UI.rerollButton = keepButton, sellButton, rerollButton
+
+function UI.showCard(result: any, tokenCount: number)
+	local rarity = RarityConfig.byId[result.rarity]
+	setTokens(tokenCount)
+	cardStroke.Color = rarity.color
 	glow.BackgroundColor3 = rarity.color
 	gradient.Color = if rarity.effect == "rainbow" or rarity.effect == "void"
 		then ColorSequence.new({
@@ -229,32 +313,43 @@ function UI.showReveal(result: any)
 			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 220, 60)),
 		})
 		else ColorSequence.new(rarity.color)
+	rarityTag.BackgroundColor3 = rarity.color
 	rarityLabel.Text = string.upper(rarity.name)
-	rarityLabel.TextColor3 = rarity.color
 	nameLabel.Text = result.name
-	valueLabel.Text = string.format("Valeur %s  ·  revenu +%s $/s", Ui.formatMoney(result.value), Ui.formatNumber(result.income))
+	oddsLabel.Text = Odds.oneIn(result.chance)
+	oddsLabel.TextColor3 = rarity.color
+	valueLabel.Text = string.format("+%s $/s sur ta base  ·  valeur %s", Ui.formatNumber(result.income), Ui.formatMoney(result.value))
 	sellButton.Text = "VENDRE " .. Ui.formatMoney(result.value)
-	window.Visible = true
-	local pop = Instance.new("UIScale")
-	pop.Scale = 0.6
-	pop.Parent = window
-	TweenService:Create(pop, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	task.delay(0.4, function()
-		pop:Destroy()
-	end)
-	flash(rarity.color, 0.15 + rarity.index * 0.08, 0.4 + rarity.index * 0.2)
+	rerollButton.Text = string.format("RELANCER x%d (%d)", GameConfig.REROLL_LUCK, tokenCount)
+	rerollButton.BackgroundColor3 = if tokenCount > 0 then Color3.fromRGB(150, 90, 255) else Color3.fromRGB(80, 80, 96)
+	card.Visible = true
+	pop(card)
+	UI.flash(rarity.color, 0.15 + rarity.index * 0.08, 0.4 + rarity.index * 0.2)
 	Sfx.play("reveal_" .. rarity.id)
-	lastLabel.Text = string.format("Dernière : %s (%s)", result.name, rarity.name)
+	lastLabel.Text = string.format("Dernière : %s (%s, %s)", result.name, rarity.name, Odds.oneIn(result.chance))
 	lastLabel.TextColor3 = rarity.color
 end
 
-function UI.hideReveal()
-	window.Visible = false
-	if spin then
-		spin:Disconnect()
-		spin = nil
-	end
-	viewport:ClearAllChildren()
+function UI.hideCard()
+	card.Visible = false
+end
+
+------------------------------------------------------------------ déplacements rapides (gauche)
+local travel = Ui.new("Frame", { Name = "Travel", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.58, 0), Size = UDim2.fromOffset(150, 170), Parent = gui })
+Ui.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = travel })
+for i, item in { { "MA BASE", "base", Color3.fromRGB(90, 200, 110) }, { "LANCER", "alley", Color3.fromRGB(255, 140, 40) }, { "COLLINE", "training", Color3.fromRGB(90, 160, 255) } } do
+	Ui.button({ Name = item[2], Text = item[1], Size = UDim2.fromOffset(150, 48), BackgroundColor3 = item[3], LayoutOrder = i, Parent = travel }, function()
+		Sfx.play("click")
+		Remotes.Travel:FireServer(item[2])
+	end)
+end
+UI.travel = travel
+
+-- Pendant le vol et la révélation, on cache ce qui n'est pas utile
+function UI.setCinematic(on: boolean)
+	travel.Visible = not on
+	stats.Visible = not on
+	zonePill.Visible = not on and zoneText.Text ~= ""
 end
 
 return UI

@@ -4,7 +4,7 @@
 
 local Controllers = script:WaitForChild("Controllers")
 
-for _, name in { "State", "UIController", "CameraController", "HookController", "RacetrackController" } do
+for _, name in { "State", "UIController", "CameraController", "HookController", "RacetrackController", "TrainingController", "AmbienceController", "PropAnimator" } do
 	local ok, err = pcall(require, Controllers:WaitForChild(name))
 	if not ok then
 		warn("[Client] Erreur dans", name, err)

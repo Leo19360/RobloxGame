@@ -1,7 +1,8 @@
 --!strict
 -- Point d'entrée serveur (phase 1) : génère la map, démarre les services, gère les joueurs.
--- Les systèmes de la version précédente (boutique, récompense quotidienne, événements, classements,
--- entraînement de Force) sont débranchés : leurs fichiers restent dans server/Legacy.
+-- Branchés : crochet, zones, bases, voitures, secrets et Force / tir à la corde (TrainingService).
+-- Les systèmes de la version précédente (boutique, récompense quotidienne, événements, classements)
+-- sont débranchés : leurs fichiers restent dans server/Legacy.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,12 +20,17 @@ local CarService = require(Services.CarService)
 local ZoneService = require(Services.ZoneService)
 local BaseService = require(Services.BaseService)
 local HookService = require(Services.HookService)
+local SecretService = require(Services.SecretService)
+local TrainingService = require(Services.TrainingService)
 
 CarService.loadKit()
+CarService.loadMeshKit()
 WorldBuilder.build()
 ZoneService.init(WorldBuilder.alley)
 BaseService.init(WorldBuilder.bases)
 HookService.init()
+SecretService.init(WorldBuilder.map)
+TrainingService.init(WorldBuilder.bases, WorldBuilder.alley)
 
 ------------------------------------------------------------------ état envoyé au client
 local dirty: { [Player]: boolean } = {}
@@ -42,6 +48,9 @@ local function sendState(player: Player)
 		income = BaseService.incomeOf(profile),
 		base = player:GetAttribute("BaseIndex"),
 		saving = PlayerDataService.isSaving(player),
+		tokens = profile.tokens,
+		force = profile.force,
+		trainLevel = profile.trainLevel,
 	})
 end
 
@@ -81,16 +90,12 @@ Remotes.Travel.OnServerEvent:Connect(function(player, where)
 		return
 	end
 	local target: CFrame? = nil
-	if where == "alley" then
-		target = CFrame.lookAt(Vector3.new(0, 4, -108), Vector3.new(0, 4, -200))
-	elseif where == "spawn" then
-		target = CFrame.new(0, 4, 40)
-	elseif where == "training" then
-		target = CFrame.new(WorldLayout.TRAINING_CENTER + Vector3.new(0, 4, 0))
+	if where == "alley" or where == "spawn" or where == "training" then
+		target = (WorldLayout.TRAVEL :: any)[where]
 	elseif where == "base" then
 		local base = BaseService.baseOf(player)
 		if base then
-			target = (base:GetAttribute("Pivot") :: CFrame) * CFrame.new(0, 4, -70)
+			target = (base:GetAttribute("Pivot") :: CFrame) * CFrame.new(0, 4, -84)
 		end
 	end
 	if target then
@@ -115,6 +120,7 @@ local function onPlayerAdded(player: Player)
 	end
 	player:SetAttribute("Money", profile.money)
 	player:SetAttribute("CarCount", #profile.cars)
+	TrainingService.onLoaded(player, profile)
 	player:SetAttribute("Loaded", true)
 	BaseService.refresh(player)
 	sendState(player)
@@ -127,6 +133,8 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	HookService.onLeave(player)
+	SecretService.onLeave(player)
+	TrainingService.onLeave(player)
 	BaseService.release(player)
 	PlayerDataService.release(player)
 	dirty[player] = nil
@@ -144,6 +152,10 @@ if RunService:IsStudio() then
 			return false
 		end
 		profile.money += grant.money or 0
+		if grant.force then
+			profile.force += grant.force
+			player:SetAttribute("Force", profile.force)
+		end
 		for _, carId in grant.cars or {} do
 			if CarConfig.byId[carId] then
 				profile.serial += 1

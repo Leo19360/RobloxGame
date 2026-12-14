@@ -1,26 +1,27 @@
 --!strict
--- Crochet et treuil, contrôlés par le serveur.
---   1. Le joueur, dans la zone de lancer, appuie (Launch "start") : la jauge démarre.
---   2. Il relâche (Launch "release") : le serveur recalcule la jauge avec SA propre horloge,
---      en déduit la distance (limitée par la portée du joueur), donc la zone.
---   3. Le crochet vole vers la voiture de cette zone la plus proche du point visé.
---   4. La voiture est accrochée, le treuil la ramène devant le joueur, puis GARDER ou VENDRE.
--- Les clients ne font qu'afficher (HookFx) : crochet, câble et voiture tractée.
+-- Lancer du crochet de la dépanneuse, contrôlé par le serveur.
+--   1. Dans la zone de lancer, la jauge de puissance tourne en continu (heure du serveur).
+--      Le joueur clique : le client envoie l'instant du clic, le serveur le vérifie et en déduit
+--      la jauge, donc la distance (limitée par la portée du joueur) et la zone.
+--   2. Le crochet vole jusqu'au point d'impact (tous les clients le voient, le lanceur le suit
+--      avec la caméra), puis s'écrase : explosion de poussière.
+--   3. Le serveur tire la voiture selon les chances de la zone (Shared.Odds) : suspense, puis la
+--      carte de la voiture. Choix : GARDER (elle part sur la base), VENDRE, ou RELANCER avec un
+--      jeton (nouveau tirage dans la même zone, chance x GameConfig.REROLL_LUCK).
+--   4. Lancer automatique : le serveur relance seul tant que le joueur reste dans la zone.
+-- Le client n'envoie jamais de résultat : seulement « j'ai cliqué à tel instant » et ses choix.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local CarConfig = require(Shared.Config.CarConfig)
 local ZoneConfig = require(Shared.Config.ZoneConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local GameConfig = require(Shared.Config.GameConfig)
 local WorldLayout = require(Shared.WorldLayout)
-local CarFactory = require(Shared.CarFactory)
+local Odds = require(Shared.Odds)
 local Remotes = require(Shared.Remotes)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
-local ZoneService = require(script.Parent.ZoneService)
 local BaseService = require(script.Parent.BaseService)
 
 local HookService = {}
@@ -33,26 +34,30 @@ export type Result = {
 	value: number,
 	income: number,
 	zone: number,
+	chance: number, -- probabilité de cette voiture dans la zone (chance normale)
+	rerolled: boolean,
 }
 
 type State = {
-	phase: string, -- idle | charging | busy | pending
-	chargeStart: number,
+	phase: string, -- idle | busy | pending
 	lastLaunch: number,
 	pending: Result?,
-	revealModel: Model?,
-	autoKeep: thread?,
+	impact: Vector3?,
+	autoDecide: thread?,
+	auto: boolean,
 	token: number,
 }
 
 local states: { [Player]: State } = {}
+local random = Random.new()
 
 local function getState(player: Player): State
-	local s = states[player]
-	if not s then
-		s = { phase = "idle", chargeStart = 0, lastLaunch = 0, pending = nil, revealModel = nil, autoKeep = nil, token = 0 }
-		states[player] = s
+	local existing = states[player]
+	if existing then
+		return existing
 	end
+	local s: State = { phase = "idle", lastLaunch = 0, pending = nil, impact = nil, autoDecide = nil, auto = false, token = 0 }
+	states[player] = s
 	return s
 end
 
@@ -70,11 +75,33 @@ local function rootOf(player: Player): BasePart?
 	return nil
 end
 
--- Point d'arrivée de la voiture ramenée : devant le joueur, juste derrière la vitre.
-local function revealCFrame(root: BasePart): CFrame
-	local x = math.clamp(root.Position.X, -16, 16)
-	local pos = Vector3.new(x, 0.1, WorldLayout.LAUNCH_Z - 16)
-	return CFrame.lookAt(pos, pos + Vector3.new(0, 0, 1)) * CFrame.Angles(0, math.rad(35), 0)
+local function suspenseFor(rarityId: string, rerolled: boolean): number
+	local rarity = RarityConfig.byId[rarityId]
+	local t = GameConfig.SUSPENSE_TIME + (if rarity then rarity.revealTime * 0.5 else 0)
+	return if rerolled then t * 0.7 else t
+end
+
+local launch: (player: Player, state: State, gauge: number) -> ()
+
+------------------------------------------------------------------ fin d'un lancer
+local function setAuto(player: Player, state: State, on: boolean)
+	state.auto = on
+	player:SetAttribute("AutoLaunch", on)
+end
+
+local function scheduleAuto(player: Player, state: State)
+	if not state.auto then
+		return
+	end
+	task.delay(1.2, function()
+		local root = rootOf(player)
+		if state.auto and state.phase == "idle" and player.Parent and root and WorldLayout.inLaunchZone(root.Position) then
+			launch(player, state, random:NextNumber(GameConfig.AUTO_GAUGE_MIN, GameConfig.AUTO_GAUGE_MAX))
+		elseif state.auto and player.Parent then
+			setAuto(player, state, false)
+			notify(player, "Lancer automatique arrêté : reviens sur la plateforme de lancer", Color3.fromRGB(255, 200, 80))
+		end
+	end)
 end
 
 local function finish(player: Player, state: State, choice: string)
@@ -83,14 +110,18 @@ local function finish(player: Player, state: State, choice: string)
 		return
 	end
 	state.pending = nil
-	if state.autoKeep then
-		pcall(task.cancel, state.autoKeep)
-		state.autoKeep = nil
+	if state.autoDecide then
+		pcall(task.cancel, state.autoDecide)
+		state.autoDecide = nil
 	end
 	local profile = PlayerDataService.get(player)
 	local rarity = RarityConfig.byId[result.rarity]
 	if profile then
-		if choice == "keep" and #profile.cars < GameConfig.CAR_LIMIT then
+		if choice == "keep" and #profile.cars >= GameConfig.CAR_LIMIT then
+			notify(player, "Ta base est pleine : voiture vendue", Color3.fromRGB(255, 200, 80))
+			choice = "sell"
+		end
+		if choice == "keep" then
 			table.insert(profile.cars, { uid = result.uid, carId = result.carId, t = os.time() })
 			PlayerDataService.changed(player)
 			BaseService.playArrival(player, result.carId)
@@ -103,70 +134,23 @@ local function finish(player: Player, state: State, choice: string)
 			notify(player, string.format("%s vendue %d $", result.name, result.value), rarity.color)
 		end
 	end
-	Remotes.Hook:FireClient(player, { phase = "closed" })
-	local model = state.revealModel
-	state.revealModel = nil
-	if model then
-		model:Destroy()
-	end
-	state.phase = "idle"
-end
-
-local function cancel(player: Player, state: State)
-	state.token += 1
-	state.phase = "idle"
+	Remotes.Hook:FireClient(player, { phase = "closed", choice = choice })
 	Remotes.HookFx:FireAllClients({ phase = "cancel", owner = player.UserId })
-	Remotes.Hook:FireClient(player, { phase = "cancel" })
+	state.phase = "idle"
+	state.impact = nil
+	scheduleAuto(player, state)
 end
 
-local function launch(player: Player, state: State)
+------------------------------------------------------------------ tirage et révélation
+local function reveal(player: Player, state: State, zoneIndex: number, luck: number, rerolled: boolean)
 	local profile = PlayerDataService.get(player)
-	local root = rootOf(player)
-	if not profile or not root then
+	local at = state.impact
+	if not profile or not at then
 		state.phase = "idle"
 		return
 	end
-	local elapsed = os.clock() - state.chargeStart
-	local gauge = WorldLayout.gauge(elapsed)
-	local range = GameConfig.rangeFor(profile)
-	local distance = GameConfig.MIN_RANGE + gauge * (range - GameConfig.MIN_RANGE)
-	local zone = ZoneConfig.atDistance(distance) or ZoneConfig.list[1]
-	state.phase = "busy"
-	state.lastLaunch = os.clock()
-	state.token += 1
-	local token = state.token
-
-	local aim = Vector3.new(root.Position.X, 0, WorldLayout.zOfDistance(distance))
-	local start = root.Position + Vector3.new(0, 1.5, 0)
-	local flight = math.max(distance / GameConfig.HOOK_SPEED, 0.6)
-	local now = workspace:GetServerTimeNow()
-	local target, targetCf = ZoneService.nearest(zone.index, aim, now + flight)
-	Remotes.Hook:FireClient(player, { phase = "flying", zone = zone.index, distance = math.floor(distance) })
-
-	if not target or not targetCf then
-		Remotes.HookFx:FireAllClients({ phase = "throw", owner = player.UserId, from = start, to = aim, duration = flight, startedAt = now })
-		task.wait(flight)
-		Remotes.HookFx:FireAllClients({ phase = "cancel", owner = player.UserId })
-		Remotes.Hook:FireClient(player, { phase = "missed" })
-		notify(player, "Raté : pas de voiture à cet endroit", Color3.fromRGB(220, 220, 220))
-		state.phase = "idle"
-		return
-	end
-	target:SetAttribute("Reserved", true)
-	local carId = target:GetAttribute("CarId") :: string
-	local hookPoint = targetCf * CFrame.new(0, 2.5, 0)
-	Remotes.HookFx:FireAllClients({ phase = "throw", owner = player.UserId, from = start, to = hookPoint.Position, duration = flight, startedAt = now })
-	task.wait(flight)
-	if token ~= state.token or not player.Parent then
-		if target.Parent then
-			target:SetAttribute("Reserved", nil)
-		end
-		return
-	end
-
-	-- Accroché : la voiture quitte la circulation, le treuil la ramène
-	ZoneService.take(target)
-	local car = CarConfig.byId[carId]
+	local car = Odds.roll(random, zoneIndex, luck)
+	local chance = Odds.chanceOf(car.id, zoneIndex, 1)
 	profile.serial += 1
 	local result: Result = {
 		uid = profile.serial,
@@ -175,28 +159,10 @@ local function launch(player: Player, state: State)
 		rarity = car.rarity,
 		value = car.value,
 		income = car.income,
-		zone = zone.index,
+		zone = zoneIndex,
+		chance = chance,
+		rerolled = rerolled,
 	}
-	local currentRoot = rootOf(player) or root
-	local toCf = revealCFrame(currentRoot)
-	local fromCf = CFrame.lookAt(targetCf.Position, Vector3.new(toCf.X, targetCf.Y, toCf.Z))
-	local pullDistance = (toCf.Position - fromCf.Position).Magnitude
-	local pull = math.clamp(pullDistance / GameConfig.WINCH_SPEED, GameConfig.MIN_PULL_TIME, GameConfig.MAX_PULL_TIME)
-	local pullStart = workspace:GetServerTimeNow()
-	Remotes.HookFx:FireAllClients({ phase = "pull", owner = player.UserId, carId = car.id, from = fromCf, to = toCf, duration = pull, startedAt = pullStart })
-	Remotes.Hook:FireClient(player, { phase = "pulling", duration = pull, startedAt = pullStart, rarity = car.rarity })
-	task.wait(pull)
-	if token ~= state.token or not player.Parent then
-		return
-	end
-
-	-- Arrivée : la voiture est posée devant le joueur, il choisit
-	Remotes.HookFx:FireAllClients({ phase = "done", owner = player.UserId })
-	local model = CarFactory.build(car.id, false, true)
-	model.Name = "Recovered_" .. player.Name
-	model:PivotTo(toCf)
-	model.Parent = workspace:FindFirstChild("HookEffects") or workspace
-	state.revealModel = model
 	state.pending = result
 	state.phase = "pending"
 	profile.index[car.id] = (profile.index[car.id] or 0) + 1
@@ -205,84 +171,149 @@ local function launch(player: Player, state: State)
 	if rarity.index > profile.stats.best then
 		profile.stats.best = rarity.index
 	end
-	PlayerDataService.changed(player)
-	Remotes.Hook:FireClient(player, { phase = "reveal", result = result })
-	if rarity.index >= 5 then
-		Remotes.Notify:FireAllClients(string.format("%s a récupéré %s (%s) !", player.DisplayName, car.name, rarity.name), rarity.color)
+	if profile.stats.captures % GameConfig.TOKEN_EVERY == 0 then
+		profile.tokens += 1
+		notify(player, "+1 jeton de relance !", Color3.fromRGB(120, 255, 160))
 	end
-	state.autoKeep = task.delay(GameConfig.AUTO_KEEP_AFTER + rarity.revealTime, function()
-		state.autoKeep = nil
+	PlayerDataService.changed(player)
+
+	local suspense = suspenseFor(car.rarity, rerolled)
+	local startedAt = workspace:GetServerTimeNow()
+	Remotes.Hook:FireClient(player, { phase = "reveal", result = result, at = at, suspense = suspense, startedAt = startedAt, tokens = profile.tokens })
+	Remotes.HookFx:FireAllClients({ phase = "reveal", owner = player.UserId, carId = car.id, at = at, suspense = suspense, startedAt = startedAt })
+	if rarity.index >= 5 then
+		task.delay(suspense, function()
+			Remotes.Notify:FireAllClients(string.format("%s a trouvé %s (%s, %s) !", player.DisplayName, car.name, rarity.name, Odds.oneIn(chance)), rarity.color)
+		end)
+	end
+
+	-- Choix automatique : rapide en lancer auto, sinon la voiture est gardée au bout d'un moment
+	local delay = suspense + (if state.auto then GameConfig.AUTO_DECIDE_AFTER else GameConfig.AUTO_KEEP_AFTER)
+	state.autoDecide = task.delay(delay, function()
+		state.autoDecide = nil
 		if state.pending == result then
-			finish(player, state, "keep")
+			local keep = not state.auto or rarity.index >= GameConfig.AUTO_KEEP_FROM
+			finish(player, state, if keep then "keep" else "sell")
 		end
 	end)
 end
 
-function HookService.init()
-	local effects = Instance.new("Folder")
-	effects.Name = "HookEffects"
-	effects.Parent = workspace
+------------------------------------------------------------------ lancer
+launch = function(player: Player, state: State, gauge: number)
+	local profile = PlayerDataService.get(player)
+	local root = rootOf(player)
+	if not profile or not root then
+		return
+	end
+	local range = GameConfig.rangeFor(profile.force)
+	local distance = GameConfig.MIN_RANGE + math.clamp(gauge, 0, 1) * (range - GameConfig.MIN_RANGE)
+	local zone = ZoneConfig.atDistance(distance) or ZoneConfig.list[1]
+	state.phase = "busy"
+	state.lastLaunch = os.clock()
+	state.token += 1
+	local token = state.token
 
-	Remotes.Launch.OnServerEvent:Connect(function(player, action)
+	local at = Vector3.new(math.clamp(root.Position.X, -16, 16) + random:NextNumber(-6, 6), 0.4, WorldLayout.zOfDistance(distance))
+	local from = root.Position + Vector3.new(0, 1.5, 0)
+	local flight = math.clamp(distance / GameConfig.HOOK_SPEED, 0.8, 4.5)
+	local now = workspace:GetServerTimeNow()
+	Remotes.Hook:FireClient(player, { phase = "flying", zone = zone.index, distance = math.floor(distance), from = from, to = at, duration = flight, startedAt = now, gauge = gauge })
+	Remotes.HookFx:FireAllClients({ phase = "throw", owner = player.UserId, from = from, to = at, duration = flight, startedAt = now })
+	task.wait(flight)
+	if token ~= state.token or not player.Parent then
+		return
+	end
+	state.impact = at
+	Remotes.HookFx:FireAllClients({ phase = "impact", owner = player.UserId, at = at, zone = zone.index })
+	task.wait(0.35)
+	if token ~= state.token or not player.Parent then
+		return
+	end
+	reveal(player, state, zone.index, 1, false)
+end
+
+------------------------------------------------------------------ remotes
+function HookService.init()
+	Remotes.Launch.OnServerEvent:Connect(function(player, action, value)
 		local state = getState(player)
-		if action == "start" then
-			if state.phase ~= "idle" or os.clock() - state.lastLaunch < GameConfig.COOLDOWN then
-				return
+		if action == "auto" then
+			setAuto(player, state, value == true)
+			if state.auto and state.phase == "idle" then
+				scheduleAuto(player, state)
 			end
-			local root = rootOf(player)
-			if not root or not PlayerDataService.get(player) then
-				return
-			end
-			if not WorldLayout.inLaunchZone(root.Position) then
-				notify(player, "Va dans la zone de lancer (au bout de l'île d'accueil)", Color3.fromRGB(255, 200, 80))
-				return
-			end
-			state.phase = "charging"
-			state.chargeStart = os.clock()
-		elseif action == "release" then
-			if state.phase ~= "charging" then
-				return
-			end
-			if os.clock() - state.chargeStart > 20 then
-				cancel(player, state)
-				return
-			end
-			task.spawn(launch, player, state)
+			return
 		end
+		if action ~= "click" or typeof(value) ~= "number" then
+			return
+		end
+		if state.phase ~= "idle" or state.auto or os.clock() - state.lastLaunch < GameConfig.COOLDOWN then
+			return
+		end
+		local root = rootOf(player)
+		if not root or not PlayerDataService.get(player) then
+			return
+		end
+		if not WorldLayout.inLaunchZone(root.Position) then
+			notify(player, "Va sur la plateforme jaune devant la dépanneuse", Color3.fromRGB(255, 200, 80))
+			return
+		end
+		-- L'instant du clic doit être récent : sinon on prend l'heure du serveur
+		local now = workspace:GetServerTimeNow()
+		local t = value :: number
+		if t > now + 0.05 or now - t > GameConfig.CLICK_TOLERANCE then
+			t = now
+		end
+		task.spawn(launch, player, state, WorldLayout.gauge(t))
 	end)
 
 	Remotes.Decide.OnServerEvent:Connect(function(player, choice)
-		if choice ~= "keep" and choice ~= "sell" then
+		local state = getState(player)
+		if state.phase ~= "pending" then
 			return
 		end
-		local state = getState(player)
-		if state.phase == "pending" then
+		if choice == "keep" or choice == "sell" then
 			finish(player, state, choice :: string)
+		elseif choice == "reroll" then
+			local profile = PlayerDataService.get(player)
+			local result = state.pending
+			if not profile or not result then
+				return
+			end
+			if profile.tokens <= 0 then
+				notify(player, "Plus de jeton de relance", Color3.fromRGB(255, 120, 100))
+				return
+			end
+			profile.tokens -= 1
+			if state.autoDecide then
+				pcall(task.cancel, state.autoDecide)
+				state.autoDecide = nil
+			end
+			-- La voiture précédente est relâchée (ni gardée ni vendue), nouveau tirage plus chanceux
+			state.pending = nil
+			reveal(player, state, result.zone, GameConfig.REROLL_LUCK, true)
 		end
 	end)
 end
 
--- Mort ou départ : une voiture en attente de choix est gardée automatiquement.
+-- Départ : une voiture en attente de choix est gardée automatiquement.
 function HookService.onLeave(player: Player)
 	local state = states[player]
 	if not state then
 		return
 	end
+	state.auto = false
 	if state.pending then
 		finish(player, state, "keep")
 	end
 	state.token += 1
 	Remotes.HookFx:FireAllClients({ phase = "cancel", owner = player.UserId })
-	if state.revealModel then
-		state.revealModel:Destroy()
-	end
 	states[player] = nil
 end
 
 function HookService.onDied(player: Player)
 	local state = states[player]
-	if state and state.phase == "charging" then
-		cancel(player, state)
+	if state then
+		setAuto(player, state, false)
 	end
 end
 

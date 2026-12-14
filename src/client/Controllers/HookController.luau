@@ -1,20 +1,25 @@
 --!strict
--- Lancer du crochet (entrée du joueur) et effets du crochet de tous les joueurs.
--- Entrée : maintenir LANCER (ou la touche E, ou le clic dans le monde) dans la zone de lancer,
--- relâcher au bon moment : la jauge choisit la distance, donc la zone. Le serveur recalcule tout.
--- Effets (HookFx) : crochet et câble (Beam entre deux Attachments), voiture tractée par le treuil.
+-- Lancer du crochet : entrée du joueur, caméra qui suit le crochet, impact et révélation.
+-- Entrée : sur la plateforme de lancer, la jauge de puissance monte et descend en continu ;
+-- un clic (ou E, ou le bouton LANCER sur mobile) envoie l'instant du clic. Le serveur décide de
+-- tout (distance, zone, voiture) ; ce script ne fait qu'afficher.
+-- Effets visibles par tous (HookFx) : crochet et câble, explosion à l'impact, voiture qui sort
+-- du cratère dans un rayon de lumière.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ZoneConfig = require(Shared.Config.ZoneConfig)
+local CarConfig = require(Shared.Config.CarConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local GameConfig = require(Shared.Config.GameConfig)
 local WorldLayout = require(Shared.WorldLayout)
+local Ambience = require(Shared.Config.Ambience)
 local CarFactory = require(Shared.CarFactory)
 local Remotes = require(Shared.Remotes)
 
@@ -26,10 +31,9 @@ local player = Players.LocalPlayer
 
 local HookController = {}
 
-local charging = false
-local chargeStart = 0
-local busy = false
-local revealOpen = false
+-- idle | flying | impact | reveal | card
+local phase = "idle"
+local lastClick = 0
 
 local function root(): BasePart?
 	local character = player.Character
@@ -43,88 +47,130 @@ local function inLaunchZone(): boolean
 end
 
 local function distanceFor(g: number): number
-	local range = GameConfig.rangeFor(nil)
+	local range = GameConfig.rangeFor(Players.LocalPlayer:GetAttribute("Force") :: number?)
 	return GameConfig.MIN_RANGE + g * (range - GameConfig.MIN_RANGE)
 end
 
------------------------------------------------------------------- entrée
-local function startCharge()
-	if charging or busy or revealOpen or not inLaunchZone() then
-		return
-	end
-	charging = true
-	chargeStart = os.clock()
-	Remotes.Launch:FireServer("start")
-	Sfx.play("click")
+-- Trajectoire du crochet (même calcul pour le crochet et pour la caméra)
+local function arcHeight(from: Vector3, to: Vector3): number
+	return 10 + (to - from).Magnitude * 0.08
 end
 
-local function release()
-	if not charging then
+local function hookPosition(from: Vector3, to: Vector3, a: number): Vector3
+	return from:Lerp(to, a) + Vector3.new(0, math.sin(a * math.pi) * arcHeight(from, to), 0)
+end
+
+------------------------------------------------------------------ entrée
+local function click()
+	if phase ~= "idle" or not inLaunchZone() or player:GetAttribute("AutoLaunch") == true then
 		return
 	end
-	charging = false
-	busy = true
-	UI.setGauge(false)
-	Remotes.Launch:FireServer("release")
+	if os.clock() - lastClick < GameConfig.COOLDOWN then
+		return
+	end
+	lastClick = os.clock()
+	Remotes.Launch:FireServer("click", Workspace:GetServerTimeNow())
 	Sfx.play("throw")
 	CameraController.kick()
-	task.delay(2, function()
-		if busy and not HookController.phase then
-			busy = false
-		end
-	end)
 end
 
-UI.launchButton.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		startCharge()
-	end
-end)
-UI.launchButton.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		release()
-	end
-end)
+UI.launchButton.Activated:Connect(click)
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.E or input.UserInputType == Enum.UserInputType.MouseButton1 then
-		startCharge()
-	end
-end)
-UserInputService.InputEnded:Connect(function(input)
-	if input.KeyCode == Enum.KeyCode.E or input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		release()
+		click()
 	end
 end)
 
------------------------------------------------------------------- étapes du crochet du joueur
-HookController.phase = nil :: string?
+------------------------------------------------------------------ caméra cinématique
+type Shot = { kind: string, from: Vector3?, to: Vector3?, duration: number?, startedAt: number?, at: Vector3?, angle: number }
+local shot: Shot? = nil
 
+local function startShot(s: Shot)
+	shot = s
+	Workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
+	UI.setCinematic(true)
+end
+
+local function endShot()
+	shot = nil
+	local camera = Workspace.CurrentCamera
+	camera.CameraType = Enum.CameraType.Custom
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		camera.CameraSubject = humanoid
+	end
+	UI.setCinematic(false)
+end
+
+RunService:BindToRenderStep("HookCinematic", Enum.RenderPriority.Camera.Value + 1, function(dt)
+	local s = shot
+	if not s then
+		return
+	end
+	local camera = Workspace.CurrentCamera
+	local target: CFrame
+	if s.kind == "flight" and s.from and s.to and s.duration and s.startedAt then
+		local a = math.clamp((Workspace:GetServerTimeNow() - s.startedAt) / s.duration, 0, 1)
+		local p = hookPosition(s.from, s.to, a)
+		local ahead = hookPosition(s.from, s.to, math.min(1, a + 0.05))
+		local dir = ahead - p
+		dir = if dir.Magnitude > 0.01 then dir.Unit else Vector3.new(0, 0, -1)
+		target = CFrame.lookAt(p - dir * 26 + Vector3.new(0, 9, 0), p + dir * 20)
+		local d = math.max(0, WorldLayout.distanceOf(p.Z))
+		local zone = ZoneConfig.atDistance(d)
+		UI.setFlight(d, zone and zone.index)
+		camera.CFrame = camera.CFrame:Lerp(target, math.min(1, dt * 10))
+		return
+	end
+	local at = s.at or Vector3.zero
+	local speed = if s.kind == "impact" then 0.5 else 0.25
+	local radius = if s.kind == "impact" then 38 else 28
+	local height = if s.kind == "impact" then 20 else 12
+	s.angle += dt * speed
+	target = CFrame.lookAt(at + Vector3.new(math.sin(s.angle) * radius, height, math.cos(s.angle) * radius), at + Vector3.new(0, 4, 0))
+	camera.CFrame = camera.CFrame:Lerp(target, math.min(1, dt * 4))
+end)
+
+------------------------------------------------------------------ étapes du lancer du joueur
 Remotes.Hook.OnClientEvent:Connect(function(event)
-	HookController.phase = event.phase
 	if event.phase == "flying" then
-		busy = true
-		local zone = ZoneConfig.list[event.zone]
-		UI.setZone(string.format("Crochet → %s (%d m)", zone.name, event.distance), zone.color)
-	elseif event.phase == "pulling" then
-		local rarity = RarityConfig.byId[event.rarity]
-		UI.showProgress("Le treuil ramène la voiture", event.duration, event.startedAt, rarity and rarity.color)
-		CameraController.shake(0.25)
+		phase = "flying"
+		UI.hideCard()
+		UI.showFlight(true)
+		UI.setFlight(0, nil)
+		startShot({ kind = "flight", from = event.from, to = event.to, duration = event.duration, startedAt = event.startedAt, angle = 0 })
 	elseif event.phase == "reveal" then
-		UI.hideProgress()
-		revealOpen = true
-		UI.showReveal(event.result)
-	elseif event.phase == "closed" then
-		revealOpen = false
-		busy = false
-		HookController.phase = nil
-		UI.hideReveal()
-	elseif event.phase == "missed" or event.phase == "cancel" then
-		busy = false
-		HookController.phase = nil
-		UI.hideProgress()
+		phase = "reveal"
+		UI.showFlight(false)
+		UI.hideCard()
+		local at = event.at :: Vector3
+		if not shot or shot.kind == "flight" then
+			-- Commence l'orbite côté où est la caméra (vers le joueur)
+			startShot({ kind = "impact", at = at, angle = 0 })
+		end
+		local s = shot
+		if s then
+			s.kind = "reveal"
+		end
+		local result = event.result
+		UI.showSuspense(event.suspense, result.rarity)
+		local wait = math.max(0, event.suspense - (Workspace:GetServerTimeNow() - event.startedAt))
+		task.delay(wait, function()
+			if phase == "reveal" then
+				phase = "card"
+				UI.showCard(result, event.tokens)
+			end
+		end)
+	elseif event.phase == "closed" or event.phase == "cancel" then
+		phase = "idle"
+		UI.hideSuspense()
+		UI.hideCard()
+		UI.showFlight(false)
+		endShot()
 	end
 end)
 
@@ -132,65 +178,64 @@ end)
 local function locationText(r: BasePart): (string, Color3?)
 	local p = r.Position
 	if WorldLayout.inLaunchZone(p) then
-		return "Zone de lancer", Color3.fromRGB(255, 196, 60)
-	end
-	if math.abs(p.X) <= WorldLayout.ALLEY_HALF and p.Z < WorldLayout.LAUNCH_Z then
-		local zone = ZoneConfig.atDistance(WorldLayout.distanceOf(p.Z))
-		if zone then
-			return zone.name, zone.color
-		end
-	end
-	if math.abs(p.X) <= WorldLayout.HUB_SIZE / 2 and math.abs(p.Z) <= WorldLayout.HUB_SIZE / 2 then
-		return "Île d'accueil", nil
-	end
-	if (p - WorldLayout.TRAINING_CENTER).Magnitude < WorldLayout.TRAINING_SIZE * 0.75 then
-		return "Zone d'entraînement", Color3.fromRGB(90, 160, 255)
+		return "Plateforme de lancer", Color3.fromRGB(255, 196, 60)
 	end
 	local base = player:GetAttribute("BaseIndex") :: number?
-	if base and (p - WorldLayout.baseCFrame(base).Position).Magnitude < WorldLayout.BASE_SIZE * 0.7 then
+	if base and (p - WorldLayout.baseCFrame(base).Position).Magnitude < WorldLayout.BASE_SIZE * 0.6 then
 		return "Ta base", Color3.fromRGB(90, 200, 110)
 	end
-	return "", nil
+	local area = Ambience.areaAt(p)
+	if area.id == "sky" then
+		return "", nil
+	end
+	return area.label, area.color
 end
 
 RunService.RenderStepped:Connect(function()
 	local r = root()
 	local inZone = r ~= nil and WorldLayout.inLaunchZone(r.Position)
-	UI.launchButton.Visible = inZone and not revealOpen
-	if charging then
-		if not inZone then
-			charging = false
-			UI.setGauge(false)
-			return
-		end
-		local g = WorldLayout.gauge(os.clock() - chargeStart)
-		UI.setGauge(true, g)
+	local auto = player:GetAttribute("AutoLaunch") == true
+	local ready = inZone and phase == "idle"
+	UI.autoButton.Visible = inZone or auto
+	UI.launchButton.Visible = ready and not auto and UserInputService.TouchEnabled
+	if ready then
+		local g = WorldLayout.gauge(Workspace:GetServerTimeNow())
 		local zone = ZoneConfig.atDistance(distanceFor(g)) or ZoneConfig.list[1]
-		UI.setZone(string.format("Visée : %s", zone.name), zone.color)
-		UI.setHint("Relâche pour lancer !")
-		return
+		UI.setGauge(true, g, string.format("%d m", math.floor(distanceFor(g))), zone.color)
+		if auto then
+			UI.setCallout("LANCER AUTOMATIQUE", Color3.fromRGB(120, 255, 160))
+			UI.setHint("Les voitures communes sont vendues, les autres gardées")
+		else
+			UI.setCallout(if UserInputService.TouchEnabled then "TOUCHE LANCER !" else "CLIQUE POUR LANCER !", Color3.fromRGB(255, 220, 90))
+			UI.setHint("Plus le curseur est haut, plus le crochet va loin")
+		end
+	else
+		UI.setGauge(false)
+		UI.setCallout("")
+		UI.setHint(if phase == "card" then "Garde-la pour ta base, vends-la ou relance" else "")
 	end
-	if busy or revealOpen then
-		UI.setHint(if revealOpen then "Garde-la pour ta base ou vends-la" else "")
-		return
-	end
-	if r then
+	if phase == "idle" and r then
 		local text, color = locationText(r)
 		UI.setZone(text, color)
-	end
-	if inZone then
-		UI.setHint(if UserInputService.TouchEnabled then "Maintiens LANCER, relâche au bon moment" else "Maintiens LANCER (ou E / clic), relâche au bon moment")
-	else
-		UI.setHint("")
 	end
 end)
 
 ------------------------------------------------------------------ effets visibles par tous
-type Visual = { hook: Model, a0: Attachment, beam: Beam, car: Model?, conn: RBXScriptConnection? }
+type Visual = { hook: Model?, a0: Attachment?, beam: Beam?, conn: RBXScriptConnection?, extras: { Instance } }
 local visuals: { [number]: Visual } = {}
 local fxFolder = Instance.new("Folder")
 fxFolder.Name = "HookVisuals"
 fxFolder.Parent = Workspace
+
+local function getVisual(owner: number): Visual
+	local existing = visuals[owner]
+	if existing then
+		return existing
+	end
+	local v: Visual = { hook = nil, a0 = nil, beam = nil, conn = nil, extras = {} }
+	visuals[owner] = v
+	return v
+end
 
 local function clear(owner: number)
 	local v = visuals[owner]
@@ -201,47 +246,71 @@ local function clear(owner: number)
 	if v.conn then
 		v.conn:Disconnect()
 	end
-	v.hook:Destroy()
-	v.a0:Destroy()
-	if v.car then
-		v.car:Destroy()
+	for _, inst in { v.hook :: Instance?, v.a0 :: Instance? } do
+		if inst then
+			inst:Destroy()
+		end
 	end
+	for _, e in v.extras do
+		e:Destroy()
+	end
+end
+
+local function fxPart(props: { [string]: any }): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	for k, val in props do
+		(p :: any)[k] = val
+	end
+	p.Parent = fxFolder
+	return p
 end
 
 local function makeHook(): (Model, Attachment)
 	local model = Instance.new("Model")
 	model.Name = "Hook"
 	local function piece(size: Vector3, cf: CFrame, color: Color3, shape: Enum.PartType?): Part
-		local p = Instance.new("Part")
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.Material = Enum.Material.Metal
-		p.Color = color
-		p.Size = size
-		p.CFrame = cf
+		local p = fxPart({ Material = Enum.Material.Metal, Color = color, Size = size, CFrame = cf })
 		if shape then
 			p.Shape = shape
 		end
 		p.Parent = model
 		return p
 	end
-	local core = piece(Vector3.new(1.4, 1.4, 1.4), CFrame.new(), Color3.fromRGB(255, 196, 40), Enum.PartType.Ball)
+	local core = piece(Vector3.new(1.6, 1.6, 1.6), CFrame.new(), Color3.fromRGB(255, 196, 40), Enum.PartType.Ball)
 	model.PrimaryPart = core
-	piece(Vector3.new(0.5, 1.6, 0.5), CFrame.new(0, 1.1, 0), Color3.fromRGB(70, 70, 80))
+	piece(Vector3.new(0.6, 1.8, 0.6), CFrame.new(0, 1.2, 0), Color3.fromRGB(70, 70, 80))
 	for i = 0, 2 do
 		local a = i / 3 * math.pi * 2
-		piece(Vector3.new(0.35, 1.4, 0.35), CFrame.Angles(0, a, 0) * CFrame.new(0, -0.8, 0.6) * CFrame.Angles(math.rad(35), 0, 0), Color3.fromRGB(90, 90, 100))
-		piece(Vector3.new(0.35, 0.35, 0.8), CFrame.Angles(0, a, 0) * CFrame.new(0, -1.4, 0.9), Color3.fromRGB(90, 90, 100))
+		piece(Vector3.new(0.4, 1.6, 0.4), CFrame.Angles(0, a, 0) * CFrame.new(0, -0.9, 0.7) * CFrame.Angles(math.rad(35), 0, 0), Color3.fromRGB(90, 90, 100))
+		piece(Vector3.new(0.4, 0.4, 0.9), CFrame.Angles(0, a, 0) * CFrame.new(0, -1.6, 1.0), Color3.fromRGB(90, 90, 100))
 	end
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 210, 120)
-	light.Range = 10
+	light.Range = 14
 	light.Parent = core
+	-- Traînée lumineuse derrière le crochet
+	local t0 = Instance.new("Attachment")
+	t0.Position = Vector3.new(0, 0.6, 0)
+	t0.Parent = core
+	local t1 = Instance.new("Attachment")
+	t1.Position = Vector3.new(0, -0.6, 0)
+	t1.Parent = core
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = t0
+	trail.Attachment1 = t1
+	trail.Lifetime = 0.5
+	trail.LightEmission = 1
+	trail.Color = ColorSequence.new(Color3.fromRGB(255, 230, 140), Color3.fromRGB(255, 140, 40))
+	trail.Transparency = NumberSequence.new(0.2, 1)
+	trail.Parent = core
 	local att = Instance.new("Attachment")
 	att.Name = "CableEnd"
-	att.Position = Vector3.new(0, 1.8, 0)
+	att.Position = Vector3.new(0, 2, 0)
 	att.Parent = core
 	model.Parent = fxFolder
 	return model, att
@@ -250,10 +319,7 @@ end
 local function cableStart(owner: number): Attachment?
 	local p = Players:GetPlayerByUserId(owner)
 	local character = p and p.Character
-	if not character then
-		return nil
-	end
-	local hand = character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm") or character:FindFirstChild("HumanoidRootPart")
+	local hand = character and (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm") or character:FindFirstChild("HumanoidRootPart"))
 	if not hand or not hand:IsA("BasePart") then
 		return nil
 	end
@@ -263,85 +329,163 @@ local function cableStart(owner: number): Attachment?
 	return a
 end
 
-local function startVisual(owner: number): Visual?
-	local existing = visuals[owner]
-	if existing then
-		return existing
+local function impactFx(v: Visual, at: Vector3, mine: boolean)
+	-- Explosion visuelle (sans dégâts), onde de choc, poussière et cratère
+	local boom = Instance.new("Explosion")
+	boom.Position = at
+	boom.BlastRadius = 0
+	boom.BlastPressure = 0
+	boom.DestroyJointRadiusPercent = 0
+	boom.ExplosionType = Enum.ExplosionType.NoCraters
+	boom.Parent = Workspace
+	local ring = fxPart({ Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Color = Color3.fromRGB(255, 230, 160), Size = Vector3.new(0.4, 4, 4), CFrame = CFrame.new(at + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, 0, math.rad(90)), Transparency = 0.2 })
+	TweenService:Create(ring, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(0.4, 60, 60), Transparency = 1 }):Play()
+	task.delay(0.8, function()
+		ring:Destroy()
+	end)
+	local crater = fxPart({ Shape = Enum.PartType.Cylinder, Material = Enum.Material.Slate, Color = Color3.fromRGB(46, 40, 38), Size = Vector3.new(0.3, 16, 16), CFrame = CFrame.new(at + Vector3.new(0, 0.32, 0)) * CFrame.Angles(0, 0, math.rad(90)) })
+	table.insert(v.extras, crater)
+	local dustHost = fxPart({ Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(at), Transparency = 1 })
+	local dust = Instance.new("ParticleEmitter")
+	dust.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	dust.Color = ColorSequence.new(Color3.fromRGB(220, 200, 170))
+	dust.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 4), NumberSequenceKeypoint.new(1, 14) })
+	dust.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	dust.Lifetime = NumberRange.new(1.2, 2.2)
+	dust.Speed = NumberRange.new(18, 34)
+	dust.SpreadAngle = Vector2.new(70, 70)
+	dust.Drag = 3
+	dust.Rate = 0
+	dust.Parent = dustHost
+	dust:Emit(40)
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparks.Color = ColorSequence.new(Color3.fromRGB(255, 200, 80))
+	sparks.LightEmission = 1
+	sparks.Size = NumberSequence.new(1.2, 0)
+	sparks.Lifetime = NumberRange.new(0.6, 1)
+	sparks.Speed = NumberRange.new(30, 60)
+	sparks.SpreadAngle = Vector2.new(80, 80)
+	sparks.Acceleration = Vector3.new(0, -60, 0)
+	sparks.Rate = 0
+	sparks.Parent = dustHost
+	sparks:Emit(60)
+	task.delay(3, function()
+		dustHost:Destroy()
+	end)
+	if mine then
+		Sfx.play("impact")
+		CameraController.shake(1.2)
+		UI.flash(Color3.fromRGB(255, 240, 210), 0.5, 0.5)
 	end
-	local a0 = cableStart(owner)
-	if not a0 then
-		return nil
-	end
-	local hook, a1 = makeHook()
-	local beam = Instance.new("Beam")
-	beam.Attachment0 = a0
-	beam.Attachment1 = a1
-	beam.Width0 = 0.28
-	beam.Width1 = 0.28
-	beam.Segments = 24
-	beam.FaceCamera = true
-	beam.LightInfluence = 1
-	beam.Color = ColorSequence.new(Color3.fromRGB(60, 52, 44))
-	beam.Parent = hook.PrimaryPart
-	local v: Visual = { hook = hook, a0 = a0, beam = beam, car = nil, conn = nil }
-	visuals[owner] = v
-	return v
 end
 
-local function ease(a: number): number
-	return if a < 0.5 then 2 * a * a else 1 - (-2 * a + 2) ^ 2 / 2
+local RAINBOW = { Color3.fromRGB(190, 198, 210), Color3.fromRGB(90, 225, 110), Color3.fromRGB(60, 150, 255), Color3.fromRGB(175, 85, 255), Color3.fromRGB(255, 195, 40), Color3.fromRGB(255, 70, 140) }
+
+local function revealFx(v: Visual, owner: number, carId: string, at: Vector3, suspense: number, startedAt: number)
+	if v.conn then
+		v.conn:Disconnect()
+		v.conn = nil
+	end
+	for _, e in v.extras do
+		if e.Name == "RevealCar" or e.Name == "RevealBeam" then
+			e:Destroy()
+		end
+	end
+	local car = CarFactory.build(carId, false, false)
+	local mystery = CarFactory.build(carId, true, false)
+	mystery.Name = "RevealCar"
+	car.Name = "RevealCar"
+	mystery.Parent = fxFolder
+	table.insert(v.extras, mystery)
+	table.insert(v.extras, car)
+	local beam = fxPart({ Name = "RevealBeam", Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Color = Color3.new(1, 1, 1), Size = Vector3.new(160, 14, 14), CFrame = CFrame.new(at + Vector3.new(0, 80, 0)) * CFrame.Angles(0, 0, math.rad(90)), Transparency = 0.55 })
+	table.insert(v.extras, beam)
+	local carInfo = CarConfig.byId[carId]
+	local rarity = if carInfo then RarityConfig.byId[carInfo.rarity] else nil
+	local revealed = false
+	local mine = owner == player.UserId
+	v.conn = RunService.RenderStepped:Connect(function()
+		local t = Workspace:GetServerTimeNow() - startedAt
+		local a = math.clamp(t / suspense, 0, 1)
+		if a < 1 then
+			-- La silhouette sort du cratère en tournant, le rayon change de couleur
+			local lift = 1 - (1 - a) ^ 3
+			mystery:PivotTo(CFrame.new(at + Vector3.new(0, -4 + lift * 7, 0)) * CFrame.Angles(0, t * (2 + a * 6), 0))
+			local idx = (math.floor(t * (6 + a * 10)) % #RAINBOW) + 1
+			beam.Color = RAINBOW[idx]
+		elseif not revealed then
+			revealed = true
+			mystery:Destroy()
+			car.Parent = fxFolder
+			if rarity then
+				CarFactory.addEffect(car, rarity.id)
+				beam.Color = rarity.color
+				beam.Transparency = 0.35
+				TweenService:Create(beam, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(160, 8 + rarity.index * 3, 8 + rarity.index * 3) }):Play()
+			end
+			if mine then
+				CameraController.shake(0.6)
+			end
+		end
+		if revealed then
+			car:PivotTo(CFrame.new(at + Vector3.new(0, 3 + math.sin(t * 2) * 0.4, 0)) * CFrame.Angles(0, t * 0.6, 0))
+		end
+	end)
 end
 
 Remotes.HookFx.OnClientEvent:Connect(function(event)
 	local owner = event.owner :: number
 	if event.phase == "throw" then
 		clear(owner)
-		local v = startVisual(owner)
-		if not v then
-			return
+		local v = getVisual(owner)
+		local hook, a1 = makeHook()
+		v.hook = hook
+		local a0 = cableStart(owner)
+		if a0 then
+			v.a0 = a0
+			local beam = Instance.new("Beam")
+			beam.Attachment0 = a0
+			beam.Attachment1 = a1
+			beam.Width0 = 0.3
+			beam.Width1 = 0.3
+			beam.Segments = 30
+			beam.FaceCamera = true
+			beam.Color = ColorSequence.new(Color3.fromRGB(60, 52, 44))
+			beam.Parent = hook.PrimaryPart
+			v.beam = beam
 		end
 		local from, to = event.from :: Vector3, event.to :: Vector3
-		local arc = 8 + (to - from).Magnitude * 0.05
 		v.conn = RunService.RenderStepped:Connect(function()
 			local a = math.clamp((Workspace:GetServerTimeNow() - event.startedAt) / event.duration, 0, 1)
-			local pos = from:Lerp(to, a) + Vector3.new(0, math.sin(a * math.pi) * arc, 0)
-			v.hook:PivotTo(CFrame.lookAt(pos, to) * CFrame.Angles(math.rad(-90), 0, 0))
-			-- Le câble se tend en fin de course
-			v.beam.CurveSize0 = (1 - a) * 3
-		end)
-	elseif event.phase == "pull" then
-		local v = visuals[owner] or startVisual(owner)
-		if not v then
-			return
-		end
-		if v.conn then
-			v.conn:Disconnect()
-		end
-		Sfx.play("hook")
-		local car = CarFactory.build(event.carId, false, true)
-		car.Parent = fxFolder
-		v.car = car
-		local length = (car:GetAttribute("Length") :: number?) or 10
-		local from, to = event.from :: CFrame, event.to :: CFrame
-		local lastClick = 0
-		v.beam.CurveSize0 = 0
-		v.conn = RunService.RenderStepped:Connect(function()
-			local a = math.clamp((Workspace:GetServerTimeNow() - event.startedAt) / event.duration, 0, 1)
-			local e = ease(a)
-			local pos = from.Position:Lerp(to.Position, e)
-			local yaw = from.Rotation:Lerp(CFrame.lookAt(Vector3.zero, Vector3.new(to.LookVector.X, 0, to.LookVector.Z)), math.clamp((a - 0.75) * 4, 0, 1))
-			local bounce = math.abs(math.sin(a * 30)) * 0.25 * (1 - a)
-			local cf = CFrame.new(pos + Vector3.new(0, bounce, 0)) * yaw
-			car:PivotTo(cf)
-			v.hook:PivotTo(cf * CFrame.new(0, 2.4, -length / 2 - 0.3))
-			if os.clock() - lastClick > 0.18 and a < 1 then
-				lastClick = os.clock()
-				if owner == player.UserId then
-					Sfx.play("pull")
-				end
+			local p = hookPosition(from, to, a)
+			local ahead = hookPosition(from, to, math.min(1, a + 0.02))
+			if (ahead - p).Magnitude > 0.01 then
+				hook:PivotTo(CFrame.lookAt(p, ahead) * CFrame.Angles(math.rad(-90), 0, 0))
+			end
+			if v.beam then
+				v.beam.CurveSize0 = (1 - a) * 6
 			end
 		end)
-	elseif event.phase == "done" or event.phase == "cancel" then
+	elseif event.phase == "impact" then
+		local v = getVisual(owner)
+		if v.conn then
+			v.conn:Disconnect()
+			v.conn = nil
+		end
+		local at = event.at :: Vector3
+		if v.hook then
+			v.hook:PivotTo(CFrame.new(at + Vector3.new(0, 1.2, 0)))
+		end
+		impactFx(v, at, owner == player.UserId)
+	elseif event.phase == "reveal" then
+		local v = getVisual(owner)
+		if v.hook then
+			v.hook:Destroy()
+			v.hook = nil
+		end
+		revealFx(v, owner, event.carId, event.at, event.suspense, event.startedAt)
+	elseif event.phase == "cancel" or event.phase == "done" then
 		clear(owner)
 	end
 end)
@@ -349,5 +493,16 @@ end)
 Players.PlayerRemoving:Connect(function(p)
 	clear(p.UserId)
 end)
+
+-- Si le personnage meurt pendant une cinématique, on rend la caméra
+player.CharacterAdded:Connect(function()
+	if shot then
+		endShot()
+	end
+end)
+
+HookController.phase = function(): string
+	return phase
+end
 
 return HookController

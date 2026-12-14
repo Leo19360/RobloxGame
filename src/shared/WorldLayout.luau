@@ -1,27 +1,42 @@
 --!strict
 -- Géométrie de la map, partagée : le serveur construit avec, le client vise et anime avec.
--- Îles flottantes dans le ciel :
---   * île d'accueil (spawn) au centre ;
---   * allée de récupération vers -Z : zone de lancer puis 6 zones (ZoneConfig) ;
---   * 8 bases en arc de cercle autour de l'île d'accueil, l'entrée tournée vers le centre ;
---   * zone d'entraînement à gauche de l'allée.
+-- Une grande île en blocs flottant dans le ciel (voir docs/DIRECTION_ARTISTIQUE.md). Vue de
+-- dessus, la route des zones partant vers la droite (-Z), comme sur le plan du spawn :
+--   * à l'arrière (+Z) : les 6 bases de joueurs (circuits ovales) alignées en une seule rangée
+--     le long de X, entrée tournée vers la place ;
+--   * au milieu : la ville en blocs (rues, immeubles, parc à fontaine où l'on apparaît) ; le
+--     garage, la machine, le portail et le marché sont au centre de quatre pâtés de maisons ;
+--   * devant (-Z) : la route qui sort de la place vers la zone de lancer et la dépanneuse, puis
+--     les 8 zones (ZoneConfig) ; la colline d'entraînement est dans le coin avant gauche (-X) ;
+--     la 8e zone (temple céleste) est sur des îles flottantes séparées de la grande île.
 
 local Config = script.Parent:WaitForChild("Config")
 local ZoneConfig = require(Config.ZoneConfig)
 
 local WorldLayout = {}
 
--- Île d'accueil
-WorldLayout.HUB_SIZE = 150
+-- Grande île
+WorldLayout.ISLAND_HALF = 360 -- demi-largeur (X)
+WorldLayout.ISLAND_BACK_Z = 266 -- bord arrière (derrière les bases)
+WorldLayout.ISLAND_DEPTH = 46 -- épaisseur des falaises en blocs
 
--- Allée
-WorldLayout.LAUNCH_Z = -130 -- ligne de lancer (le crochet part vers -Z)
-WorldLayout.LAUNCH_ZONE = { minX = -30, maxX = 30, minZ = -132, maxZ = -92 }
-WorldLayout.ALLEY_START_Z = -75
-WorldLayout.ALLEY_HALF = 72 -- demi-largeur de l'île de l'allée
+-- Hub (place centrale)
+WorldLayout.PLAZA_FRONT_Z = -60 -- devant de la ville (générée par blender/town.py)
+WorldLayout.PLAZA_BACK_Z = 100
+WorldLayout.PLAZA_HALF = 340 -- demi-longueur (X) de la place
+WorldLayout.HUB_SIZE = 220 -- carré approximatif utilisé par d'anciens calculs de position
+WorldLayout.SPAWN = Vector3.new(58, 1.7, -50) -- dans le parc de la ville, face à la fontaine
+
+-- Zone de lancer et route
+WorldLayout.LAUNCH_Z = -110 -- ligne de lancer (le crochet part vers -Z)
+WorldLayout.LAUNCH_ZONE = { minX = -30, maxX = 30, minZ = -112, maxZ = -74 }
+WorldLayout.ALLEY_START_Z = -112
+WorldLayout.ALLEY_HALF = 120 -- demi-largeur de la bande des zones (plus étroite que le hub)
 WorldLayout.ROAD_HALF = 22 -- demi-largeur de la route
-WorldLayout.WALK_HALF = 32 -- bord extérieur des trottoirs
-WorldLayout.ALLEY_END_Z = WorldLayout.LAUNCH_Z - ZoneConfig.list[ZoneConfig.count].to - 30
+WorldLayout.WALK_HALF = 28 -- bord extérieur des bordures
+WorldLayout.MAIN_END_Z = -978 -- fin de la grande île (l'arche de la zone 8 est posée au bord)
+WorldLayout.SKY_START_Z = -994 -- début de l'île du temple céleste (zone 8), reliée par un pont
+WorldLayout.ALLEY_END_Z = WorldLayout.LAUNCH_Z - ZoneConfig.list[ZoneConfig.count].to - 20
 
 function WorldLayout.distanceOf(z: number): number
 	return WorldLayout.LAUNCH_Z - z
@@ -51,23 +66,30 @@ function WorldLayout.gauge(elapsed: number): number
 	return tri
 end
 
--- Bases
-WorldLayout.BASE_RING = 410
-WorldLayout.BASE_SIZE = 160
-WorldLayout.BASE_ANGLES = { -105, -75, -45, -15, 15, 45, 75, 105 }
+-- Bases : une rangée de 6 cases derrière la place, l'entrée (-Z local) tournée vers la place.
+WorldLayout.BASE_W = 116 -- largeur d'une case (X local)
+WorldLayout.BASE_D = 150 -- profondeur d'une case (Z local)
+WorldLayout.BASE_SIZE = 130 -- rayon de détection « dans ma base » (x 0.6)
+WorldLayout.BASE_POSITIONS = {} :: { Vector3 }
+for i = 1, 6 do
+	WorldLayout.BASE_POSITIONS[i] = Vector3.new((i - 3.5) * WorldLayout.BASE_W, 0, WorldLayout.PLAZA_BACK_Z + 6 + WorldLayout.BASE_D / 2)
+end
+WorldLayout.BASE_COUNT = #WorldLayout.BASE_POSITIONS
+WorldLayout.BASE_ANGLES = WorldLayout.BASE_POSITIONS -- ancien nom (seul le nombre d'éléments compte)
 
--- Repère d'une base : position au centre, -Z local = entrée tournée vers l'île d'accueil.
+-- Repère d'une base : position au centre, -Z local = entrée tournée vers la place (-Z monde).
 function WorldLayout.baseCFrame(index: number): CFrame
-	local a = math.rad(WorldLayout.BASE_ANGLES[index])
-	local pos = Vector3.new(math.sin(a) * WorldLayout.BASE_RING, 0, math.cos(a) * WorldLayout.BASE_RING)
-	return CFrame.lookAt(pos, Vector3.new(0, 0, 0))
+	return CFrame.new(WorldLayout.BASE_POSITIONS[index])
 end
 
--- Circuit d'une base : ovale fermé (2 lignes droites + 2 virages), en coordonnées locales.
-WorldLayout.TRACK_STRAIGHT = 70
-WorldLayout.TRACK_RADIUS = 32 -- rayon de la ligne médiane
+-- Circuit d'une base : ovale fermé (2 lignes droites + 2 virages), lignes droites le long du Z
+-- local (vers la place), tribunes à gauche (-X), parking à droite (+X).
+WorldLayout.TRACK_STRAIGHT = 60
+WorldLayout.TRACK_RADIUS = 28 -- rayon de la ligne médiane
 WorldLayout.TRACK_WIDTH = 14
-WorldLayout.TRACK_CENTER = Vector3.new(0, 0, 16)
+WorldLayout.TRACK_CENTER = Vector3.new(0, 0, 4)
+-- Repère du circuit dans la base : l'ovale générique (droites le long de X) tourné d'un quart de tour
+WorldLayout.TRACK_FRAME = CFrame.new(WorldLayout.TRACK_CENTER) * CFrame.Angles(0, math.pi / 2, 0)
 
 -- Ovale générique (lignes droites le long de X), centré sur l'origine : CFrame à la distance s.
 function WorldLayout.ovalLength(straight: number, radius: number): number
@@ -102,36 +124,45 @@ end
 
 -- Position et orientation locales (dans la base) à la distance s le long du circuit.
 function WorldLayout.trackLocal(s: number): CFrame
-	return CFrame.new(WorldLayout.TRACK_CENTER + Vector3.new(0, 0.6, 0))
+	return CFrame.new(0, 0.6, 0) * WorldLayout.TRACK_FRAME
 		* WorldLayout.oval(WorldLayout.TRACK_STRAIGHT, WorldLayout.TRACK_RADIUS, s)
 end
 
 -- Circulation dans chaque zone de l'allée : une boucle sur les deux voies de la route.
 WorldLayout.TRAFFIC_RADIUS = 11
 WorldLayout.TRAFFIC_SPEED = 9
+WorldLayout.TRAFFIC_STRAIGHT = ZoneConfig.LENGTH - 50
 
 function WorldLayout.trafficLength(): number
-	return WorldLayout.ovalLength(ZoneConfig.LENGTH - 40, WorldLayout.TRAFFIC_RADIUS)
+	return WorldLayout.ovalLength(WorldLayout.TRAFFIC_STRAIGHT, WorldLayout.TRAFFIC_RADIUS)
 end
 
 -- CFrame monde d'une voiture de la zone `index`, à la distance s sur sa boucle.
 function WorldLayout.trafficCFrame(index: number, s: number): CFrame
 	local zNear, zFar = WorldLayout.zoneSpan(index)
 	local center = CFrame.new(0, 0.1, (zNear + zFar) / 2) * CFrame.Angles(0, math.rad(90), 0)
-	return center * WorldLayout.oval(ZoneConfig.LENGTH - 40, WorldLayout.TRAFFIC_RADIUS, s)
+	return center * WorldLayout.oval(WorldLayout.TRAFFIC_STRAIGHT, WorldLayout.TRAFFIC_RADIUS, s)
 end
 
--- Zone d'arrivée (local) : là où apparaît une voiture gardée avant de rejoindre le circuit.
-WorldLayout.ARRIVAL = Vector3.new(0, 0, -60)
+-- Zone d'arrivée (local) : dans l'îlot central du circuit, côté entrée.
+WorldLayout.ARRIVAL = Vector3.new(0, 0, -14)
 
--- Places de parking (local), le long du fond de la base.
+-- Places de parking (local), en colonne le long du côté droit (+X) de la base.
 function WorldLayout.parkingLocal(slot: number): CFrame
-	local x = -60 + (slot - 1) * (120 / 9)
-	return CFrame.new(x, 0.6, 66) * CFrame.Angles(0, math.pi, 0)
+	local z = -54 + (slot - 1) * (120 / 9)
+	return CFrame.new(46, 0.6, z) * CFrame.Angles(0, -math.pi / 2, 0)
 end
 
--- Zone d'entraînement
-WorldLayout.TRAINING_CENTER = Vector3.new(-175, 0, -310)
-WorldLayout.TRAINING_SIZE = 130
+-- Colline d'entraînement (plateau surélevé dans le coin avant gauche de l'île)
+WorldLayout.TRAINING_HEIGHT = 10
+WorldLayout.TRAINING_CENTER = Vector3.new(-315, 10, -74)
+WorldLayout.TRAINING_SIZE = 90
+
+-- Points d'arrivée des déplacements rapides
+WorldLayout.TRAVEL = {
+	spawn = CFrame.lookAt(Vector3.new(58, 5, -50), Vector3.new(58, 5, 0)),
+	alley = CFrame.lookAt(Vector3.new(0, 4, -86), Vector3.new(0, 4, -200)),
+	training = CFrame.new(-315, 14, -74),
+}
 
 return WorldLayout

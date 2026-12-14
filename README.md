@@ -1,38 +1,40 @@
-﻿# Hook RNG
+# Throw the Car (Hook RNG)
 
-Lance ton crochet. Attrape une voiture. Découvre ta chance.
+Lance ton crochet depuis la dépanneuse, attrape une voiture sur la route des 8 zones, garde-la ou relâche-la.
 
-Jeu Roblox (Simulator / RNG) synchronisé avec [Rojo](https://rojo.space) 7.7.1 : lance `rojo serve` dans ce dossier puis **Connect** dans le plugin Rojo de Studio.
+Jeu Roblox synchronisé avec [Rojo](https://rojo.space) 7.7.1 : lance `rojo serve` dans ce dossier puis **Connect** dans le plugin Rojo de Studio. Ouvre toujours la place `ThrowTheCar.rbxl` : elle contient les modèles 3D importés (`ServerStorage.ThrowCarKit`).
 
 ## Où va chaque script
 
 | Dossier | Dans Studio | Rôle |
 |---|---|---|
-| `src/shared/` | `ReplicatedStorage.Shared` | Code partagé client et serveur |
-| `src/shared/Config/` | `ReplicatedStorage.Shared.Config` | Réglages : raretés, voitures, casses, améliorations, Force, circuit, événements, récompenses du jour, géométrie de la carte |
-| `src/shared/Rng.luau` | ModuleScript | Probabilités, Chance normalisée à 100 %, tirage voiture et valeur |
-| `src/shared/CarBuilder.luau` | ModuleScript | Voitures en formes simples (placeholders à remplacer) |
-| `src/shared/Remotes.luau` | ModuleScript | Crée / récupère les RemoteEvents dans `ReplicatedStorage.Remotes` |
-| `src/server/init.server.luau` | Script `ServerScriptService.Server` | Démarrage serveur, joueurs, envoi du profil |
-| `src/server/Services/` | ModuleScripts sous le Script | `PlayerData` (DataStore), `MapBuilder` (carte), `HookService` (crochet + RNG serveur), `Economy`, `PlotService` (terrains), `TrainingService` (tir à la corde), `CircuitService` (circuit + garage), `HubService` (panneaux, récompense du jour, événements, classement, voyages) |
-| `src/client/init.client.luau` | LocalScript `StarterPlayerScripts.Client` | Charge les contrôleurs |
-| `src/client/Controllers/` | ModuleScripts sous le LocalScript | Interface, visée, révélation, boutique, garage, index, tir à la corde, circuits, voyages |
+| `src/shared/Config/` | `ReplicatedStorage.Shared.Config` | Réglages : zones (`ZoneConfig`), voitures, raretés, ambiance et cycle jour/nuit (`Ambience`), tailles du kit 3D (`KitMeta`, généré) |
+| `src/shared/WorldLayout.luau` | ModuleScript | Géométrie de la map (île, zone de lancer, zones, bases, colline) partagée client/serveur |
+| `src/server/Services/WorldBuilder.luau` | ModuleScript | Construit toute la map au démarrage (falaises en blocs, place, 8 biomes, 6 circuits, colline, îlot secret, ciel) |
+| `src/server/Services/Env.luau` | ModuleScript | Briques de décor ; `Env.kit` pose un modèle du kit Blender |
+| `src/server/Services/` (autres) | ModuleScripts | `HookService` (crochet, validé serveur), `ZoneService` (circulation), `BaseService` (bases), `CarService`, `PlayerDataService` (DataStore), `SecretService` (coffre secret) |
+| `src/client/Controllers/` | ModuleScripts | Interface, caméra, crochet, circuits, `AmbienceController` (jour/nuit, étalonnage par lieu, bannières), `PropAnimator` (nuages, étoiles) |
+| `blender/throwcar_kit.py` | — | Génère les 43 modèles 3D du décor (`assets/throwcar_kit.fbx`) |
 
-La carte (hub, 5 casses, 8 terrains) est générée au lancement par `MapBuilder` et `PlotService` : rien à placer à la main.
+## Modèles 3D (Blender → Studio)
 
-## Réglages à faire dans Studio / Creator Hub
+1. Dans Blender (5.x), onglet Scripting : ouvrir `blender/throwcar_kit.py` et l'exécuter. Il écrit `assets/throwcar_kit.fbx`, la texture palette et `assets/throwcar_kit_meta.json`.
+2. Dans Studio : **Fichier > Importer 3D** (Ctrl+M), choisir le FBX. Ranger toutes les MeshParts `Env_*` dans `ServerStorage.ThrowCarKit`, puis enregistrer la place.
+3. Si des tailles ont changé, régénérer `src/shared/Config/KitMeta.luau` depuis le JSON (même format : centre et taille de chaque pièce).
 
-1. **Paramètres d'expérience > Sécurité > Enable Studio Access to API Services** : sinon pas de sauvegarde dans Studio.
-2. **Nombre max de joueurs : 8** (il y a 8 terrains).
-3. Classement Amis / Monde de la liste des joueurs : enregistrer l'OrderedDataStore `BestCatch_v1` dans le Creator Hub.
+Sans le kit, la map se construit quand même avec des blocs de même taille.
+
+## Réglages Studio / Creator Hub
+
+1. `default.project.json` règle déjà : éclairage **Future**, matériaux 2022, **StreamingEnabled** (rayon 1200).
+2. **Nombre max de joueurs : 6** (il y a 6 circuits) dans les paramètres de l'expérience.
+3. **Sécurité > Enable Studio Access to API Services** pour tester la sauvegarde dans Studio.
 
 ## Tests rapides
 
-1. **Crochet** : Voyager > Vieille casse, monte sur un cercle lumineux, vise un tas « Poids 1 » et clique (tactile : touche le tas puis LANCER). La voiture revient masquée, puis la révélation propose GARDER / VENDRE.
-2. **Améliorations** : bouton Treuil, achète Puissance et Câble, la portée affichée augmente.
-3. **Force** : devant ton terrain, « S'entraîner ». Clique / Espace quand le curseur est dans la zone verte. Cliquer en rafale fait perdre.
-4. **Casses** : à 100 Force la porte de la Casse industrielle s'ouvre ; avant, le serveur refuse le lancer.
-5. **Garage / circuit** : garde quelques voitures, elles roulent sur ton circuit ; « Faire rouler » choisit lesquelles. Les 3 meilleures vont sur les podiums.
-6. **Hub** : panneaux classement, événements, probabilités, coffre de récompense du jour.
+1. Apparition sur le rond à damier de la place ; la bannière « LA PLACE » s'affiche.
+2. **ALLÉE** : zone de lancer jaune devant la dépanneuse, lance le crochet vers les arches dorées.
+3. **MA BASE** : ton circuit (le panneau affiche ton nom).
+4. Secret : monte sur la colline à gauche, passe par la clôture cassée et saute de pierre en pierre jusqu'à l'îlot. Le coffre donne 2 500 $ une seule fois.
 
-Dans Studio seulement, `ServerScriptService.Server.DebugGrant` (BindableFunction) donne argent, Force et voitures pour tester.
+Dans Studio seulement, `ServerScriptService.Server.DebugGrant` (BindableFunction) donne argent et voitures pour tester.

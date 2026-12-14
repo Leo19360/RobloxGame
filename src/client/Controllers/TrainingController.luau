@@ -1,0 +1,618 @@
+--!strict
+-- Tir à la corde (client) : tout ce qui se voit de l'entraînement de la Force.
+--   * dans chaque base : la voiture du palier du propriétaire, posée sur la piste, tirée traction
+--     après traction ; la corde tressée tendue entre les mains et l'avant de la voiture (molle
+--     entre deux tractions, posée au sol quand personne ne tire) ; poussière sous les roues ;
+--   * le personnage de chaque joueur qui s'entraîne : pose penchée en arrière, bras tendus vers la
+--     corde, jambes en appui, coup de reins à chaque traction (animation procédurale des Motor6D,
+--     sans fichier d'animation à importer) ;
+--   * le panneau de la station (niveau, gain, amélioration) et les murs de force des zones
+--     (traversables pour les zones que ce joueur a débloquées) ;
+--   * l'interface d'entraînement du joueur local : Force, gain, prochaine zone, bouton Améliorer.
+-- Tout vient des attributs du joueur (Force, TrainLevel, TrainStart) posés par TrainingService et de
+-- TrainingConfig.cycle : tous les joueurs voient la même traction au même moment.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local TrainingConfig = require(Shared.Config.TrainingConfig)
+local ZoneConfig = require(Shared.Config.ZoneConfig)
+local CarFactory = require(Shared.CarFactory)
+local Remotes = require(Shared.Remotes)
+
+local Ui = require(script.Parent.Ui)
+local UI = require(script.Parent.UIController)
+local Sfx = require(script.Parent.Sfx)
+
+local player = Players.LocalPlayer
+local T = TrainingConfig
+
+local TrainingController = {}
+
+------------------------------------------------------------------ corde
+local ROPE_SEGMENTS = 22
+local TAIL_SEGMENTS = 6
+local ROPE_D = 0.32
+local ROPE_A = Color3.fromRGB(214, 178, 112)
+local ROPE_B = Color3.fromRGB(176, 138, 82)
+
+local fxFolder = Instance.new("Folder")
+fxFolder.Name = "TugOfWar"
+fxFolder.Parent = Workspace
+
+type Rope = { parts: { BasePart } }
+
+local function newRope(parent: Instance, count: number): Rope
+	local parts: { BasePart } = {}
+	for i = 1, count do
+		local p = Instance.new("Part")
+		p.Name = "Rope"
+		p.Shape = Enum.PartType.Cylinder
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = true
+		p.Material = Enum.Material.Fabric
+		p.Color = if i % 2 == 0 then ROPE_A else ROPE_B
+		p.Size = Vector3.new(1, ROPE_D, ROPE_D)
+		p.Parent = parent
+		parts[i] = p
+	end
+	return { parts = parts }
+end
+
+-- Pose la corde le long d'une suite de points (autant de points que de segments + 1).
+local function layRope(rope: Rope, points: { Vector3 })
+	for i, part in rope.parts do
+		local a, b = points[i], points[i + 1]
+		if not a or not b then
+			part.Transparency = 1
+			continue
+		end
+		part.Transparency = 0
+		local d = b - a
+		local len = d.Magnitude
+		if len < 1e-3 then
+			part.Transparency = 1
+			continue
+		end
+		local mid = (a + b) / 2
+		part.Size = Vector3.new(len + ROPE_D * 0.6, ROPE_D, ROPE_D)
+		-- axe X du cylindre le long du segment ; petite torsion alternée pour l'effet tressé
+		part.CFrame = CFrame.lookAt(mid, b) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(i * 0.9, 0, 0)
+	end
+end
+
+-- Courbe de corde entre a et b avec un creux (corde plus ou moins tendue).
+local function sagCurve(a: Vector3, b: Vector3, sag: number, n: number, floorY: number?): { Vector3 }
+	local pts: { Vector3 } = {}
+	for i = 0, n do
+		local u = i / n
+		local p = a:Lerp(b, u) - Vector3.new(0, sag * 4 * u * (1 - u), 0)
+		if floorY and p.Y < floorY then
+			p = Vector3.new(p.X, floorY, p.Z)
+		end
+		pts[i + 1] = p
+	end
+	return pts
+end
+
+------------------------------------------------------------------ stations (une par base)
+type Station = {
+	base: Model,
+	pivot: CFrame,
+	folder: Folder,
+	car: Model?,
+	carLevel: number,
+	carLength: number,
+	rope: Rope,
+	tail: Rope,
+	dust: ParticleEmitter?,
+	owner: Player?,
+	lastPull: number,
+}
+local stations: { Station } = {}
+
+local function ownerOf(base: Model): Player?
+	local id = base:GetAttribute("Owner") :: number?
+	if not id or id == 0 then
+		return nil
+	end
+	return Players:GetPlayerByUserId(id)
+end
+
+local function levelOf(p: Player?): number
+	return if p then (p:GetAttribute("TrainLevel") :: number?) or 1 else 1
+end
+
+local function buildCar(st: Station, level: number)
+	if st.car then
+		st.car:Destroy()
+		st.car = nil
+	end
+	local tier = T.tier(level)
+	local ok, car = pcall(CarFactory.build, tier.carId, false, false)
+	if not ok or not car then
+		return
+	end
+	car.Name = "TugCar"
+	st.carLevel = level
+	st.carLength = (car:GetAttribute("Length") :: number?) or 12
+	-- poussière sous les roues arrière (côté départ) pendant les tractions
+	local root = car.PrimaryPart
+	if root then
+		local att = Instance.new("Attachment")
+		att.Position = Vector3.new(0, 0.3, st.carLength * 0.3)
+		att.Parent = root
+		local dust = Instance.new("ParticleEmitter")
+		dust.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		dust.Color = ColorSequence.new(Color3.fromRGB(196, 190, 176))
+		dust.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 2.2) })
+		dust.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+		dust.Lifetime = NumberRange.new(0.5, 0.9)
+		dust.Speed = NumberRange.new(1, 3)
+		dust.SpreadAngle = Vector2.new(60, 20)
+		dust.EmissionDirection = Enum.NormalId.Back
+		dust.Rate = 0
+		dust.Parent = att
+		st.dust = dust
+	end
+	car.Parent = st.folder
+	st.car = car
+end
+
+local function addStation(base: Instance)
+	if not base:IsA("Model") then
+		return
+	end
+	local pivot = base:GetAttribute("Pivot")
+	if typeof(pivot) ~= "CFrame" then
+		return
+	end
+	local f = Instance.new("Folder")
+	f.Name = base.Name
+	f.Parent = fxFolder
+	local st: Station = {
+		base = base,
+		pivot = pivot,
+		folder = f,
+		car = nil,
+		carLevel = 0,
+		carLength = 12,
+		rope = newRope(f, ROPE_SEGMENTS),
+		tail = newRope(f, TAIL_SEGMENTS),
+		dust = nil,
+		owner = nil,
+		lastPull = 0,
+	}
+	table.insert(stations, st)
+end
+
+------------------------------------------------------------------ animation du personnage (R15)
+local POSE_JOINTS = {
+	"Root", "Waist", "Neck", "RightShoulder", "LeftShoulder", "RightElbow", "LeftElbow",
+	"RightWrist", "LeftWrist", "RightHip", "LeftHip", "RightKnee", "LeftKnee", "RightAnkle", "LeftAnkle",
+}
+
+-- Articulations R15 : Motor6D, ou AnimationConstraint avec les articulations d'avatar récentes
+-- (mêmes noms, même propriété Transform).
+type Joint = Motor6D | AnimationConstraint
+type Rig = { [string]: Joint }
+local rigs: { [Model]: Rig } = {}
+local posed: { [Model]: boolean } = {}
+
+local function rigOf(character: Model): Rig?
+	local rig = rigs[character]
+	if rig then
+		return rig
+	end
+	local found: Rig = {}
+	local n = 0
+	for _, d in character:GetDescendants() do
+		if (d:IsA("Motor6D") or d:IsA("AnimationConstraint")) and table.find(POSE_JOINTS, d.Name) then
+			found[d.Name] = d :: any
+			n += 1
+		end
+	end
+	if not found.Root or not found.RightShoulder then
+		return nil
+	end
+	rigs[character] = found
+	character.Destroying:Connect(function()
+		rigs[character] = nil
+		posed[character] = nil
+	end)
+	return found
+end
+
+local A = CFrame.Angles
+local function set(rig: Rig, name: string, cf: CFrame)
+	local m = rig[name]
+	if m then
+		m.Transform = cf
+	end
+end
+
+-- Pose de tir à la corde. lean : inclinaison du corps vers l'arrière (radians), heave : 0..1 effort.
+local function pose(rig: Rig, effort: number, heave: number, t: number)
+	local lean = math.rad(16 + 14 * effort + 12 * heave)
+	local breathe = math.sin(t * 2.2) * 0.02
+	-- bassin : descend et recule, le haut du corps part en arrière
+	set(rig, "Root", CFrame.new(0, -0.45 - 0.25 * heave - 0.15 * effort, 0.35 + 0.35 * heave) * A(lean, 0.12, 0))
+	set(rig, "Waist", A(-0.08 + breathe - 0.06 * heave, -0.1, 0))
+	set(rig, "Neck", A(-0.3 + 0.12 * heave, 0.05, 0))
+	-- bras tendus vers la corde, mains rapprochées ; les coudes plient au moment du coup de reins
+	local arm = math.rad(78) - lean - 0.1 * heave
+	local elbow = 0.25 + 0.75 * heave
+	set(rig, "RightShoulder", A(arm, 0, -0.38))
+	set(rig, "LeftShoulder", A(arm + 0.12, 0, 0.42))
+	set(rig, "RightElbow", A(elbow, 0, 0))
+	set(rig, "LeftElbow", A(elbow * 0.9, 0, 0))
+	set(rig, "RightWrist", A(0.2, 0, 0))
+	set(rig, "LeftWrist", A(0.2, 0, 0))
+	-- jambes : pied gauche devant en appui, pied droit derrière ; genoux fléchis
+	local knee = 0.45 + 0.35 * heave + 0.25 * effort
+	set(rig, "LeftHip", A(0.25 + 0.25 * heave, 0, 0))
+	set(rig, "LeftKnee", A(-knee, 0, 0))
+	set(rig, "LeftAnkle", A(-lean * 0.6 + knee * 0.4, 0, 0))
+	set(rig, "RightHip", A(-0.32 + lean * 0.25, 0, 0))
+	set(rig, "RightKnee", A(-knee * 0.75, 0, 0))
+	set(rig, "RightAnkle", A(-0.1 + knee * 0.3, 0, 0))
+end
+
+local function clearPose(character: Model)
+	local rig = rigs[character]
+	if rig then
+		for _, m in rig do
+			m.Transform = CFrame.identity
+		end
+	end
+	posed[character] = nil
+end
+
+-- Mains du personnage (point d'accroche de la corde)
+local function handsOf(character: Model): Vector3?
+	local r = character:FindFirstChild("RightHand")
+	local l = character:FindFirstChild("LeftHand")
+	if r and l and r:IsA("BasePart") and l:IsA("BasePart") then
+		return (r.Position + l.Position) / 2
+	end
+	local arm = character:FindFirstChild("Right Arm")
+	if arm and arm:IsA("BasePart") then
+		return (arm.CFrame * CFrame.new(0, -1, 0)).Position
+	end
+	return nil
+end
+
+-- Les poses sont appliquées après les animations (Stepped), à chaque image.
+local activePoses: { [Model]: { effort: number, heave: number } } = {}
+RunService.Stepped:Connect(function(t)
+	for character, p in activePoses do
+		local rig = character.Parent and rigOf(character)
+		if rig then
+			pose(rig, p.effort, p.heave, t)
+			posed[character] = true
+		end
+	end
+	for character in posed do
+		if not activePoses[character] then
+			clearPose(character)
+		end
+	end
+end)
+
+------------------------------------------------------------------ mise à jour de chaque station
+local function popGain(amount: number)
+	local character = player.Character
+	local head = character and character:FindFirstChild("Head")
+	if not head or not head:IsA("BasePart") then
+		return
+	end
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.fromOffset(160, 50)
+	bb.StudsOffsetWorldSpace = Vector3.new(math.random(-10, 10) / 10, 2.4, 0)
+	bb.AlwaysOnTop = true
+	bb.Adornee = head
+	bb.Parent = fxFolder
+	local l = Ui.label({ Size = UDim2.fromScale(1, 1), Text = "+" .. Ui.formatNumber(amount) .. " Force", TextColor3 = Color3.fromRGB(140, 255, 150), Parent = bb })
+	TweenService:Create(bb, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffsetWorldSpace = bb.StudsOffsetWorldSpace + Vector3.new(0, 2.6, 0) }):Play()
+	TweenService:Create(l, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1 }):Play()
+	task.delay(1.15, function()
+		bb:Destroy()
+	end)
+end
+
+-- Le joueur local reste planté au centre du tapis pendant qu'il tire (la pose en appui pousserait
+-- sinon le personnage hors du tapis) ; dès qu'il veut bouger, il est libéré et peut partir.
+local held: Model? = nil
+local function holdPlace(st: Station, character: Model)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not root or not root:IsA("BasePart") or not humanoid then
+		return
+	end
+	if humanoid.MoveDirection.Magnitude > 0.1 or humanoid.Jump then
+		if held == character then
+			root.Anchored = false
+			held = nil
+		end
+		return
+	end
+	if held ~= character then
+		local pad = st.pivot * CFrame.new(T.PAD)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.CFrame = CFrame.new(pad.Position.X, root.Position.Y, pad.Position.Z) * st.pivot.Rotation
+		root.Anchored = true
+		held = character
+	end
+end
+
+local function releasePlace(_character: Model)
+	if held then
+		local root = held:FindFirstChild("HumanoidRootPart")
+		if root and root:IsA("BasePart") then
+			root.Anchored = false
+		end
+		held = nil
+	end
+end
+
+local function updateStation(st: Station, now: number)
+	local owner = ownerOf(st.base)
+	st.owner = owner
+	local level = levelOf(owner)
+	if st.carLevel ~= level or not st.car then
+		buildCar(st, level)
+	end
+	local car = st.car
+	if not car then
+		return
+	end
+	local start = owner and owner:GetAttribute("TrainStart") :: number?
+	local character = owner and owner.Character
+	local hands = character and handsOf(character)
+	local cycle: TrainingConfig.Cycle? = nil
+	if start and character and hands then
+		cycle = TrainingConfig.cycle(now - start)
+	end
+	local tier = T.tier(level)
+	local progress = if cycle then cycle.progress else 0
+	local heave = if cycle then cycle.heave else 0
+	local carCf = st.pivot * T.carLocal(progress, st.carLength)
+		* CFrame.new(0, 0.04 * heave, 0) * A(0.012 * heave, 0, 0)
+	car:PivotTo(carCf)
+	if st.dust then
+		st.dust.Rate = if cycle and cycle.taut >= 1 and not cycle.resetting then 26 else 0
+	end
+	-- point d'accroche à l'avant de la voiture (l'avant regarde le joueur)
+	local tow = (carCf * CFrame.new(0, 1.15, -st.carLength / 2 + 0.2)).Position
+	local floorY = st.pivot.Position.Y + T.LANE_TOP + ROPE_D / 2
+	if cycle and character and hands then
+		activePoses[character] = { effort = tier.effort, heave = heave }
+		if owner == player then
+			holdPlace(st, character)
+		end
+		local dist = (hands - tow).Magnitude
+		local sag = (1 - cycle.taut) * math.clamp(dist * 0.07, 0.4, 1.6) + 0.04
+		layRope(st.rope, sagCurve(hands, tow, sag, ROPE_SEGMENTS, floorY))
+		-- bout de corde qui pend derrière les mains jusqu'au sol
+		local back = st.pivot.LookVector * -1
+		local tailEnd = Vector3.new(hands.X, floorY, hands.Z) + back * 2.6
+		local mid = hands + back * 1.1 - Vector3.new(0, 0.6, 0)
+		local pts: { Vector3 } = {}
+		for i = 0, TAIL_SEGMENTS do
+			local u = i / TAIL_SEGMENTS
+			local p = if u < 0.5 then hands:Lerp(mid, u * 2) else mid:Lerp(tailEnd, (u - 0.5) * 2)
+			pts[i + 1] = p
+		end
+		layRope(st.tail, pts)
+		-- son et gain affiché à chaque traction du joueur local
+		if owner == player and cycle.pulls > st.lastPull then
+			if st.lastPull > 0 then
+				Sfx.play("pull", 0.8 + 0.1 * math.random())
+				popGain(tier.gain * (cycle.pulls - st.lastPull))
+			end
+			st.lastPull = cycle.pulls
+		end
+	else
+		if character then
+			activePoses[character] = nil
+			if owner == player then
+				releasePlace(character)
+			end
+		end
+		st.lastPull = 0
+		-- personne ne tire : la corde est posée au sol, de la voiture jusqu'au tapis
+		local padPos = (st.pivot * CFrame.new(T.PAD + Vector3.new(0.8, 0, -T.PAD_RADIUS + 0.6))).Position
+		local ground = Vector3.new(tow.X, floorY, tow.Z) + st.pivot.LookVector * -1.2
+		local pts: { Vector3 } = {}
+		for i = 0, ROPE_SEGMENTS do
+			local u = i / ROPE_SEGMENTS
+			local p
+			if u < 0.15 then
+				p = tow:Lerp(ground, u / 0.15)
+			else
+				local v = (u - 0.15) / 0.85
+				p = ground:Lerp(Vector3.new(padPos.X, floorY, padPos.Z), v)
+				p += st.pivot.RightVector * math.sin(v * math.pi * 3) * 0.35
+			end
+			pts[i + 1] = p
+		end
+		layRope(st.rope, pts)
+		layRope(st.tail, {})
+	end
+end
+
+------------------------------------------------------------------ panneaux des stations
+local function boardOf(base: Model): BasePart?
+	local static = base:FindFirstChild("Static")
+	local station = static and static:FindFirstChild("TugStation")
+	local board = station and station:FindFirstChild("TrainBoard")
+	return if board and board:IsA("BasePart") then board else nil
+end
+
+local function setText(gui: Instance, name: string, text: string)
+	local l = gui:FindFirstChild(name)
+	if l and l:IsA("TextLabel") then
+		l.Text = text
+	end
+end
+
+local function updateBoard(st: Station)
+	local board = boardOf(st.base)
+	local gui = board and board:FindFirstChild("TrainGui")
+	if not gui then
+		return
+	end
+	local owner = st.owner
+	local tier = T.tier(levelOf(owner))
+	local nextTier = T.tiers[tier.level + 1]
+	setText(gui, "Level", string.format("Niveau %d · %s", tier.level, tier.name))
+	setText(gui, "Gain", string.format("+%s Force par traction", Ui.formatNumber(tier.gain)))
+	setText(gui, "Next", if nextTier then string.format("Suivant : %s (%s)", nextTier.name, Ui.formatMoney(nextTier.cost)) else "Niveau maximum atteint")
+	setText(gui, "Owner", if owner then string.format("%s · Force %s", owner.DisplayName, Ui.formatNumber((owner:GetAttribute("Force") :: number?) or 0)) else "Base libre")
+	local prompt = board and board:FindFirstChild("UpgradePrompt")
+	if prompt and prompt:IsA("ProximityPrompt") then
+		prompt.Enabled = owner == player and nextTier ~= nil
+		if nextTier then
+			prompt.ActionText = "Améliorer (" .. Ui.formatMoney(nextTier.cost) .. ")"
+		end
+	end
+end
+
+------------------------------------------------------------------ murs de force
+local function updateGates(alley: Instance?)
+	local gates = alley and alley:FindFirstChild("ForceGates")
+	if not gates then
+		return
+	end
+	local force = (player:GetAttribute("Force") :: number?) or 0
+	for _, gate in gates:GetChildren() do
+		local need = (gate:GetAttribute("Force") :: number?) or 0
+		local open = force >= need
+		local wall = gate:FindFirstChild("Wall")
+		if wall and wall:IsA("BasePart") then
+			wall.CanCollide = not open
+			wall.Transparency = if open then 1 else 0.15
+		end
+		local veil = gate:FindFirstChild("Veil")
+		if veil and veil:IsA("BasePart") then
+			veil.Transparency = if open then 1 else 0.78
+		end
+		local glow = gate:FindFirstChild("Glow")
+		if glow and glow:IsA("BasePart") then
+			glow.Transparency = if open then 1 else 0
+		end
+		local sign = gate:FindFirstChild("LockSign")
+		if sign then
+			for _, g in sign:GetChildren() do
+				if g:IsA("SurfaceGui") then
+					g.Enabled = not open
+				end
+			end
+		end
+	end
+end
+
+------------------------------------------------------------------ interface d'entraînement
+local panel = Ui.panel({ Name = "Training", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(470, 150), BackgroundColor3 = Ui.DARK, BackgroundTransparency = 0.08, Visible = false, Parent = UI.gui })
+local title = Ui.label({ Size = UDim2.new(1, -230, 0, 26), Position = UDim2.fromOffset(10, 8), Text = "TIR À LA CORDE", TextXAlignment = Enum.TextXAlignment.Left, Parent = panel })
+local forceText = Ui.label({ AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(200, 34), Position = UDim2.new(1, -12, 0, 4), Text = "0", TextColor3 = Color3.fromRGB(140, 255, 150), TextXAlignment = Enum.TextXAlignment.Right, Parent = panel })
+local gainText = Ui.label({ Size = UDim2.new(1, -20, 0, 20), Position = UDim2.fromOffset(10, 38), Text = "", Font = Ui.BODY, TextColor3 = Color3.fromRGB(210, 215, 230), TextXAlignment = Enum.TextXAlignment.Left, Parent = panel })
+local barBack = Ui.new("Frame", { Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 64), BackgroundColor3 = Color3.fromRGB(50, 54, 70), Parent = panel }, { Ui.corner(11) })
+local barFill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.GREEN, Parent = barBack }, { Ui.corner(11) })
+local barText = Ui.label({ Size = UDim2.new(1, -10, 1, -4), Position = UDim2.fromOffset(5, 2), Text = "", Font = Ui.BODY, ZIndex = 2, Parent = barBack })
+local upgrade = Ui.button({ Size = UDim2.new(1, -20, 0, 44), Position = UDim2.fromOffset(10, 96), Text = "AMÉLIORER", BackgroundColor3 = Color3.fromRGB(255, 160, 40), Parent = panel }, function()
+	Sfx.play("click")
+	Remotes.Train:FireServer("upgrade")
+end)
+
+local function refreshPanel()
+	local force = (player:GetAttribute("Force") :: number?) or 0
+	local tier = T.tier(levelOf(player))
+	local nextTier = T.tiers[tier.level + 1]
+	forceText.Text = "Force " .. Ui.formatNumber(force)
+	title.Text = string.format("TIR À LA CORDE · NIVEAU %d", tier.level)
+	gainText.Text = string.format("%s : +%s Force par traction", tier.name, Ui.formatNumber(tier.gain))
+	local unlocked = ZoneConfig.unlockedFor(force)
+	local nextZone = ZoneConfig.list[unlocked + 1]
+	if nextZone then
+		local prev = ZoneConfig.list[unlocked].force
+		local a = math.clamp((force - prev) / math.max(1, nextZone.force - prev), 0, 1)
+		barFill.Size = UDim2.fromScale(a, 1)
+		barFill.BackgroundColor3 = nextZone.color
+		barText.Text = string.format("Zone %d : %s / %s", nextZone.index, Ui.formatNumber(force), Ui.formatNumber(nextZone.force))
+	else
+		barFill.Size = UDim2.fromScale(1, 1)
+		barFill.BackgroundColor3 = Color3.fromRGB(255, 214, 90)
+		barText.Text = "Toutes les zones sont ouvertes !"
+	end
+	if nextTier then
+		local money = (player:GetAttribute("Money") :: number?) or 0
+		upgrade.Text = string.format("AMÉLIORER : %s · %s", nextTier.name, Ui.formatMoney(nextTier.cost))
+		upgrade.BackgroundColor3 = if money >= nextTier.cost then Color3.fromRGB(80, 200, 100) else Color3.fromRGB(110, 114, 134)
+		upgrade.Active = true
+	else
+		upgrade.Text = "NIVEAU MAXIMUM"
+		upgrade.BackgroundColor3 = Color3.fromRGB(110, 114, 134)
+		upgrade.Active = false
+	end
+end
+
+for _, attr in { "Force", "TrainLevel", "Money" } do
+	player:GetAttributeChangedSignal(attr):Connect(refreshPanel)
+end
+player:GetAttributeChangedSignal("TrainStart"):Connect(function()
+	local on = player:GetAttribute("TrainStart") ~= nil
+	if on and not panel.Visible then
+		panel.Visible = true
+		refreshPanel()
+		local s = Instance.new("UIScale")
+		s.Scale = 0.7
+		s.Parent = panel
+		TweenService:Create(s, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		task.delay(0.35, function()
+			s:Destroy()
+		end)
+	elseif not on then
+		panel.Visible = false
+	end
+end)
+refreshPanel()
+
+------------------------------------------------------------------ démarrage
+task.spawn(function()
+	while not Workspace:FindFirstChild("Map") do
+		Workspace.ChildAdded:Wait()
+	end
+	local map = Workspace:FindFirstChild("Map") :: Instance
+	local bases = map:WaitForChild("PlayerBases")
+	for _, b in bases:GetChildren() do
+		addStation(b)
+	end
+	bases.ChildAdded:Connect(addStation)
+	local alley = map:FindFirstChild("MainAlley")
+
+	RunService.RenderStepped:Connect(function()
+		local now = Workspace:GetServerTimeNow()
+		for _, st in stations do
+			updateStation(st, now)
+		end
+	end)
+	-- panneaux et murs : deux fois par seconde suffit (ils peuvent arriver tard avec le streaming)
+	while true do
+		alley = alley or map:FindFirstChild("MainAlley")
+		updateGates(alley)
+		for _, st in stations do
+			updateBoard(st)
+		end
+		task.wait(0.5)
+	end
+end)
+
+return TrainingController

@@ -1,5 +1,9 @@
 --!strict
 -- Fabrique les modèles de voiture à partir de CarConfig.
+-- 00) Voitures low-poly (blender/carmesh.py) si le kit est chargé dans ReplicatedStorage.ArtKit.CarMesh.<id> :
+--     un MeshPart par rôle (peinture, vitres, pneus, néons...), couleurs et matériaux lus dans Config.CarMeshKit.
+-- 0) La collection (CarConfig.kit) : modèle en pièces studs décrit dans Shared.CarModels.<id>
+--    (généré par blender/carkit.py, le même assemblage que les rendus Blender).
 -- 1) Maillages Blender (blender/cars2.py) s'ils sont chargés dans ReplicatedStorage.ArtKit.Cars2 :
 --    <model>_Body (carrosserie, teintée par CarConfig.paint) et <model>_Trim (vitres, roues, phares).
 -- 2) Sinon, une silhouette en pièces simples selon CarConfig.class.
@@ -10,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = script.Parent:WaitForChild("Config")
 local CarConfig = require(Config.CarConfig)
 local RarityConfig = require(Config.RarityConfig)
+local CarMeshKit = require(Config.CarMeshKit)
 
 local CarFactory = {}
 
@@ -70,6 +75,101 @@ local function part(model: Model, name: string, size: Vector3, cf: CFrame, color
 	return p
 end
 
+-- Modèles en pièces de la collection : module chargé à la première demande puis gardé.
+local MATERIALS: { [string]: Enum.Material } = {
+	P = Enum.Material.SmoothPlastic,
+	N = Enum.Material.Neon,
+	G = Enum.Material.Glass,
+	M = Enum.Material.Metal,
+	S = Enum.Material.Slate,
+	I = Enum.Material.Ice,
+	F = Enum.Material.Foil,
+	W = Enum.Material.Wood,
+	C = Enum.Material.Concrete,
+}
+
+type CarData = { palette: { Color3 }, parts: { { any } } }
+local dataCache: { [string]: CarData | false } = {}
+
+local function carData(id: string): CarData?
+	local cached = dataCache[id]
+	if cached ~= nil then
+		return cached or nil
+	end
+	local folder = script.Parent:FindFirstChild("CarModels")
+	local module = folder and folder:FindFirstChild(id)
+	local data: CarData? = nil
+	if module and module:IsA("ModuleScript") then
+		local ok, result = pcall(require, module)
+		if ok and type(result) == "table" then
+			data = result :: CarData
+		else
+			warn("[CarFactory] modèle illisible : " .. id)
+		end
+	end
+	dataCache[id] = data or false
+	return data
+end
+
+-- Construit la voiture pièce par pièce. mystery : tout en sombre et mat (silhouette).
+local function buildFromData(model: Model, car: CarConfig.Car, mystery: boolean): boolean
+	local data = carData(car.id)
+	if not data then
+		return false
+	end
+	local palette = data.palette
+	for _, d in data.parts do
+		local kind = d[1] :: number
+		local size = Vector3.new(d[5], d[6], d[7])
+		local p: BasePart
+		if kind == 2 then
+			p = Instance.new("WedgePart")
+		elseif kind == 5 then
+			p = Instance.new("CornerWedgePart")
+		else
+			local pp = Instance.new("Part")
+			if kind == 3 then
+				pp.Shape = Enum.PartType.Cylinder
+			elseif kind == 4 then
+				if size.X == size.Y and size.Y == size.Z then
+					pp.Shape = Enum.PartType.Ball
+				else
+					-- boule étirée : la forme Ball de Roblox reste ronde, on passe par un maillage sphère
+					local mesh = Instance.new("SpecialMesh")
+					mesh.MeshType = Enum.MeshType.Sphere
+					mesh.Parent = pp
+				end
+			end
+			p = pp
+		end
+		p.Name = d[11] :: string
+		p.Size = size
+		local r = d[12] :: { number }?
+		p.CFrame = if r
+			then CFrame.new(d[2], d[3], d[4], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9])
+			else CFrame.new(d[2], d[3], d[4])
+		local mat = d[9] :: string
+		if mystery then
+			p.Color = DARK
+			p.Material = Enum.Material.SmoothPlastic
+			p.Transparency = if mat == "G" then 0.2 else d[10] :: number
+		else
+			p.Color = palette[d[8] :: number]
+			p.Material = MATERIALS[mat] or Enum.Material.SmoothPlastic
+			p.Transparency = d[10] :: number
+		end
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = mat ~= "N" and mat ~= "G" and size.Magnitude > 0.6
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Parent = model
+	end
+	return true
+end
+
 local function kitFolder(): Folder?
 	local art = ReplicatedStorage:FindFirstChild("ArtKit")
 	local cars = art and art:FindFirstChild("Cars2")
@@ -102,6 +202,54 @@ local function buildFromKit(model: Model, car: CarConfig.Car, mystery: boolean):
 		m.Parent = model
 	end
 	return true
+end
+
+-- Voiture low-poly : clone des MeshParts du kit, teintes et matériaux par rôle (CarMeshKit).
+local function buildFromMesh(model: Model, car: CarConfig.Car, mystery: boolean): boolean
+	local info = (CarMeshKit :: any)[car.id]
+	local art = ReplicatedStorage:FindFirstChild("ArtKit")
+	local kit = art and art:FindFirstChild("CarMesh")
+	local src = kit and kit:FindFirstChild(car.id)
+	if not (info and src) then
+		return false
+	end
+	local added = false
+	for _, p in (src :: Instance):GetChildren() do
+		if not p:IsA("MeshPart") then
+			continue
+		end
+		local role = info.roles[p.Name]
+		local m = p:Clone()
+		m.TextureID = ""
+		m.Anchored = true
+		m.CanCollide = false
+		m.CanQuery = false
+		m.CanTouch = false
+		local mat = if role then role.material else Enum.Material.SmoothPlastic
+		if mystery then
+			m.Color = DARK
+			m.Material = Enum.Material.SmoothPlastic
+			m.Transparency = if mat == Enum.Material.Glass then 0.2 else (role and role.transparency or 0)
+			m.Reflectance = 0
+		elseif role then
+			m.Color = role.color
+			m.Material = role.material
+			m.Transparency = role.transparency or 0
+			m.Reflectance = role.reflectance or 0
+		end
+		m.CastShadow = mat ~= Enum.Material.Neon and mat ~= Enum.Material.Glass
+		m.Parent = model
+		added = true
+	end
+	if added then
+		model:SetAttribute("Width", info.size.X)
+		model:SetAttribute("Length", info.size.Z)
+		local root = model.PrimaryPart
+		if root then
+			root.Size = Vector3.new(info.size.X, 1, info.size.Z)
+		end
+	end
+	return added
 end
 
 local function buildFromParts(model: Model, car: CarConfig.Car, mystery: boolean)
@@ -199,12 +347,13 @@ function CarFactory.addEffect(model: Model, rarityId: string)
 		glow.CastShadow = false
 		glow.Material = Enum.Material.Neon
 		glow.Color = rarity.color
-		glow.Transparency = 0.35
-		glow.Size = Vector3.new((model:GetAttribute("Width") :: number? or 5) * 0.8, 0.12, length * 0.8)
-		glow.CFrame = root.CFrame * CFrame.new(0, 0.1, 0)
+		-- lueur au sol discrète, sous la caisse (ne doit pas dépasser de la voiture)
+		glow.Transparency = 0.6
+		glow.Size = Vector3.new((model:GetAttribute("Width") :: number? or 5) * 0.55, 0.06, length * 0.62)
+		glow.CFrame = root.CFrame * CFrame.new(0, 0.06, 0)
 		glow.Parent = model
 	end
-	if rarity.effect == "aura" or rarity.effect == "rainbow" or rarity.effect == "void" then
+	if rarity.effect == "aura" or rarity.effect == "rainbow" or rarity.effect == "void" or rarity.effect == "divine" then
 		emitter.Speed = NumberRange.new(2, 4)
 		emitter.Acceleration = Vector3.new(0, 4, 0)
 		emitter.Rate = 6 + rarity.index * 2
@@ -219,6 +368,29 @@ function CarFactory.addEffect(model: Model, rarityId: string)
 	elseif rarity.effect == "void" then
 		emitter.Color = ColorSequence.new(Color3.fromRGB(20, 20, 30), rarity.color)
 		emitter.LightEmission = 0.4
+	elseif rarity.effect == "divine" then
+		-- Divin : poussière d'or qui monte, et un halo de lumière blanche dorée plus large
+		emitter.Color = ColorSequence.new(Color3.fromRGB(255, 255, 240), rarity.color)
+		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0) })
+		emitter.Rate = 30
+		local rays = Instance.new("ParticleEmitter")
+		rays.Name = "DivineRays"
+		rays.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		rays.LightEmission = 1
+		rays.Color = ColorSequence.new(Color3.fromRGB(255, 244, 200))
+		rays.Lifetime = NumberRange.new(1.5, 2.2)
+		rays.Speed = NumberRange.new(5, 8)
+		rays.SpreadAngle = Vector2.new(12, 12)
+		rays.EmissionDirection = Enum.NormalId.Top
+		rays.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(0.4, 0.9), NumberSequenceKeypoint.new(1, 0) })
+		rays.Transparency = NumberSequence.new(0.2, 1)
+		rays.Rate = 8
+		rays.Parent = fx
+		local light = fx:FindFirstChildOfClass("PointLight")
+		if light then
+			light.Range = 22
+			light.Brightness = 2
+		end
 	end
 end
 
@@ -244,7 +416,9 @@ function CarFactory.build(carId: string, mystery: boolean?, withEffect: boolean?
 	root.Parent = model
 	model.PrimaryPart = root
 
-	if not buildFromKit(model, car, mystery == true) then
+	local built = buildFromMesh(model, car, mystery == true)
+	built = built or (car.kit == true and buildFromData(model, car, mystery == true))
+	if not built and not buildFromKit(model, car, mystery == true) then
 		buildFromParts(model, car, mystery == true)
 	end
 	if withEffect and not mystery then

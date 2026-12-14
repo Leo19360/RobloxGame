@@ -21,6 +21,30 @@
           "$path": "src/client"
         }
       }
+    },
+
+    "Workspace": {
+      "$properties": {
+        "StreamingEnabled": true,
+        "StreamingTargetRadius": 1200,
+        "StreamingMinRadius": 256,
+        "StreamOutBehavior": "Opportunistic",
+        "ModelStreamingBehavior": "Improved"
+      }
+    },
+
+    "Lighting": {
+      "$properties": {
+        "Technology": "Future",
+        "GlobalShadows": true,
+        "ClockTime": 14.5
+      }
+    },
+
+    "MaterialService": {
+      "$properties": {
+        "Use2022Materials": true
+      }
     }
   }
 }

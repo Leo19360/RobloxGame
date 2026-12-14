@@ -1,5 +1,5 @@
 --!strict
--- Les 7 raretés. Valeurs provisoires : tout l'équilibrage se fait ici.
+-- Les 8 raretés (Divin = la plus rare, au-dessus de Secret). Valeurs provisoires : tout l'équilibrage se fait ici.
 -- weight : probabilité de référence (en %), utilisée pour l'affichage et quand une zone ne précise rien.
 -- value / income : valeur de vente et revenu passif (par seconde) de base d'une voiture de cette rareté.
 -- effect : effet visuel sur la voiture (voir shared/CarFactory.luau).
@@ -25,7 +25,8 @@ local list: { Rarity } = {
 	{ id = "Epic", index = 4, name = "Épique", color = C(175, 85, 255), effect = "glow", weight = 5.5, value = 4500, income = 28, revealTime = 2 },
 	{ id = "Legendary", index = 5, name = "Légendaire", color = C(255, 195, 40), effect = "aura", weight = 2, value = 18000, income = 90, revealTime = 3 },
 	{ id = "Mythic", index = 6, name = "Mythique", color = C(255, 70, 140), effect = "rainbow", weight = 0.45, value = 75000, income = 300, revealTime = 4 },
-	{ id = "Secret", index = 7, name = "Secret", color = C(40, 255, 215), effect = "void", weight = 0.05, value = 400000, income = 1200, revealTime = 5.5 },
+	{ id = "Secret", index = 7, name = "Secret", color = C(235, 50, 70), effect = "void", weight = 0.05, value = 400000, income = 1200, revealTime = 5.5 },
+	{ id = "Divine", index = 8, name = "Divin", color = C(255, 222, 140), effect = "divine", weight = 0.01, value = 2500000, income = 6000, revealTime = 7 },
 }
 
 local byId: { [string]: Rarity } = {}

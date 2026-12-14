@@ -4,6 +4,9 @@
 
 return {
 	-- Phase 1
+	-- blender/carmesh.py : voitures low-poly, MeshParts <id>_<rôle> (voir Config/CarMeshKit).
+	-- Inutile si le FBX importé est rangé dans ServerStorage.CarMeshKit de la place.
+	CAR_MESH_KIT = 0,
 	CAR2_KIT = 0, -- blender/cars2.py : <voiture>_Body (peinture) et <voiture>_Trim (vitres, roues, phares)
 	ENV2_KIT = 0, -- blender/props2.py : Env_Arch_Paint/Trim, Env_Lamp, Env_TreeRound, Env_Island...
 

@@ -1,6 +1,6 @@
 --!strict
 -- Données des joueurs (DataStore "HookRNG_Phase1", clé "User_<UserId>") : argent, voitures possédées,
--- index des voitures obtenues, statistiques, et la Force (réservée pour plus tard).
+-- index des voitures obtenues, statistiques, la Force et le palier du tir à la corde (TrainingService).
 -- Verrou de session simple. Sans accès aux DataStores (Studio), le jeu reste jouable sans sauvegarde.
 
 local DataStoreService = game:GetService("DataStoreService")
@@ -23,6 +23,9 @@ export type Profile = {
 	serial: number,
 	index: { [string]: number },
 	stats: { captures: number, sold: number, earned: number, best: number },
+	secrets: { [string]: boolean }, -- secrets de la map déjà trouvés (SecretService)
+	tokens: number, -- jetons de relance
+	trainLevel: number, -- palier du tir à la corde (TrainingConfig)
 }
 
 local PlayerDataService = {}
@@ -53,6 +56,9 @@ local function defaultProfile(): Profile
 		serial = 0,
 		index = {},
 		stats = { captures = 0, sold = 0, earned = 0, best = 0 },
+		secrets = {},
+		tokens = 3,
+		trainLevel = 1,
 	}
 end
 
