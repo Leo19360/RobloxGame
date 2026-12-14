@@ -54,6 +54,17 @@ end
 -- Trajectoire du crochet : même calcul pour le crochet, la caméra et le serveur (WorldLayout)
 local hookPosition = WorldLayout.hookArc
 
+-- Sons du décrochage pour le lanceur : plus aigus et plus riches selon la qualité
+local function playBoostSound(quality: string, boosted: boolean)
+	Sfx.play("boost_" .. quality)
+	if quality == "perfect" then
+		Sfx.play("boost_perfect_ping")
+	end
+	if boosted then
+		Sfx.play("boost_whoosh")
+	end
+end
+
 ------------------------------------------------------------------ entrée
 -- Vol en cours : le premier clic pendant le vol est le Décrochage (un seul par vol).
 type FlightInfo = { startedAt: number, duration: number, released: boolean }
@@ -66,6 +77,7 @@ local function release()
 	end
 	f.released = true
 	Remotes.Launch:FireServer("release", Workspace:GetServerTimeNow())
+	Sfx.play("release")
 	UI.setRelease((Workspace:GetServerTimeNow() - f.startedAt) / f.duration)
 end
 
@@ -164,6 +176,7 @@ Remotes.Hook.OnClientEvent:Connect(function(event)
 		end
 	elseif event.phase == "boost" then
 		UI.releaseResult(event.quality, event.capped)
+		playBoostSound(event.quality, event.to ~= nil)
 		local s = shot
 		if event.to and s and s.kind == "flight" then
 			-- Le crochet repart plus loin : la caméra suit la nouvelle trajectoire
@@ -234,6 +247,7 @@ RunService.RenderStepped:Connect(function()
 			-- Fin du premier vol sans clic : décrochage raté
 			f.released = true
 			UI.releaseResult("miss")
+			playBoostSound("miss", false)
 		end
 	end
 	UI.autoButton.Visible = inZone or auto
