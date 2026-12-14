@@ -2,12 +2,22 @@
 -- Génère la carte au lancement du serveur : sol, hub central, 5 casses avec quais de lancer,
 -- tas d'épaves (cibles du crochet), portes à Force requise. Formes simples = placeholders.
 
-local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Zones = require(Shared.Config.Zones)
 local Layout = require(Shared.Config.Layout)
+local Art = require(Shared.Config.Art)
+local Scenery = require(script.Parent.Scenery)
+
+-- Sol de chaque casse, en couleurs vives (style blocs)
+local FIELD_TINT = {
+	Color3.fromRGB(236, 196, 120),
+	Color3.fromRGB(184, 190, 204),
+	Color3.fromRGB(122, 206, 76),
+	Color3.fromRGB(222, 214, 242),
+	Color3.fromRGB(104, 84, 176),
+}
 
 local MapBuilder = {}
 
@@ -49,7 +59,7 @@ end
 local function sign(parent: Instance, cf: CFrame, size: Vector2, title: string, subtitle: string?, color: Color3): Part
 	local board = part(parent, {
 		Name = "Sign", Size = Vector3.new(size.X, size.Y, 0.6), CFrame = cf,
-		Color = Color3.fromRGB(30, 30, 35), Material = Enum.Material.Metal,
+		Color = Color3.fromRGB(120, 76, 38),
 	})
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
 		local gui = Instance.new("SurfaceGui")
@@ -80,22 +90,7 @@ local function sign(parent: Instance, cf: CFrame, size: Vector2, title: string, 
 end
 
 local function setupLighting()
-	Lighting.ClockTime = 14.5
-	Lighting.Brightness = 2.5
-	Lighting.GlobalShadows = true
-	Lighting.Ambient = Color3.fromRGB(90, 90, 100)
-	Lighting.OutdoorAmbient = Color3.fromRGB(140, 140, 150)
-	if not Lighting:FindFirstChildOfClass("Atmosphere") then
-		local atm = Instance.new("Atmosphere")
-		atm.Density = 0.25
-		atm.Haze = 1
-		atm.Color = Color3.fromRGB(200, 215, 235)
-		atm.Decay = Color3.fromRGB(110, 130, 160)
-		atm.Parent = Lighting
-	end
-	if not Lighting:FindFirstChildOfClass("Sky") then
-		Instance.new("Sky").Parent = Lighting
-	end
+	Scenery.lighting()
 end
 
 local function buildHub(map: Folder)
@@ -103,16 +98,18 @@ local function buildHub(map: Folder)
 	hub.Name = "Hub"
 	hub.Parent = map
 
-	part(hub, {
-		Name = "Plaza", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 130, 130),
-		CFrame = CFrame.new(0, 0.5, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(210, 210, 215), Material = Enum.Material.Concrete,
-	})
-	part(hub, {
-		Name = "PlazaRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.1, 40, 40),
-		CFrame = CFrame.new(0, 0.5, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromRGB(255, 200, 40), Material = Enum.Material.SmoothPlastic,
-	})
+	local plaza = part(hub, { Name = "Plaza", Size = Vector3.new(120, 1, 120), CFrame = CFrame.new(0, 0.5, 0) })
+	Scenery.texture(plaza, Art.PATH, false, { Enum.NormalId.Top, Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right })
+	local ring = part(hub, { Name = "PlazaRing", Size = Vector3.new(40, 1.1, 40), CFrame = CFrame.new(0, 0.55, 0) })
+	Scenery.texture(ring, Color3.fromRGB(255, 214, 60))
+	-- Haies, rochers et stands autour de la place
+	for _, c in { Vector3.new(-56, 1, -56), Vector3.new(56, 1, -56), Vector3.new(-56, 1, 56), Vector3.new(56, 1, 56) } do
+		Scenery.prop(hub, "Tree_Round", CFrame.new(c), 1.1)
+		Scenery.prop(hub, "Bush", CFrame.new(c + Vector3.new(-c.X / 8, 0, 0)), 1)
+		Scenery.prop(hub, "Bush", CFrame.new(c + Vector3.new(0, 0, -c.Z / 8)), 0.9)
+	end
+	Scenery.lights(hub, Vector3.new(-60, 16, -60), Vector3.new(60, 16, -60), 3, 3)
+	Scenery.lights(hub, Vector3.new(-60, 16, 60), Vector3.new(60, 16, 60), 3, 3)
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "HubSpawn"
@@ -143,10 +140,10 @@ local function buildHub(map: Folder)
 		local to = Vector3.new(x, 0.3, MapBuilder.DECK_BACK_Z + 2)
 		local mid = (from + to) / 2
 		local len = (to - from).Magnitude
-		part(hub, {
-			Name = "Road", Size = Vector3.new(16, 0.4, len), CFrame = CFrame.lookAt(mid, to),
-			Color = Color3.fromRGB(70, 70, 75), Material = Enum.Material.Asphalt, CanCollide = true,
+		local road = part(hub, {
+			Name = "Road", Size = Vector3.new(16, 0.4, len), CFrame = CFrame.lookAt(mid, to), CanCollide = true,
 		})
+		Scenery.texture(road, Art.PATH)
 	end
 end
 
@@ -157,7 +154,7 @@ local function buildPile(parent: Instance, zone: Zones.Zone, position: Vector3, 
 	local scale = 1 + (weight - 1) * 0.12
 	local base = part(model, {
 		Name = "Base", Size = Vector3.new(9 * scale, 0.6, 9 * scale), CFrame = CFrame.new(position + Vector3.new(0, 0.3, 0)),
-		Color = zone.ground:Lerp(Color3.new(0, 0, 0), 0.25), Material = Enum.Material.Ground, CanCollide = false,
+		Color = FIELD_TINT[zone.index]:Lerp(Color3.new(0, 0, 0), 0.3), Material = Enum.Material.SmoothPlastic, CanCollide = false,
 	})
 	model.PrimaryPart = base
 	local layers = 1 + math.min(3, math.floor(weight / 3))
@@ -235,9 +232,7 @@ local function buildProps(folder: Folder, zone: Zones.Zone, cx: number)
 		part(folder, { Name = "CraneArm", Size = Vector3.new(60, 3, 3), CFrame = CFrame.new(minX + 30, 58, -300), Color = zone.accent, Material = Enum.Material.Metal })
 	elseif zone.index == 3 then
 		for _ = 1, 18 do
-			local p = spot()
-			part(folder, { Name = "Trunk", Size = Vector3.new(2, 10, 2), CFrame = CFrame.new(p + Vector3.new(0, 5, 0)), Color = Color3.fromRGB(100, 70, 45), Material = Enum.Material.Wood })
-			part(folder, { Name = "Leaves", Shape = Enum.PartType.Ball, Size = Vector3.new(11, 11, 11), CFrame = CFrame.new(p + Vector3.new(0, 12, 0)), Color = Color3.fromRGB(70, 130, 60), Material = Enum.Material.Grass })
+			Scenery.randomTree(folder, spot(), 0.8, 1.1)
 		end
 	elseif zone.index == 4 then
 		for _ = 1, 10 do
@@ -275,41 +270,46 @@ local function buildZone(map: Folder, zone: Zones.Zone): ZoneInfo
 
 	local depth = MapBuilder.DECK_FRONT_Z - MapBuilder.FIELD_END_Z
 	local fieldCenterZ = (MapBuilder.DECK_FRONT_Z + MapBuilder.FIELD_END_Z) / 2
-	part(folder, {
+	local field = part(folder, {
 		Name = "Field", Size = Vector3.new(MapBuilder.ZONE_WIDTH, 1, depth), CFrame = CFrame.new(cx, -0.45, fieldCenterZ),
-		Color = zone.ground, Material = zone.material,
 	})
+	Scenery.texture(field, FIELD_TINT[zone.index])
 
-	-- Clôture
-	local fenceColor = Color3.fromRGB(150, 150, 155)
-	for _, x in { cx - MapBuilder.ZONE_WIDTH / 2, cx + MapBuilder.ZONE_WIDTH / 2 } do
-		part(folder, { Name = "Fence", Size = Vector3.new(1, 12, depth + 46), CFrame = CFrame.new(x, 6, fieldCenterZ + 23),
-			Color = fenceColor, Material = Enum.Material.DiamondPlate, Transparency = 0.35 })
-	end
-	-- Mur arrière : on n'entre que par la porte
-	local backZ = MapBuilder.DECK_BACK_Z + 16
+	-- Les côtés sont fermés par les crêtes d'herbe (Scenery) ; murs invisibles en plus, et le fond par la falaise.
 	local half = MapBuilder.ZONE_WIDTH / 2
+	for _, x in { cx - half, cx + half } do
+		part(folder, { Name = "Fence", Size = Vector3.new(1, 14, depth + 46), CFrame = CFrame.new(x, 7, fieldCenterZ + 23), Transparency = 1 })
+	end
+	part(folder, { Name = "Fence", Size = Vector3.new(MapBuilder.ZONE_WIDTH, 14, 1), CFrame = CFrame.new(cx, 7, MapBuilder.FIELD_END_Z), Transparency = 1 })
+
+	-- Mur arrière (barrière en bois) : on n'entre que par la porte
+	local backZ = MapBuilder.DECK_BACK_Z + 16
 	for _, side in { -1, 1 } do
 		local w = half - 9
-		part(folder, { Name = "BackWall", Size = Vector3.new(w, 12, 1), CFrame = CFrame.new(cx + side * (9 + w / 2), 6, backZ),
-			Color = fenceColor, Material = Enum.Material.DiamondPlate, Transparency = 0.35 })
+		part(folder, { Name = "BackWall", Size = Vector3.new(w, 12, 1), CFrame = CFrame.new(cx + side * (9 + w / 2), 6, backZ), Transparency = 1 })
+		Scenery.fenceLine(folder, Vector3.new(cx + side * 9, 0, backZ), Vector3.new(cx + side * half, 0, backZ), 1.75)
 	end
-	part(folder, { Name = "Fence", Size = Vector3.new(MapBuilder.ZONE_WIDTH, 8, 1), CFrame = CFrame.new(cx, 4, MapBuilder.FIELD_END_Z),
-		Color = fenceColor, Material = Enum.Material.DiamondPlate, Transparency = 0.35 })
+	for _, side in { -1, 1 } do -- piliers de la porte
+		part(folder, { Name = "GatePost", Size = Vector3.new(3, 24, 3), CFrame = CFrame.new(cx + side * 10.5, 12, backZ), Color = Color3.fromRGB(142, 94, 48) })
+	end
 
-	-- Quai de lancer
+	-- Quai de lancer en bois
 	local deckDepth = MapBuilder.DECK_BACK_Z - MapBuilder.DECK_FRONT_Z
 	local deckCenterZ = (MapBuilder.DECK_BACK_Z + MapBuilder.DECK_FRONT_Z) / 2
-	part(folder, {
+	local deck = part(folder, {
 		Name = "Deck", Size = Vector3.new(MapBuilder.ZONE_WIDTH, MapBuilder.DECK_HEIGHT, deckDepth),
-		CFrame = CFrame.new(cx, MapBuilder.DECK_HEIGHT / 2, deckCenterZ), Color = Color3.fromRGB(90, 90, 100), Material = Enum.Material.DiamondPlate,
+		CFrame = CFrame.new(cx, MapBuilder.DECK_HEIGHT / 2, deckCenterZ),
 	})
+	Scenery.texture(deck, Art.WOOD, true, { Enum.NormalId.Top, Enum.NormalId.Front, Enum.NormalId.Back })
 	part(folder, { Name = "DeckEdge", Size = Vector3.new(MapBuilder.ZONE_WIDTH, 0.3, 1.2),
 		CFrame = CFrame.new(cx, MapBuilder.DECK_HEIGHT + 0.1, MapBuilder.DECK_FRONT_Z + 0.6), Color = Color3.fromRGB(255, 200, 30), Material = Enum.Material.Neon })
+	Scenery.fenceLine(folder, Vector3.new(cx - half + 2, MapBuilder.DECK_HEIGHT, MapBuilder.DECK_FRONT_Z + 0.5), Vector3.new(cx - 80, MapBuilder.DECK_HEIGHT, MapBuilder.DECK_FRONT_Z + 0.5), 0.6)
+	Scenery.fenceLine(folder, Vector3.new(cx + 80, MapBuilder.DECK_HEIGHT, MapBuilder.DECK_FRONT_Z + 0.5), Vector3.new(cx + half - 2, MapBuilder.DECK_HEIGHT, MapBuilder.DECK_FRONT_Z + 0.5), 0.6)
 	-- Rampe d'accès depuis la route
-	part(folder, { Name = "Ramp", Size = Vector3.new(16, 1, 14),
-		CFrame = CFrame.new(cx, 1.3, MapBuilder.DECK_BACK_Z + 6) * CFrame.Angles(math.rad(12), 0, 0),
-		Color = Color3.fromRGB(90, 90, 100), Material = Enum.Material.DiamondPlate })
+	local ramp = part(folder, { Name = "Ramp", Size = Vector3.new(16, 1, 14),
+		CFrame = CFrame.new(cx, 1.3, MapBuilder.DECK_BACK_Z + 6) * CFrame.Angles(math.rad(12), 0, 0) })
+	Scenery.texture(ramp, Art.WOOD, true)
+	Scenery.lights(folder, Vector3.new(cx - 10.5, 23.5, backZ), Vector3.new(cx + 10.5, 23.5, backZ), 2, 1.5)
 
 	local pads = {}
 	for k = 1, #Layout.PAD_OFFSETS do
@@ -361,6 +361,85 @@ local function buildZone(map: Folder, zone: Zones.Zone): ZoneInfo
 	return info
 end
 
+-- Vallée : falaises en terrasses tout autour, crêtes d'herbe entre les casses, arbres et guirlandes.
+local BOUNDS = { minX = -640, maxX = 640, minZ = -510, maxZ = 290 }
+
+local function buildScenery(map: Folder)
+	local folder = Instance.new("Folder")
+	folder.Name = "Scenery"
+	folder.Parent = map
+
+	local w = BOUNDS.maxX - BOUNDS.minX
+	local d = BOUNDS.maxZ - BOUNDS.minZ
+	local cxm = (BOUNDS.minX + BOUNDS.maxX) / 2
+	local czm = (BOUNDS.minZ + BOUNDS.maxZ) / 2
+	-- Deux marches : basse (16) puis haute (40)
+	for _, tier in { { t = 24, h = 34, o = 0 }, { t = 90, h = 84, o = 24 } } do
+		local o, t, h = tier.o, tier.t, tier.h
+		local full = w + 2 * (o + t)
+		Scenery.grassBlock(folder, Vector3.new(cxm, h / 2, BOUNDS.minZ - o - t / 2), Vector3.new(full, h, t), true)
+		Scenery.grassBlock(folder, Vector3.new(cxm, h / 2, BOUNDS.maxZ + o + t / 2), Vector3.new(full, h, t), true)
+		Scenery.grassBlock(folder, Vector3.new(BOUNDS.minX - o - t / 2, h / 2, czm), Vector3.new(t, h, d + 2 * o), true)
+		Scenery.grassBlock(folder, Vector3.new(BOUNDS.maxX + o + t / 2, h / 2, czm), Vector3.new(t, h, d + 2 * o), true)
+		-- arbres sur chaque marche
+		local y = h
+		local step = if h > 50 then 30 else 40
+		for x = BOUNDS.minX - o - t, BOUNDS.maxX + o + t, step do
+			for _, z in { BOUNDS.minZ - o - t / 2, BOUNDS.maxZ + o + t / 2 } do
+				Scenery.randomTree(folder, Vector3.new(x + random:NextNumber(-8, 8), y, z + random:NextNumber(-t / 4, t / 4)), 1.4, 2.1)
+			end
+		end
+		for z = BOUNDS.minZ, BOUNDS.maxZ, step do
+			for _, x in { BOUNDS.minX - o - t / 2, BOUNDS.maxX + o + t / 2 } do
+				Scenery.randomTree(folder, Vector3.new(x + random:NextNumber(-t / 4, t / 4), y, z + random:NextNumber(-8, 8)), 1.4, 2.1)
+			end
+		end
+	end
+	-- Guirlande au-dessus des terrains (falaise sud)
+	Scenery.lights(folder, Vector3.new(BOUNDS.minX, 36, BOUNDS.maxZ - 0.5), Vector3.new(BOUNDS.maxX, 36, BOUNDS.maxZ - 0.5), 4, 3)
+
+	-- Crêtes entre les casses (et sur les bords extérieurs)
+	local ridgeFront = Layout.DECK_BACK_Z + 16
+	local ridgeLen = ridgeFront - BOUNDS.minZ
+	local ridgeZ = (ridgeFront + BOUNDS.minZ) / 2
+	local edges = {}
+	for i = 1, Zones.count - 1 do
+		local a = Layout.zoneCenterX(i) + Layout.ZONE_WIDTH / 2
+		local b = Layout.zoneCenterX(i + 1) - Layout.ZONE_WIDTH / 2
+		table.insert(edges, { a, b })
+	end
+	table.insert(edges, { BOUNDS.minX, Layout.zoneCenterX(1) - Layout.ZONE_WIDTH / 2 })
+	table.insert(edges, { Layout.zoneCenterX(Zones.count) + Layout.ZONE_WIDTH / 2, BOUNDS.maxX })
+	for _, e in edges do
+		local x0, x1 = e[1], e[2]
+		local h = 44
+		Scenery.grassBlock(folder, Vector3.new((x0 + x1) / 2, h / 2, ridgeZ), Vector3.new(x1 - x0, h, ridgeLen), true)
+		for z = ridgeFront - 10, BOUNDS.minZ + 10, -30 do
+			Scenery.randomTree(folder, Vector3.new((x0 + x1) / 2 + random:NextNumber(-6, 6), h, z), 1.1, 1.6)
+		end
+		for _, x in { x0, x1 } do
+			Scenery.lights(folder, Vector3.new(x, h + 3, ridgeFront), Vector3.new(x, h + 3, Layout.DECK_FRONT_Z - 160), 4, 2.5)
+		end
+	end
+
+	-- Prairie du hub : arbres, buissons et rochers hors des chemins
+	for _ = 1, 140 do
+		local x = random:NextNumber(BOUNDS.minX + 10, BOUNDS.maxX - 10)
+		local z = random:NextNumber(-40, 100)
+		if math.abs(x) > 75 or z > 70 then
+			local r = random:NextNumber()
+			local pos = Vector3.new(x, 0, z)
+			if r < 0.3 then
+				Scenery.randomTree(folder, pos, 0.8, 1.2)
+			elseif r < 0.75 then
+				Scenery.prop(folder, "Bush", CFrame.new(pos) * CFrame.Angles(0, random:NextNumber(0, 6.28), 0), random:NextNumber(0.7, 1.2))
+			else
+				Scenery.prop(folder, "Rock", CFrame.new(pos) * CFrame.Angles(0, random:NextNumber(0, 6.28), 0), random:NextNumber(0.6, 1.3))
+			end
+		end
+	end
+end
+
 function MapBuilder.build(): Folder
 	local old = workspace:FindFirstChild("Map")
 	if old then
@@ -379,12 +458,14 @@ function MapBuilder.build(): Folder
 	local map = Instance.new("Folder")
 	map.Name = "Map"
 
-	part(map, {
-		Name = "Ground", Size = Vector3.new(2400, 2, 2400), CFrame = CFrame.new(0, -1, -100),
-		Color = Color3.fromRGB(110, 170, 80), Material = Enum.Material.Grass,
+	local ground = part(map, {
+		Name = "Ground", Size = Vector3.new(2048, 2, 2048), CFrame = CFrame.new(0, -1, -100),
 	})
+	Scenery.texture(ground, Art.GRASS)
 
+	Scenery.loadKit()
 	buildHub(map)
+	buildScenery(map)
 	table.clear(zonesInfo)
 	for _, zone in Zones.list do
 		table.insert(zonesInfo, buildZone(map, zone))

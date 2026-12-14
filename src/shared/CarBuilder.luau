@@ -52,10 +52,65 @@ function CarBuilder.shapeOf(shapeName: string): Shape
 	return SHAPES[shapeName] or SHAPES.sedan
 end
 
+-- Maillages en cubes faits dans Blender (blender/cars.py), copiés par le serveur dans
+-- ReplicatedStorage.ArtKit.Cars quand le kit est chargé. Sinon : formes simples ci-dessous.
+local CarMeshes = require(script.Parent:WaitForChild("Config"):WaitForChild("CarMeshes"))
+
+local function kitMesh(name: string): MeshPart?
+	local kit = script.Parent.Parent:FindFirstChild("ArtKit")
+	local cars = kit and kit:FindFirstChild("Cars")
+	local m = cars and cars:FindFirstChild(name)
+	return if m and m:IsA("MeshPart") then m else nil
+end
+
+local function buildFromKit(carId: string, shapeName: string, shape: Shape, color: Color3, masked: boolean?): Model?
+	local bodyT = kitMesh("Car_" .. shapeName .. "_Body")
+	local trimT = kitMesh("Car_" .. shapeName .. "_Trim")
+	if not bodyT or not trimT then
+		return nil
+	end
+	local model = Instance.new("Model")
+	model.Name = if masked then "MysteryCar" else carId
+	local root = part(model, "Root", Vector3.new(shape.width, 0.2, shape.length), CFrame.new(0, 0.1, 0), color)
+	root.Transparency = 1
+	model.PrimaryPart = root
+	for _, t in { bodyT, trimT } do
+		local m = t:Clone()
+		m.CFrame = CFrame.new(CarMeshes[t.Name] or Vector3.zero)
+		m.Anchored = true
+		m.CanCollide = false
+		m.CanQuery = false
+		m.CanTouch = false
+		if t == bodyT then
+			m.TextureID = ""
+			m.Color = color
+			m.Material = if masked then Enum.Material.Slate else Enum.Material.SmoothPlastic
+		elseif masked then
+			m.TextureID = ""
+			m.Color = Color3.fromRGB(20, 20, 25)
+		end
+		m.Parent = model
+	end
+	if shape.hover then
+		local glow = part(model, "HoverGlow", Vector3.new(shape.width - 0.4, 0.3, shape.length - 1), CFrame.new(0, shape.clearance - 0.4, 0), if masked then Color3.fromRGB(60, 60, 70) else color, Enum.Material.Neon)
+		glow.Transparency = 0.2
+	end
+	model:SetAttribute("CarId", if masked then "" else carId)
+	model:SetAttribute("Length", shape.length)
+	model:SetAttribute("Width", shape.width)
+	return model
+end
+
 -- Construit une voiture. masked = true : silhouette sombre, sans identité ni couleur.
 function CarBuilder.build(carId: string, masked: boolean?): Model
 	local car = Cars.byId[carId]
-	local shape = CarBuilder.shapeOf(car and car.shape or "sedan")
+	local shapeName = car and car.shape or "sedan"
+	local shape = CarBuilder.shapeOf(shapeName)
+	local fromKit = buildFromKit(carId, if SHAPES[shapeName] then shapeName else "sedan", shape,
+		if masked then Color3.fromRGB(35, 35, 40) elseif car then car.color else Color3.new(1, 1, 1), masked)
+	if fromKit then
+		return fromKit
+	end
 	local color = if masked then Color3.fromRGB(35, 35, 40) elseif car then car.color else Color3.new(1, 1, 1)
 	local model = Instance.new("Model")
 	model.Name = if masked then "MysteryCar" else (car and car.id or "Car")

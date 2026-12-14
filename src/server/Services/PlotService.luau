@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Layout = require(Shared.Config.Layout)
+local Art = require(Shared.Config.Art)
+local Scenery = require(script.Parent.Scenery)
 
 local PlotService = {}
 
@@ -49,6 +51,7 @@ local function buildStation(parent: Instance, center: Vector3, index: number): M
 		Name = "Base", Size = Vector3.new(30, 0.6, 14), CFrame = CFrame.new(center + Vector3.new(0, 0.3, 0)),
 		Color = Color3.fromRGB(60, 62, 75), Material = Enum.Material.Concrete,
 	})
+	Scenery.texture(base, Art.PATH, true)
 	station.PrimaryPart = base
 	part(station, { Name = "CenterLine", Size = Vector3.new(0.6, 0.1, 14), CFrame = CFrame.new(center + Vector3.new(0, 0.65, 0)),
 		Color = Color3.fromRGB(255, 255, 255), Material = Enum.Material.Neon })
@@ -107,18 +110,19 @@ local function buildPlot(parent: Instance, index: number): Plot
 	folder.Name = "Plot" .. index
 	folder:SetAttribute("Plot", index)
 
-	part(folder, { Name = "Floor", Size = Vector3.new(size, 0.6, size), CFrame = CFrame.new(center + Vector3.new(0, 0.3, 0)),
-		Color = Color3.fromRGB(95, 160, 85), Material = Enum.Material.Grass })
-	for _, side in { { Vector3.new(0, 0, -1), size }, { Vector3.new(0, 0, 1), size }, { Vector3.new(-1, 0, 0), size }, { Vector3.new(1, 0, 0), size } } do
-		local dir: Vector3 = side[1]
-		local horizontal = dir.Z ~= 0
-		part(folder, {
-			Name = "Border",
-			Size = if horizontal then Vector3.new(size, 1, 2) else Vector3.new(2, 1, size),
-			CFrame = CFrame.new(center + dir * (size / 2) + Vector3.new(0, 0.6, 0)),
-			Color = Color3.fromRGB(240, 240, 240), Material = Enum.Material.SmoothPlastic,
-		})
+	local floor = part(folder, { Name = "Floor", Size = Vector3.new(size, 0.6, size), CFrame = CFrame.new(center + Vector3.new(0, 0.3, 0)) })
+	Scenery.texture(floor, if index % 2 == 0 then Art.GRASS else Art.GRASS_TOP)
+	-- Barrière en bois tout autour, ouverte devant (entrée face au hub)
+	local h = size / 2 - 1
+	local y = 0.6
+	local function c(x: number, z: number): Vector3
+		return center + Vector3.new(x, y, z)
 	end
+	Scenery.fenceLine(folder, c(-h, h), c(h, h), 0.8)
+	Scenery.fenceLine(folder, c(-h, -h), c(-h, h), 0.8)
+	Scenery.fenceLine(folder, c(h, -h), c(h, h), 0.8)
+	Scenery.fenceLine(folder, c(-h, -h), c(-14, -h), 0.8)
+	Scenery.fenceLine(folder, c(14, -h), c(h, -h), 0.8)
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "PlotSpawn"
@@ -134,10 +138,10 @@ local function buildPlot(parent: Instance, index: number): Plot
 
 	-- Panneau du propriétaire, face au hub
 	local board = part(folder, { Name = "OwnerSign", Size = Vector3.new(34, 8, 1),
-		CFrame = CFrame.new(center + Vector3.new(0, 12, -size / 2 - 1)), Color = Color3.fromRGB(30, 30, 35), Material = Enum.Material.Metal })
+		CFrame = CFrame.new(center + Vector3.new(0, 12, -size / 2 - 1)), Color = Color3.fromRGB(142, 94, 48) })
 	for _, x in { -15, 15 } do
 		part(folder, { Name = "SignPost", Size = Vector3.new(1, 12, 1), CFrame = CFrame.new(center + Vector3.new(x, 6, -size / 2 - 1)),
-			Color = Color3.fromRGB(60, 60, 65), Material = Enum.Material.Metal })
+			Color = Color3.fromRGB(110, 70, 34) })
 	end
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
@@ -163,10 +167,10 @@ local function buildPlot(parent: Instance, index: number): Plot
 	local tc = Layout.trackCenter(index)
 	local width = Layout.TRACK_OUTER - Layout.TRACK_INNER
 	local mid = (Layout.TRACK_OUTER + Layout.TRACK_INNER) / 2
-	local asphalt = Color3.fromRGB(55, 55, 62)
+	local asphalt = Color3.fromRGB(78, 80, 92)
 	for _, side in { -1, 1 } do
-		part(track, { Name = "Straight", Size = Vector3.new(Layout.TRACK_STRAIGHT, 0.3, width), CFrame = CFrame.new(tc + Vector3.new(0, 0.7, side * mid)),
-			Color = asphalt, Material = Enum.Material.Asphalt })
+		Scenery.texture(part(track, { Name = "Straight", Size = Vector3.new(Layout.TRACK_STRAIGHT, 0.3, width), CFrame = CFrame.new(tc + Vector3.new(0, 0.7, side * mid)),
+			Color = asphalt, Material = Enum.Material.Asphalt }), asphalt, true)
 		part(track, { Name = "Lane", Size = Vector3.new(Layout.TRACK_STRAIGHT, 0.05, 0.5), CFrame = CFrame.new(tc + Vector3.new(0, 0.87, side * mid)),
 			Color = Color3.fromRGB(240, 240, 240), Material = Enum.Material.SmoothPlastic })
 		local segments = 16
@@ -191,9 +195,10 @@ local function buildPlot(parent: Instance, index: number): Plot
 	-- Garage (bâtiment) à l'arrière et machine d'amélioration du treuil à l'avant
 	local garagePos = center + Vector3.new(0, 0, size / 2 - 11)
 	part(folder, { Name = "Garage", Size = Vector3.new(34, 12, 14), CFrame = CFrame.new(garagePos + Vector3.new(0, 6.6, 0)),
-		Color = Color3.fromRGB(220, 220, 225), Material = Enum.Material.Concrete })
+		Color = Color3.fromRGB(245, 236, 214) })
+	part(folder, { Name = "GarageRoof", Size = Vector3.new(37, 3, 17), CFrame = CFrame.new(garagePos + Vector3.new(0, 14.1, 0)), Color = Color3.fromRGB(226, 59, 59) })
 	part(folder, { Name = "GarageDoor", Size = Vector3.new(24, 8, 0.4), CFrame = CFrame.new(garagePos + Vector3.new(0, 4.6, -7.1)),
-		Color = Color3.fromRGB(255, 150, 30), Material = Enum.Material.DiamondPlate })
+		Color = Color3.fromRGB(255, 150, 30) })
 	local garagePrompt = Instance.new("ProximityPrompt")
 	garagePrompt.Name = "GaragePrompt"
 	garagePrompt.ActionText = "Ouvrir le garage"
