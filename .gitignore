@@ -12,3 +12,7 @@ sourcemap.json
 assets/carmesh/carmesh_test.fbx
 # Sauvegardes automatiques de Blender
 *.blend1
+
+# Cache Python de Blender, rendus unitaires (les planches par zone sont gardées)
+blender/__pycache__/
+assets/renders/carmesh/*.png

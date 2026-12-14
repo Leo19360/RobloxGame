@@ -1,6 +1,7 @@
 --!strict
 -- Les voitures du jeu.
--- 1) La collection (36 voitures des fiches, zones 1 à 7) : liste générée Config/CarRoster.luau et
+-- 1) La collection : 36 voitures des fiches (zones 1 à 7, Config/CarRoster.luau) et 80 ajoutées le 14/12
+--    (10 par zone, zones 1 à 8, Config/CarRosterExt.luau), en maillages Blender (blender/carmesh*.py) ; avant :
 --    modèles en pièces studs dans Shared.CarModels.<id> (blender/carkit.py + carkit_models.py).
 --    Pour ajouter une voiture : une fonction dans carkit_models.py, puis relancer carkit.py.
 -- 2) L'ancienne série (ROWS ci-dessous) : retirée des tirages (zone 0), gardée pour les sauvegardes.
@@ -31,6 +32,7 @@ export type Car = {
 }
 
 local CarRoster = require(script.Parent.CarRoster)
+local CarRosterExt = require(script.Parent.CarRosterExt) -- 80 voitures ajoutées, 10 par zone (carmesh.py --set=ext)
 
 local C = Color3.fromRGB
 
@@ -91,8 +93,12 @@ for _, row in ROWS do
 	byId[car.id] = car
 end
 
--- La collection (générée)
-for _, row in CarRoster do
+-- La collection (générée) : les 36 voitures d'origine puis les 80 ajoutées
+local rows = table.clone(CarRoster) :: { any }
+for _, row in CarRosterExt do
+	table.insert(rows, row)
+end
+for _, row in rows do
 	local rarity = RarityConfig.byId[row[3] :: string]
 	assert(rarity, "Rareté inconnue : " .. tostring(row[3]))
 	local mult = row[6] :: number

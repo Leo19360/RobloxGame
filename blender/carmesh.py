@@ -32,6 +32,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, "assets", "carmesh")
 RENDER_DIR = os.path.join(ROOT, "assets", "renders", "carmesh")
 LUAU_OUT = os.path.join(ROOT, "src", "shared", "Config", "CarMeshKit.luau")
+LUAU_OUT_EXT = os.path.join(ROOT, "src", "shared", "Config", "CarMeshKitExt.luau")
+ROSTER_OUT_EXT = os.path.join(ROOT, "src", "shared", "Config", "CarRosterExt.luau")
 
 # Matériaux Roblox : P SmoothPlastic, N Neon, G Glass, M Metal, F Foil, S Slate, W Wood, C Concrete,
 # I Ice, R métal brossé (DiamondPlate rendu lisse), K plastique mat (Plastic)
@@ -844,11 +846,23 @@ RARITY_NAMES = {"Common": "Commun", "Uncommon": "Peu commun", "Rare": "Rare", "E
                 "Legendary": "Légendaire", "Mythic": "Mythique", "Secret": "Secret", "Divine": "Divin"}
 
 
+def principled(m):
+    """Nœud Principled du matériau (Blender 5.3 crée des matériaux sans nœuds par défaut)."""
+    m.use_nodes = True
+    nt = m.node_tree
+    b = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if b is None:
+        b = nt.nodes.new("ShaderNodeBsdfPrincipled")
+        out = next((n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"), None) or nt.nodes.new("ShaderNodeOutputMaterial")
+        nt.links.new(b.outputs["BSDF"], out.inputs["Surface"])
+    return b
+
+
 def setup_materials(car):
     for role, (rgb, mat, t, refl) in car.roles.items():
         m = car._mat(role)
         m.use_nodes = True
-        b = m.node_tree.nodes.get("Principled BSDF")
+        b = principled(m)
         col = lin(rgb) + (1.0,)
         b.inputs["Base Color"].default_value = col
         b.inputs["Roughness"].default_value = 0.35
@@ -906,7 +920,7 @@ def render(car, path, samples=48, res=(900, 700), angle=-38):
     def mat(name, rgb, emit=0.0, rough=0.4):
         m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
         m.use_nodes = True
-        b = m.node_tree.nodes["Principled BSDF"]
+        b = principled(m)
         b.inputs["Base Color"].default_value = lin(rgb) + (1,)
         b.inputs["Roughness"].default_value = rough
         if emit:
@@ -935,7 +949,12 @@ def render(car, path, samples=48, res=(900, 700), angle=-38):
     world = bpy.data.worlds.get("w") or bpy.data.worlds.new("w")
     scene.world = world
     world.use_nodes = True
-    bg = world.node_tree.nodes["Background"]
+    wnt = world.node_tree
+    bg = next((n for n in wnt.nodes if n.type == "BACKGROUND"), None)
+    if bg is None:
+        bg = wnt.nodes.new("ShaderNodeBackground")
+        wout = next((n for n in wnt.nodes if n.type == "OUTPUT_WORLD"), None) or wnt.nodes.new("ShaderNodeOutputWorld")
+        wnt.links.new(bg.outputs[0], wout.inputs["Surface"])
     bg.inputs[0].default_value = lin((236, 240, 248)) + (1,)
     bg.inputs[1].default_value = 0.85
     for (loc, rot, e, s) in (((-14, -16, 20), (38, 0, -40), 9000, 16), ((18, -6, 12), (58, 0, 62), 3000, 14), ((4, 18, 14), (-50, 0, 170), 3500, 12)):
@@ -1073,7 +1092,26 @@ def export_luau(rows, path):
             L.append("\t\tfx = { %s }," % ", ".join("%s = %s" % (k, v) for k, v in r["fx"].items()))
         L.append("\t},")
     L.append("}")
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(L) + "\n")
+
+
+def export_roster(rows, path):
+    """Config/CarRosterExt.luau : fiches des voitures ajoutées (même format que CarRoster.luau)."""
+    L = ["--!strict",
+         "-- GÉNÉRÉ par blender/carmesh.py --set=ext : les 80 voitures ajoutées (10 par zone, zones 1 à 8).",
+         "-- Même format que CarRoster.luau : { id, nom, rareté, zone, poids, multiplicateur de valeur,",
+         "-- longueur, largeur, hauteur, pièces, teinte }. Modèles : Config/CarMeshKitExt.luau.",
+         "local C = Color3.fromRGB",
+         "return {"]
+    for r in rows:
+        sx, sy, sz = r["size"]
+        p = r["paint"]
+        L.append('\t{ "%s", "%s", "%s", %d, %d, %s, %s, %s, %s, %d, C(%d, %d, %d) },' % (
+            r["id"], r["name"], r["rarity"], r["zone"], r["weight"], fmt(r["mult"]), fmt(sz), fmt(sx), fmt(sy),
+            len(r["present"]), p[0], p[1], p[2]))
+    L.append("}")
+    with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(L) + "\n")
 
 
@@ -1092,7 +1130,11 @@ def reset_scene():
 
 def main():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import carmesh_models as models
+    ext = "--set=ext" in sys.argv   # les 80 voitures ajoutées (carmesh_models2) : FBX et Luau à part
+    if ext:
+        import carmesh_models2 as models
+    else:
+        import carmesh_models as models
     only = None
     do_render = "--render" in sys.argv
     for a in sys.argv:
@@ -1135,6 +1177,7 @@ def main():
         if big[1] > 20000:
             print("  ATTENTION %s_%s : %d triangles (> 20000, limite Roblox par MeshPart)" % (car.id, big[0], big[1]), flush=True)
         rows.append({"id": car.id, "name": car.name, "rarity": car.rarity, "zone": car.zone, "roles": car.roles,
+                     "weight": car.weight, "mult": car.mult, "paint": car.roles["paint"][0],
                      "present": set(car.final.keys()), "size": size, "tris": car.tris(), "fx": car.fx,
                      "bounds": (flo, fhi)})
         print("%-20s %6d triangles  %d pièces  L %.1f l %.1f h %.1f" % (car.id, car.tris(), len(car.final), size[2], size[0], size[1]), flush=True)
@@ -1145,8 +1188,11 @@ def main():
         # on libère la scène (le FBX est écrit par lots)
         for ob in car.final.values():
             ob.hide_render = True
-    export_luau(rows, LUAU_OUT)
-    name = os.environ.get("CAR_FBX") or ("carmesh" if not only else "carmesh_test")
+    if not only:
+        export_luau(rows, LUAU_OUT_EXT if ext else LUAU_OUT)
+        if ext:
+            export_roster(rows, ROSTER_OUT_EXT)
+    name = os.environ.get("CAR_FBX") or (("carmesh_ext" if ext else "carmesh") if not only else "carmesh_test")
     export_fbx(finals, os.path.join(OUT_DIR, name + ".fbx"))
     if "--sheets" in sys.argv:
         for p in contact_sheets(rows, RENDER_DIR, RENDER_DIR):

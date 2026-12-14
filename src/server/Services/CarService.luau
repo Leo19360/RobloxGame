@@ -11,7 +11,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Art = require(Shared.Config.Art)
 local CarConfig = require(Shared.Config.CarConfig)
-local CarMeshKit = require(Shared.Config.CarMeshKit)
+local CarMeshKit = require(Shared.Config.CarMeshKitAll)
 local Odds = require(Shared.Odds)
 
 local CarService = {}
@@ -76,8 +76,15 @@ local IMPORT_FIX = CFrame.Angles(0, math.pi, 0)
 
 local function meshSource(): Instance?
 	local local_ = ServerStorage:FindFirstChild("CarMeshKit")
-	if local_ then
-		return local_
+	local ext = ServerStorage:FindFirstChild("CarMeshKitExt") -- les 80 voitures ajoutées (import séparé)
+	if local_ and ext then
+		local both = Instance.new("Folder")
+		local_:Clone().Parent = both
+		ext:Clone().Parent = both
+		return both
+	end
+	if local_ or ext then
+		return local_ or ext
 	end
 	if (Art :: any).CAR_MESH_KIT and (Art :: any).CAR_MESH_KIT ~= 0 then
 		local ok, model = pcall(function()

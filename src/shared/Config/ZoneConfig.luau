@@ -6,8 +6,8 @@
 --             collection (pools) : une rareté sans voiture dans la zone est ignorée et les autres
 --             se partagent sa part (voir shared/Odds.luau).
 -- pools     : zones de la collection (CarConfig.zone) dont les voitures sortent ici. Les 7 zones des
---             fiches donnent chacune les leurs ; le Temple céleste (8) donne celles de la zone
---             astrale (7) avec de meilleures chances.
+--             fiches donnent chacune les leurs ; le Temple céleste (8) donne ses 10 voitures (ajoutées
+--             le 14/12) et celles de la zone astrale (7), avec de meilleures chances.
 -- force     : (EconomyConfig.ZONES) Force minimale pour accéder à la zone (marcher dedans, y lancer le crochet) ;
 --             la Force s'entraîne au tir à la corde de la base (TrainingConfig).
 -- theme     : décor construit par le générateur de map (server/Services/WorldBuilder.luau).
@@ -41,7 +41,7 @@ local ROWS: { { any } } = {
 	{ "candy", "Pays des bonbons", C(255, 140, 200), "candy" },
 	{ "ruins", "Ruines oubliées", C(150, 176, 110), "ruins" },
 	{ "night", "Nuit étoilée", C(110, 130, 255), "night" },
-	{ "sky", "Temple céleste", C(255, 214, 110), "sky", { 7 } },
+	{ "sky", "Temple céleste", C(255, 214, 110), "sky", { 7, 8 } },
 }
 
 local list: { Zone } = {}

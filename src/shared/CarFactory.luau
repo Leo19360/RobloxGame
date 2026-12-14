@@ -14,7 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = script.Parent:WaitForChild("Config")
 local CarConfig = require(Config.CarConfig)
 local RarityConfig = require(Config.RarityConfig)
-local CarMeshKit = require(Config.CarMeshKit)
+local CarMeshKit = require(Config.CarMeshKitAll)
 
 local CarFactory = {}
 
