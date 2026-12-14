@@ -21,6 +21,12 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TrainingConfig = require(Shared.Config.TrainingConfig)
 local ZoneConfig = require(Shared.Config.ZoneConfig)
+local RebirthConfig = require(Shared.Config.RebirthConfig)
+
+-- Force réellement gagnée par traction (multiplicateur de renaissance du joueur)
+local function gainOf(owner: Player?, gain: number): number
+	return gain * RebirthConfig.multiplier(owner and (owner:GetAttribute("Rebirths") :: number?) or 0)
+end
 local CarFactory = require(Shared.CarFactory)
 local Remotes = require(Shared.Remotes)
 
@@ -319,7 +325,7 @@ local function popGain(amount: number)
 	bb.AlwaysOnTop = true
 	bb.Adornee = head
 	bb.Parent = fxFolder
-	local l = Ui.label({ Size = UDim2.fromScale(1, 1), Text = "+" .. Ui.formatNumber(amount) .. " Force", TextColor3 = Color3.fromRGB(140, 255, 150), Parent = bb })
+	local l = Ui.label({ Size = UDim2.fromScale(1, 1), Text = "+" .. Ui.formatRate(amount) .. " Force", TextColor3 = Color3.fromRGB(140, 255, 150), Parent = bb })
 	TweenService:Create(bb, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffsetWorldSpace = bb.StudsOffsetWorldSpace + Vector3.new(0, 2.6, 0) }):Play()
 	TweenService:Create(l, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1 }):Play()
 	task.delay(1.15, function()
@@ -415,7 +421,7 @@ local function updateStation(st: Station, now: number)
 		if owner == player and cycle.pulls > st.lastPull then
 			if st.lastPull > 0 then
 				Sfx.play("pull", 0.8 + 0.1 * math.random())
-				popGain(tier.gain * (cycle.pulls - st.lastPull))
+				popGain(gainOf(Players.LocalPlayer, tier.gain) * (cycle.pulls - st.lastPull))
 			end
 			st.lastPull = cycle.pulls
 		end
@@ -473,7 +479,7 @@ local function updateBoard(st: Station)
 	local tier = T.tier(levelOf(owner))
 	local nextTier = T.tiers[tier.level + 1]
 	setText(gui, "Level", string.format("Niveau %d · %s", tier.level, tier.name))
-	setText(gui, "Gain", string.format("+%s Force par traction", Ui.formatNumber(tier.gain)))
+	setText(gui, "Gain", string.format("+%s Force par traction", Ui.formatRate(gainOf(owner, tier.gain))))
 	setText(gui, "Next", if nextTier then string.format("Suivant : %s (%s)", nextTier.name, Ui.formatMoney(nextTier.cost)) else "Niveau maximum atteint")
 	setText(gui, "Owner", if owner then string.format("%s · Force %s", owner.DisplayName, Ui.formatNumber((owner:GetAttribute("Force") :: number?) or 0)) else "Base libre")
 	local prompt = board and board:FindFirstChild("UpgradePrompt")
@@ -538,7 +544,7 @@ local function refreshPanel()
 	local nextTier = T.tiers[tier.level + 1]
 	forceText.Text = "Force " .. Ui.formatNumber(force)
 	title.Text = string.format("TIR À LA CORDE · NIVEAU %d", tier.level)
-	gainText.Text = string.format("%s : +%s Force par traction", tier.name, Ui.formatNumber(tier.gain))
+	gainText.Text = string.format("%s : +%s Force par traction", tier.name, Ui.formatRate(gainOf(Players.LocalPlayer, tier.gain)))
 	local unlocked = ZoneConfig.unlockedFor(force)
 	local nextZone = ZoneConfig.list[unlocked + 1]
 	if nextZone then
@@ -564,7 +570,7 @@ local function refreshPanel()
 	end
 end
 
-for _, attr in { "Force", "TrainLevel", "Money" } do
+for _, attr in { "Force", "TrainLevel", "Money", "Rebirths" } do
 	player:GetAttributeChangedSignal(attr):Connect(refreshPanel)
 end
 player:GetAttributeChangedSignal("TrainStart"):Connect(function()
