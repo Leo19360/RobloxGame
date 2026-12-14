@@ -1,0 +1,11 @@
+{
+  "_note": "Modèles Roblox (compte 465970245) des 80 voitures ajoutées, un par zone, envoyés le 14/12/2026 depuis assets/carmesh/ext_zone_<N>.fbx (blender/split_ext.py). Insérés dans ServerStorage.CarMeshKitExt.ext_zone_<N>, tournés pour que leurs pièces aient une rotation nulle (avant vers +Z, comme CarMeshKit) : CarService les retourne de 180° au chargement.",
+  "ext_zone_1": 91483917797288,
+  "ext_zone_2": 78353044292845,
+  "ext_zone_3": 86634014187078,
+  "ext_zone_4": 122147434347013,
+  "ext_zone_5": 91590910017155,
+  "ext_zone_6": 102123584156458,
+  "ext_zone_7": 89391535897971,
+  "ext_zone_8": 74074765810863
+}
