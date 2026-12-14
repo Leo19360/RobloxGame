@@ -1831,6 +1831,24 @@ function WorldBuilder.keepSmooth(root: Instance)
 end
 
 ------------------------------------------------------------------ construction
+-- Néons moins éblouissants : un néon brille d'autant plus que sa couleur est claire, on assombrit
+-- donc les couleurs (les néons posés et ceux qui ne s'allument que la nuit, attribut NightColor).
+local NEON_DIM = 0.35
+local function softenNeon(map: Instance)
+	local black = Color3.new(0, 0, 0)
+	for _, d in map:GetDescendants() do
+		if d:IsA("BasePart") then
+			if d.Material == Enum.Material.Neon then
+				d.Color = d.Color:Lerp(black, NEON_DIM)
+			end
+			local nc = d:GetAttribute("NightColor")
+			if typeof(nc) == "Color3" then
+				d:SetAttribute("NightColor", nc:Lerp(black, NEON_DIM))
+			end
+		end
+	end
+end
+
 function WorldBuilder.build(): Folder
 	local existing = workspace:FindFirstChild("Map")
 	if existing then
@@ -1861,6 +1879,7 @@ function WorldBuilder.build(): Folder
 	buildSecret(map)
 	finishTerrain()
 	studify(map)
+	softenNeon(map)
 	map.Parent = workspace
 	WorldBuilder.map = map
 	return map

@@ -68,7 +68,7 @@ local NIGHT = preset({
 	ambient = C(44, 48, 78), outdoor = C(72, 82, 128), shadowSoftness = 0.35,
 	atmoDensity = 0.34, atmoOffset = 0.12, atmoColor = C(96, 108, 160), atmoDecay = C(34, 36, 78), atmoGlare = 0, atmoHaze = 1.6,
 	ccBrightness = 0.02, ccContrast = 0.12, ccSaturation = 0.08, ccTint = C(210, 220, 255),
-	bloomIntensity = 1.1, bloomSize = 32, bloomThreshold = 1.15,
+	bloomIntensity = 0.55, bloomSize = 22, bloomThreshold = 1.5,
 	raysIntensity = 0, raysSpread = 0.4,
 })
 
@@ -79,7 +79,7 @@ local KEYS: { { clock: number, p: Preset } } = {
 		ambient = C(112, 96, 116), outdoor = C(172, 140, 152), shadowSoftness = 0.3,
 		atmoDensity = 0.36, atmoOffset = 0.18, atmoColor = C(255, 202, 184), atmoDecay = C(150, 118, 172), atmoGlare = 0.6, atmoHaze = 2.1,
 		ccBrightness = 0.03, ccContrast = 0.1, ccSaturation = 0.14, ccTint = C(255, 236, 230),
-		bloomIntensity = 0.8, bloomSize = 28, bloomThreshold = 1.4,
+		bloomIntensity = 0.4, bloomSize = 20, bloomThreshold = 1.75,
 		raysIntensity = 0.14, raysSpread = 0.6,
 	}) },
 	{ clock = 10.0, p = preset({ -- matin clair
@@ -87,7 +87,7 @@ local KEYS: { { clock: number, p: Preset } } = {
 		ambient = C(118, 120, 136), outdoor = C(148, 152, 168), shadowSoftness = 0.18,
 		atmoDensity = 0.27, atmoOffset = 0.1, atmoColor = C(199, 222, 255), atmoDecay = C(104, 140, 198), atmoGlare = 0.2, atmoHaze = 1.0,
 		ccBrightness = 0.02, ccContrast = 0.1, ccSaturation = 0.18, ccTint = C(255, 255, 255),
-		bloomIntensity = 0.55, bloomSize = 24, bloomThreshold = 1.7,
+		bloomIntensity = 0.28, bloomSize = 17, bloomThreshold = 2.05,
 		raysIntensity = 0.06, raysSpread = 0.5,
 	}) },
 	{ clock = 15.6, p = preset({ -- après-midi chaud
@@ -95,7 +95,7 @@ local KEYS: { { clock: number, p: Preset } } = {
 		ambient = C(126, 120, 126), outdoor = C(158, 150, 156), shadowSoftness = 0.18,
 		atmoDensity = 0.28, atmoOffset = 0.1, atmoColor = C(214, 224, 250), atmoDecay = C(128, 140, 190), atmoGlare = 0.3, atmoHaze = 1.2,
 		ccBrightness = 0.02, ccContrast = 0.09, ccSaturation = 0.2, ccTint = C(255, 250, 244),
-		bloomIntensity = 0.55, bloomSize = 24, bloomThreshold = 1.7,
+		bloomIntensity = 0.28, bloomSize = 17, bloomThreshold = 2.05,
 		raysIntensity = 0.08, raysSpread = 0.5,
 	}) },
 	{ clock = 17.8, p = preset({ -- heure dorée (ambiance de référence du jeu)
@@ -103,7 +103,7 @@ local KEYS: { { clock: number, p: Preset } } = {
 		ambient = C(132, 110, 102), outdoor = C(184, 150, 128), shadowSoftness = 0.22,
 		atmoDensity = 0.33, atmoOffset = 0.16, atmoColor = C(255, 206, 160), atmoDecay = C(196, 120, 112), atmoGlare = 0.9, atmoHaze = 1.8,
 		ccBrightness = 0.02, ccContrast = 0.11, ccSaturation = 0.24, ccTint = C(255, 240, 224),
-		bloomIntensity = 0.75, bloomSize = 28, bloomThreshold = 1.45,
+		bloomIntensity = 0.38, bloomSize = 20, bloomThreshold = 1.8,
 		raysIntensity = 0.2, raysSpread = 0.7,
 	}) },
 	{ clock = 19.3, p = preset({ -- crépuscule violet
@@ -111,7 +111,7 @@ local KEYS: { { clock: number, p: Preset } } = {
 		ambient = C(92, 80, 116), outdoor = C(122, 102, 152), shadowSoftness = 0.3,
 		atmoDensity = 0.36, atmoOffset = 0.16, atmoColor = C(204, 140, 192), atmoDecay = C(88, 60, 132), atmoGlare = 0.4, atmoHaze = 2.2,
 		ccBrightness = 0.02, ccContrast = 0.12, ccSaturation = 0.16, ccTint = C(240, 226, 255),
-		bloomIntensity = 0.95, bloomSize = 30, bloomThreshold = 1.25,
+		bloomIntensity = 0.47, bloomSize = 21, bloomThreshold = 1.6,
 		raysIntensity = 0.08, raysSpread = 0.6,
 	}) },
 	{ clock = 21.0, p = NIGHT },
