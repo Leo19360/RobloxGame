@@ -31,6 +31,7 @@ local TrainingConfig = require(Shared.Config.TrainingConfig)
 local CarFactory = require(Shared.CarFactory)
 
 local Env = require(script.Parent.Env)
+local Art = require(Shared.Config.Art)
 local Terra = require(script.Parent.Terra)
 local VoxelProps = require(script.Parent.VoxelProps)
 local VoxelKit = require(script.Parent.VoxelKit)
@@ -1632,11 +1633,40 @@ end
 local KEEP = { [Enum.Material.Neon] = true, [Enum.Material.Glass] = true, [Enum.Material.ForceField] = true, [Enum.Material.Ice] = true }
 local function studify(root: Instance)
 	for _, d in root:GetDescendants() do
+		if not Art.STUD_SURFACES and d:IsA("BasePart") then
+			-- carte lisse : aucune face à plots, même sur les pièces des kits et des voitures garées
+			d.TopSurface = Enum.SurfaceType.Smooth
+			d.BottomSurface = Enum.SurfaceType.Smooth
+			d.FrontSurface = Enum.SurfaceType.Smooth
+			d.BackSurface = Enum.SurfaceType.Smooth
+			d.LeftSurface = Enum.SurfaceType.Smooth
+			d.RightSurface = Enum.SurfaceType.Smooth
+		end
 		if d:IsA("Part") and d.Transparency < 0.5 and not KEEP[d.Material] and not d:FindFirstAncestor("ShowCar") and not d:FindFirstAncestor("ParkedCar") then
 			d.Material = Enum.Material.Plastic
-			d.TopSurface = Enum.SurfaceType.Studs
+			d.TopSurface = if Art.STUD_SURFACES then Enum.SurfaceType.Studs else Enum.SurfaceType.Smooth
 		end
 	end
+end
+
+-- Carte lisse (Art.STUD_SURFACES = false) : une Part créée par script a des plots sur le dessus par
+-- défaut ; les pièces ajoutées plus tard (portes de Force, voitures des bases...) sont lissées aussi.
+local FACES = { "TopSurface", "BottomSurface", "FrontSurface", "BackSurface", "LeftSurface", "RightSurface" }
+local function smooth(d: Instance)
+	if d:IsA("BasePart") then
+		for _, face in FACES do
+			(d :: any)[face] = Enum.SurfaceType.Smooth
+		end
+	end
+end
+function WorldBuilder.keepSmooth(root: Instance)
+	if Art.STUD_SURFACES then
+		return
+	end
+	for _, d in root:GetDescendants() do
+		smooth(d)
+	end
+	root.DescendantAdded:Connect(smooth)
 end
 
 ------------------------------------------------------------------ construction

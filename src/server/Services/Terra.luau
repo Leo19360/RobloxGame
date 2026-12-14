@@ -22,7 +22,9 @@ local C = Color3.fromRGB
 local noise = math.noise
 local floor = math.floor
 local M = Enum.Material
-local STUDS = Enum.SurfaceType.Studs
+local Art = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Config.Art)
+local STUDS = if Art.STUD_SURFACES then Enum.SurfaceType.Studs else Enum.SurfaceType.Smooth
+local INLET = if Art.STUD_SURFACES then Enum.SurfaceType.Inlet else Enum.SurfaceType.Smooth
 
 local rng = Random.new(4242)
 local root: Instance = workspace
@@ -107,7 +109,7 @@ Terra.tone = tone
 ------------------------------------------------------------------ blocs
 export type BlockOpts = { collide: boolean?, shadow: boolean?, neon: boolean?, sides: boolean? }
 
--- Bloc à studs : Plastic, studs dessus (et sur les côtés si sides), inlet dessous
+-- Bloc : Plastic, studs dessus si Art.STUD_SURFACES (et sur les côtés si sides), inlet dessous
 local function block(parent: Instance, size: Vector3, cf: CFrame, color: Color3, opts: BlockOpts?): Part
 	local p = Instance.new("Part")
 	p.Anchored = true
@@ -116,7 +118,7 @@ local function block(parent: Instance, size: Vector3, cf: CFrame, color: Color3,
 	p.Color = color
 	p.Material = if opts and opts.neon then M.Neon else M.Plastic
 	p.TopSurface = STUDS
-	p.BottomSurface = Enum.SurfaceType.Inlet
+	p.BottomSurface = INLET
 	local sideSurface = if opts and opts.sides then STUDS else Enum.SurfaceType.Smooth
 	p.FrontSurface = sideSurface
 	p.BackSurface = sideSurface

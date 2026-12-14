@@ -16,6 +16,9 @@ return {
 	TEX_STUDS = 136113670748229,
 	TEX_STUDS_BIG = 118279453700461,
 
+	-- Plots « Lego » sur le dessus des blocs : coupés à la demande de léo (14/12), blocs lisses comme les bâtiments
+	STUD_SURFACES = false,
+
 	GRASS = Color3.fromRGB(104, 214, 52),
 	GRASS_TOP = Color3.fromRGB(120, 226, 60),
 	DIRT = Color3.fromRGB(150, 96, 52),

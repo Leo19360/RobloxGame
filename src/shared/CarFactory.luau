@@ -424,6 +424,13 @@ function CarFactory.build(carId: string, mystery: boolean?, withEffect: boolean?
 	if withEffect and not mystery then
 		CarFactory.addEffect(model, car.rarity)
 	end
+	-- Pas de plots « Lego » sur les pièces créées par script (carte lisse, Art.STUD_SURFACES)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.TopSurface = Enum.SurfaceType.Smooth
+			d.BottomSurface = Enum.SurfaceType.Smooth
+		end
+	end
 	return model
 end
 
