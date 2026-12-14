@@ -164,6 +164,16 @@ class Part:
             f = self.bm.faces.new([vs[i] for i in q])
             self.cols[f] = col
 
+    def mark(self):
+        """Repère pour rotate_since : nombre de sommets déjà créés."""
+        return len(self.bm.verts)
+
+    def rotate_since(self, mark, angle_deg, axis="Z", pivot=(0, 0, 0)):
+        """Tourne les sommets créés depuis mark (pour poser une pièce hors du plan XZ)."""
+        self.bm.verts.ensure_lookup_table()
+        verts = [self.bm.verts[i] for i in range(mark, len(self.bm.verts))]
+        bmesh.ops.rotate(self.bm, verts=verts, cent=Vector(pivot), matrix=Matrix.Rotation(math.radians(angle_deg), 3, axis))
+
     def to_object(self, name, mat):
         bm = self.bm
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
@@ -231,8 +241,202 @@ def hook_rusty(p, glow):
     p.cylinder((0.18, 0, -1.75), 0.09, 0.26, IRON, sides=8, axis="Y")
 
 
+def j_hook(p, top_z, center_x, radius, r0, r1, cols, a_end=395, steps=18, sides=12, tip=0.32, tip_col=None):
+    """Crochet en J commun : de (0, top_z) autour d'un cercle de centre (center_x, top_z), pointe au bout.
+    Renvoie (position de la pointe, rayon au bout)."""
+    curve = arc((center_x, top_z), radius, 180, a_end, steps)
+    radii = [lerp(r0, r1, i / (len(curve) - 1)) for i in range(len(curve))]
+    if isinstance(cols, int):
+        cols = [cols] * len(curve)
+    p.tube(curve, radii, cols, sides=sides, caps=False)
+    last, prev = Vector(curve[-1]), Vector(curve[-2])
+    p.cone_tip(last, last + (last - prev).normalized() * tip, radii[-1], tip_col if tip_col is not None else cols[-1], sides=sides)
+    return last, radii[-1]
+
+
+def hook_steel(p, glow):
+    """Crochet d'acier : manille en U avec axe vissé (pas d'anneau), émerillon à deux étages,
+    grand J poli avec loquet jaune."""
+    # Manille : U renversé + axe traversant
+    u = arc((0, -0.55), 0.42, 0, 180, 12)
+    p.tube([(0.42, 0, -1.05)] + u + [(-0.42, 0, -1.05)], 0.12, STEEL_L, sides=10)
+    p.cylinder((0, 0, -1.05), 0.1, 1.2, STEEL_D, sides=8, axis="X")
+    p.cylinder((0.62, 0, -1.05), 0.17, 0.12, STEEL, sides=6, axis="X")
+    p.cylinder((-0.62, 0, -1.05), 0.17, 0.12, STEEL, sides=6, axis="X")
+    # Émerillon : deux tambours
+    p.cylinder((0, 0, -1.3), 0.3, 0.3, STEEL, sides=14, col_cap=STEEL_L)
+    p.cylinder((0, 0, -1.58), 0.22, 0.26, STEEL_D, sides=14)
+    p.cylinder((0, 0, -1.84), 0.33, 0.26, STEEL, sides=14, col_cap=STEEL_L)
+    # Tige et J
+    p.tube([(0, 0, -1.97), (0, 0, -2.6)], 0.26, STEEL_L, sides=14, caps=False)
+    cols = [STEEL_L if i % 4 else STEEL for i in range(21)]
+    last, _ = j_hook(p, -2.6, 0.85, 0.85, 0.27, 0.16, cols, a_end=400, steps=20, sides=14, tip=0.36, tip_col=STEEL)
+    # Loquet jaune à ressort
+    a = Vector((0.2, 0, -2.0))
+    b = last + Vector((-0.05, 0, 0.1))
+    d = b - a
+    p.box((a + b) / 2, (d.length, 0.22, 0.12), YELLOW, rot=Matrix.Rotation(-math.atan2(d.z, d.x), 3, "Y"))
+    p.cylinder((0.2, 0, -2.0), 0.1, 0.3, STEEL_D, sides=8, axis="Y")
+
+
+def hook_tow(p, glow):
+    """Grappin de remorqueur : trois griffes à 120° autour d'une tige jaune à bandes noires,
+    anneau de câble au sommet."""
+    eye = arc((0, -0.45), 0.36, 90, 450, 16)[:-1]
+    p.tube(eye, 0.13, DARK, sides=10, closed=True)
+    # Tige à bandes de danger
+    p.cylinder((0, 0, -0.95), 0.2, 0.22, DARK, sides=12)
+    for i in range(5):
+        p.cylinder((0, 0, -1.15 - i * 0.26), 0.24, 0.26, YELLOW if i % 2 == 0 else DARK, sides=12)
+    p.cylinder((0, 0, -2.5), 0.4, 0.3, YELLOW_D, sides=12, col_cap=YELLOW)
+    # Trois griffes : chacune un arc dans le plan XZ, tourné autour de Z
+    for k in range(3):
+        m = p.mark()
+        claw = arc((0.85, -2.5), 0.7, 180, 385, 14)
+        radii = [lerp(0.2, 0.09, i / (len(claw) - 1)) for i in range(len(claw))]
+        cols = [YELLOW if i < len(claw) - 3 else DARK for i in range(len(claw))]
+        p.tube(claw, radii, cols, sides=10, caps=True)
+        last, prev = Vector(claw[-1]), Vector(claw[-2])
+        p.cone_tip(last, last + (last - prev).normalized() * 0.28, radii[-1], DARK, sides=10)
+        p.rotate_since(m, k * 120)
+
+
+def hook_magnet(p, glow):
+    """Crochet aimanté : gros aimant en fer à cheval rouge aux pôles argentés, suspendu par une
+    chaîne courte ; arcs de champ magnétique lumineux entre les pôles."""
+    eye = arc((0, -0.4), 0.3, 90, 450, 14)[:-1]
+    p.tube(eye, 0.11, STEEL, sides=8, closed=True)
+    # Deux maillons de chaîne
+    m = p.mark()
+    link = arc((0, -0.95), 0.22, 90, 450, 12)[:-1]
+    p.tube([(c[0] * 0.7, 0, c[2]) for c in link], 0.08, STEEL_D, sides=8, closed=True)
+    p.rotate_since(m, 90, "Z", (0, 0, -0.95))
+    p.cylinder((0, 0, -1.3), 0.36, 0.18, STEEL_D, sides=12)
+    # Fer à cheval : U ouvert vers le bas
+    u = arc((0, -2.1), 0.72, 0, 180, 16)
+    legs = [(0.72, 0, -2.75)] + u + [(-0.72, 0, -2.75)]
+    cols = [RED] * len(legs)
+    p.tube(legs, 0.3, cols, sides=4)
+    p.box((0.72, 0, -2.95), (0.62, 0.62, 0.42), STEEL_L)
+    p.box((-0.72, 0, -2.95), (0.62, 0.62, 0.42), STEEL_L)
+    p.box((0, 0, -1.42), (0.5, 0.5, 0.22), BLUE)
+    # Champ magnétique (Neon)
+    for i, r in enumerate((0.45, 0.62)):
+        f = arc((0, -3.05), r, 180, 360, 12)
+        glow.tube(f, 0.045, CYAN, sides=6)
+
+
+def hook_magma(p, glow):
+    """Griffe de magma : une seule serre de basalte, massive et facettée, avec épines sur le dos ;
+    fissures de lave lumineuses."""
+    eye = arc((0, -0.5), 0.38, 90, 450, 10)[:-1]
+    p.tube(eye, 0.16, BASALT, sides=6, closed=True)
+    p.cylinder((0, 0, -1.08), 0.36, 0.34, DARK, sides=6)
+    spine = [(0, 0, -1.25), (-0.05, 0, -1.8), (0, 0, -2.4)]
+    p.tube(spine, [0.34, 0.36, 0.34], BASALT, sides=6, caps=False)
+    last, _ = j_hook(p, -2.4, 0.9, 0.9, 0.34, 0.12, BASALT, a_end=405, steps=12, sides=6, tip=0.55, tip_col=DARK)
+    # Épines sur le dos de la serre (côté -X puis dessous)
+    for a in (150, 185, 215, 245, 275):
+        r = math.radians(a)
+        base = Vector((0.9 + 0.9 * math.cos(r) * 1.0, 0, -2.4 + 0.9 * math.sin(r)))
+        out = Vector((math.cos(r), 0, math.sin(r)))
+        p.cone_tip(base + out * 0.2, base + out * 0.68, 0.14, DARK, sides=5)
+    # Fissures de lave : fines bandes sur la face avant et arrière
+    for y in (-0.33, 0.33):
+        crack = [(c[0], y, c[2]) for c in arc((0.9, -2.4), 0.9, 190, 330, 10)]
+        glow.tube(crack, 0.05, LAVA, sides=5)
+    glow.cylinder((0, 0, -1.08), 0.38, 0.06, LAVA_Y, sides=6)
+
+
+def hook_crystal(p, glow):
+    """Crochet de cristal : segments de cristal taillés (5 pans) cyan et violet, grappe d'éclats
+    au collier, coeur lumineux."""
+    eye = arc((0, -0.45), 0.34, 90, 450, 10)[:-1]
+    p.tube(eye, 0.12, [CYAN if i % 2 else VIOLET for i in range(len(eye))], sides=5, closed=True)
+    p.cylinder((0, 0, -0.95), 0.26, 0.2, NAVY, sides=5)
+    # Éclats autour du collier
+    for k in range(5):
+        a = math.radians(k * 72 + 20)
+        d = Vector((math.cos(a), math.sin(a), 0.6)).normalized()
+        base = Vector((0, 0, -1.1))
+        p.cone_tip(base + d * 0.15, base + d * (0.7 + 0.15 * (k % 2)), 0.13, CYAN if k % 2 else VIOLET, sides=4)
+    p.tube([(0, 0, -1.1), (0, 0, -2.5)], [0.22, 0.22], ICE, sides=5, caps=False)
+    cols = [CYAN if (i // 2) % 2 == 0 else VIOLET for i in range(15)]
+    j_hook(p, -2.5, 0.78, 0.78, 0.23, 0.1, cols, a_end=400, steps=14, sides=5, tip=0.5, tip_col=ICE)
+    # Coeur lumineux dans la tige
+    glow.cylinder((0, 0, -1.8), 0.12, 1.2, MINT, sides=5)
+
+
+def hook_astral(p, glow):
+    """Ancre astrale : vraie ancre (jas, verge, deux pattes aux pointes de flèche), bleu nuit et or,
+    étoile lumineuse à l'organeau."""
+    eye = arc((0, -0.42), 0.32, 90, 450, 14)[:-1]
+    p.tube(eye, 0.1, GOLD, sides=8, closed=True)
+    # Jas (barre transversale)
+    p.cylinder((0, 0, -0.95), 0.1, 1.5, GOLD, sides=8, axis="Y")
+    p.cylinder((0, 0.78, -0.95), 0.16, 0.12, GOLD_L, sides=8, axis="Y")
+    p.cylinder((0, -0.78, -0.95), 0.16, 0.12, GOLD_L, sides=8, axis="Y")
+    # Verge
+    p.tube([(0, 0, -0.8), (0, 0, -3.0)], [0.2, 0.24], NAVY, sides=8)
+    p.cylinder((0, 0, -1.6), 0.26, 0.12, GOLD, sides=8)
+    p.cylinder((0, 0, -2.3), 0.28, 0.12, GOLD, sides=8)
+    # Deux pattes en arc depuis le diamant (bas de la verge)
+    for side in (1, -1):
+        pts = [(side * c[0], 0, c[2]) for c in arc((0, -2.2), 1.0, 270, 340, 8)]
+        p.tube([(0, 0, -3.15)] + pts[1:], [lerp(0.24, 0.14, i / len(pts)) for i in range(len(pts))], NAVY, sides=8, caps=True)
+        last, prev = Vector(pts[-1]), Vector(pts[-2])
+        dirv = (last - prev).normalized()
+        # Pointe en flèche dorée
+        p.cone_tip(last, last + dirv * 0.55, 0.32, GOLD, sides=4)
+    p.cone_tip((0, 0, -3.0), (0, 0, -3.45), 0.26, GOLD, sides=4)
+    # Étoile lumineuse
+    for k in range(5):
+        a = math.radians(90 + k * 72)
+        glow.cone_tip((0, 0, -0.42), (0.36 * math.cos(a), 0, -0.42 + 0.36 * math.sin(a)), 0.09, GOLD_L, sides=4)
+
+
+def hook_celestial(p, glow):
+    """Crochet céleste : crochet ivoire et or à double volute, ailes de plumes au collier,
+    auréole lumineuse au-dessus."""
+    eye = arc((0, -0.5), 0.3, 90, 450, 16)[:-1]
+    p.tube(eye, 0.1, GOLD, sides=10, closed=True)
+    p.cylinder((0, 0, -0.95), 0.32, 0.3, GOLD, sides=16, col_cap=GOLD_L)
+    # Ailes : plumes en éventail de chaque côté (plan XZ)
+    for side in (1, -1):
+        for i in range(5):
+            ang = math.radians(10 + i * 16)
+            length = 1.25 - i * 0.16
+            c = Vector((side * (0.3 + math.cos(ang) * length / 2), 0, -0.9 + math.sin(ang) * length / 2))
+            p.box(c, (length, 0.1, 0.2), IVORY if i % 2 == 0 else WHITE, rot=Matrix.Rotation(-side * ang, 3, "Y"))
+    # Tige ivoire ornée
+    p.tube([(0, 0, -1.1), (0, 0, -2.5)], [0.24, 0.24], IVORY, sides=14, caps=False)
+    for z in (-1.4, -1.9, -2.4):
+        p.cylinder((0, 0, z), 0.28, 0.1, GOLD, sides=14)
+    cols = [IVORY if i % 5 else GOLD for i in range(19)]
+    last, r = j_hook(p, -2.5, 0.8, 0.8, 0.25, 0.14, cols, a_end=380, steps=18, sides=14, tip=0.01, tip_col=GOLD)
+    # Volute en spirale au bout
+    curl = []
+    for i in range(14):
+        a = math.radians(20 + i * 22)
+        rad = 0.3 * (1 - i / 18)
+        curl.append((last.x - 0.3 + rad * math.cos(a) + 0.3, 0, last.z + rad * math.sin(a)))
+    p.tube([tuple(last)] + curl, [lerp(r, 0.06, i / 14) for i in range(15)], GOLD, sides=10)
+    # Auréole
+    halo = arc((0, 0.25), 0.55, 0, 360, 24)[:-1]
+    m = glow.mark()
+    glow.tube(halo, 0.06, GOLD_L, sides=6, closed=True)
+    glow.rotate_since(m, 75, "X", (0, 0, 0.25))
+
+
 MODELS = {
     "rusty": ("Hook_Rusty", hook_rusty),
+    "steel": ("Hook_Steel", hook_steel),
+    "tow": ("Hook_Tow", hook_tow),
+    "magnet": ("Hook_Magnet", hook_magnet),
+    "magma": ("Hook_Magma", hook_magma),
+    "crystal": ("Hook_Crystal", hook_crystal),
+    "astral": ("Hook_Astral", hook_astral),
+    "celestial": ("Hook_Celestial", hook_celestial),
 }
 
 
@@ -244,6 +448,8 @@ def look_at(obj, target):
 
 def render_views(obj, hook_id):
     scene = bpy.context.scene
+    for o in bpy.data.collections[COLL].objects:
+        o.hide_render = o.name not in (obj.name, obj.name + "_Glow")
     scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_x = 640
     scene.render.resolution_y = 640
@@ -338,8 +544,36 @@ def main(ids):
                              axis_forward='-Z', axis_up='Y', bake_space_transform=True, use_mesh_modifiers=True,
                              mesh_smooth_type='FACE', use_triangles=True, colors_type='NONE', add_leaf_bones=False,
                              bake_anim=False, path_mode='COPY', embed_textures=True)
-    with open(os.path.join(ROOT, "hookkit_meta.json"), "w", encoding="utf-8") as fh:
-        json.dump(meta, fh, indent=1)
+    meta_path = os.path.join(ROOT, "hookkit_meta.json")
+    old = {}
+    if os.path.exists(meta_path) and len(ids) < len(MODELS):
+        with open(meta_path, encoding="utf-8") as fh:
+            old = json.load(fh)
+    old.update(meta)
+    with open(meta_path, "w", encoding="utf-8") as fh:
+        json.dump(old, fh, indent=1)
+    contact_sheet([i for i in MODELS if os.path.exists(os.path.join(RENDERS, f"{i}_trois_quarts.png"))])
+
+
+def contact_sheet(ids, view="trois_quarts", cols=4):
+    """Planche de revue : les rendus d'une vue côte à côte, dans l'ordre des crochets."""
+    if not ids:
+        return
+    imgs = [bpy.data.images.load(os.path.join(RENDERS, f"{i}_{view}.png"), check_existing=False) for i in ids]
+    w, h = imgs[0].size
+    rows = (len(imgs) + cols - 1) // cols
+    sheet = bpy.data.images.new("HookSheet", w * cols, h * rows, alpha=False)
+    px = [0.3] * (w * cols * h * rows * 4)
+    for n, img in enumerate(imgs):
+        src = list(img.pixels)
+        cx, cy = n % cols, rows - 1 - n // cols
+        for y in range(h):
+            dst = ((cy * h + y) * w * cols + cx * w) * 4
+            px[dst:dst + w * 4] = src[y * w * 4:(y + 1) * w * 4]
+    sheet.pixels = px
+    sheet.filepath_raw = os.path.join(RENDERS, f"planche_{view}.png")
+    sheet.file_format = "PNG"
+    sheet.save()
 
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
