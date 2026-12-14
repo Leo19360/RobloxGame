@@ -4,7 +4,8 @@
 --   argent 0, Force 0, palier du tir à la corde 1, renaissances + 1.
 -- Refusé si : le maximum est atteint, il manque de l'argent ou de la Force, le crochet n'est pas au
 -- repos (vol ou carte de voiture ouverte), ou une demande a déjà été faite il y a moins de 2 s.
--- Réponse au joueur : Remotes.Rebirth:FireClient(player, { rebirths, multiplier }) pour l'animation.
+-- Réponse à tous : Remotes.Rebirth:FireAllClients({ owner, rebirths, multiplier }) pour l'animation
+-- (grand écran pour le joueur, colonne de lumière visible par tous).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -78,7 +79,7 @@ function RebirthService.init(idle: (Player) -> boolean)
 			local profile = PlayerDataService.get(player)
 			local n = profile and profile.rebirths or 0
 			local mult = RebirthConfig.multiplier(n)
-			Remotes.Rebirth:FireClient(player, { rebirths = n, multiplier = mult })
+			Remotes.Rebirth:FireAllClients({ owner = player.UserId, rebirths = n, multiplier = mult })
 			Remotes.Notify:FireAllClients(string.format("%s renaît ! Renaissance %s, argent et Force x%s", player.DisplayName, fmt(n), (tostring(mult):gsub("%.", ","))), Color3.fromRGB(255, 120, 230))
 		elseif MESSAGES[reason] then
 			Remotes.Notify:FireClient(player, MESSAGES[reason], Color3.fromRGB(255, 120, 100))

@@ -6,6 +6,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.Remotes)
@@ -16,6 +17,7 @@ local UI = require(script.Parent.UIController)
 local State = require(script.Parent.State)
 local Sfx = require(script.Parent.Sfx)
 local Shop = require(script.Parent.ShopController)
+local CameraController = require(script.Parent.CameraController)
 
 local player = Players.LocalPlayer
 local gui = UI.gui :: ScreenGui
@@ -201,6 +203,125 @@ end
 player:GetAttributeChangedSignal("Money"):Connect(fromAttributes)
 player:GetAttributeChangedSignal("Force"):Connect(fromAttributes)
 refresh()
+
+------------------------------------------------------------------ animation (étape 2.15)
+-- Tout le monde : une colonne de lumière rose monte du joueur qui renaît, avec des étincelles.
+-- Le joueur lui-même : flash, recul de la caméra, grand titre "RENAISSANCE !" et le nouveau
+-- multiplicateur qui grossit, puis s'efface.
+local fxFolder = Instance.new("Folder")
+fxFolder.Name = "RebirthFx"
+fxFolder.Parent = Workspace
+
+local function pillarAt(character: Model)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return
+	end
+	local base = root.Position - Vector3.new(0, 3, 0)
+	local column = Instance.new("Part")
+	column.Shape = Enum.PartType.Cylinder
+	column.Anchored = true
+	column.CanCollide = false
+	column.CanQuery = false
+	column.CanTouch = false
+	column.Material = Enum.Material.Neon
+	column.Color = PINK
+	column.Transparency = 0.45
+	column.Size = Vector3.new(2, 0.5, 0.5)
+	column.CFrame = CFrame.new(base) * CFrame.Angles(0, 0, math.rad(90))
+	column.Parent = fxFolder
+	local height = 90
+	TweenService:Create(column, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(height, 5, 5), CFrame = CFrame.new(base + Vector3.new(0, height / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)) }):Play()
+	task.delay(0.9, function()
+		TweenService:Create(column, TweenInfo.new(1.2), { Transparency = 1, Size = Vector3.new(height, 10, 10) }):Play()
+	end)
+	local ring = column:Clone()
+	ring.Size = Vector3.new(0.4, 2, 2)
+	ring.CFrame = CFrame.new(base) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Color = Color3.fromRGB(255, 220, 255)
+	ring.Parent = fxFolder
+	TweenService:Create(ring, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(0.4, 40, 40), Transparency = 1 }):Play()
+	local attachment = Instance.new("Attachment")
+	attachment.Parent = root
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Color = ColorSequence.new(PINK, Color3.fromRGB(255, 240, 160))
+	sparks.LightEmission = 1
+	sparks.Size = NumberSequence.new(0.6, 0)
+	sparks.Lifetime = NumberRange.new(0.8, 1.4)
+	sparks.Speed = NumberRange.new(18, 34)
+	sparks.SpreadAngle = Vector2.new(30, 30)
+	sparks.EmissionDirection = Enum.NormalId.Top
+	sparks.Acceleration = Vector3.new(0, -12, 0)
+	sparks.Rate = 0
+	sparks.Parent = attachment
+	sparks:Emit(80)
+	task.delay(3, function()
+		column:Destroy()
+		ring:Destroy()
+		attachment:Destroy()
+	end)
+end
+
+local banner = Ui.new("Frame", { Name = "RebirthBanner", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(700, 170), BackgroundTransparency = 1, Visible = false, ZIndex = 60, Parent = gui })
+local bannerScale: UIScale = Ui.new("UIScale", { Parent = banner })
+local bannerTitle = Ui.label({ Size = UDim2.new(1, 0, 0, 90), Text = "RENAISSANCE !", TextColor3 = PINK, ZIndex = 61, Parent = banner })
+local bannerMult = Ui.label({ Position = UDim2.fromOffset(0, 96), Size = UDim2.new(1, 0, 0, 60), Text = "", TextColor3 = Color3.fromRGB(255, 240, 160), ZIndex = 61, Parent = banner })
+local bannerToken = 0
+
+local function playLocal(n: number, multiplier: number)
+	Rebirth.setOpen(false)
+	UI.flash(PINK, 0.75, 1.1)
+	CameraController.kickBy(14, 1.2)
+	CameraController.shake(0.6)
+	Sfx.play("reveal_Legendary")
+	task.delay(0.25, function()
+		Sfx.play("boost_perfect_ping")
+	end)
+	bannerToken += 1
+	local token = bannerToken
+	bannerTitle.Text = if n > 1 then string.format("RENAISSANCE %d !", n) else "RENAISSANCE !"
+	bannerMult.Text = string.format("Argent et Force x%s", (tostring(multiplier):gsub("%.", ",")))
+	for _, l in { bannerTitle, bannerMult } do
+		l.TextTransparency = 0
+		local stroke = l:FindFirstChildOfClass("UIStroke")
+		if stroke then
+			stroke.Transparency = 0.2
+		end
+	end
+	banner.Visible = true
+	bannerScale.Scale = 0.3
+	TweenService:Create(bannerScale, TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	task.delay(2.4, function()
+		if bannerToken ~= token then
+			return
+		end
+		for _, l in { bannerTitle, bannerMult } do
+			TweenService:Create(l, TweenInfo.new(0.6), { TextTransparency = 1 }):Play()
+			local stroke = l:FindFirstChildOfClass("UIStroke")
+			if stroke then
+				TweenService:Create(stroke, TweenInfo.new(0.6), { Transparency = 1 }):Play()
+			end
+		end
+		TweenService:Create(bannerScale, TweenInfo.new(0.6), { Scale = 1.15 }):Play()
+		task.wait(0.65)
+		if bannerToken == token then
+			banner.Visible = false
+		end
+	end)
+end
+
+Remotes.Rebirth.OnClientEvent:Connect(function(event: any)
+	if type(event) ~= "table" or type(event.owner) ~= "number" then
+		return
+	end
+	local who = Players:GetPlayerByUserId(event.owner)
+	if who and who.Character then
+		pillarAt(who.Character)
+	end
+	if event.owner == player.UserId and type(event.rebirths) == "number" and type(event.multiplier) == "number" then
+		playLocal(event.rebirths, event.multiplier)
+	end
+end)
 
 Rebirth.panel = panel
 Rebirth.openButton = openButton
