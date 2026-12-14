@@ -2,7 +2,9 @@
 
 Lance ton crochet depuis la dépanneuse, attrape une voiture sur la route des 8 zones, garde-la ou relâche-la.
 
-Jeu Roblox synchronisé avec [Rojo](https://rojo.space) 7.7.1 : lance `rojo serve` dans ce dossier puis **Connect** dans le plugin Rojo de Studio. Ouvre toujours la place `ThrowTheCar.rbxl` : elle contient les modèles 3D importés (`ServerStorage.ThrowCarKit`).
+Jeu Roblox synchronisé avec [Rojo](https://rojo.space) 7.7.1 : lance `rojo serve` dans ce dossier puis **Connect** dans le plugin Rojo de Studio. Ouvre toujours la place `ThrowTheCar_voitures_lowpoly.rbxl` : elle contient les modèles 3D importés (`ServerStorage.CarMeshKit` pour les 36 voitures, `ServerStorage.ThrowCarKit` pour le décor).
+
+Le `.rbxl` n'est pas versionné. Les deux kits le sont, en `assets/kits/CarMeshKit.rbxm` et `assets/kits/ThrowCarKit.rbxm` : pour reconstruire une place, clic droit sur `ServerStorage` > **Insérer depuis un fichier**.
 
 ## Où va chaque script
 
