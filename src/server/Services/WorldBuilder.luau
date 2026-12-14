@@ -36,6 +36,7 @@ local Terra = require(script.Parent.Terra)
 local VoxelProps = require(script.Parent.VoxelProps)
 local VoxelKit = require(script.Parent.VoxelKit)
 local TownData = require(script.Parent.TownData) -- généré par blender/town.py
+local TownKit = require(script.Parent.TownKit) -- pièces Blender de la ville (ServerStorage.TownKit)
 
 local WorldBuilder = {}
 
@@ -922,8 +923,15 @@ local function buildTown(hub: Instance)
 	local town = folder(hub, "Town")
 	local pal = TownData.palette
 	local blocksF = folder(town, "Blocks")
+	-- Avec le kit : les blocs marqués 16 (remplacés par une pièce du kit) ne sont pas posés ; sans
+	-- lui, ce sont les blocs marqués 32 (compléments des pièces du kit) qui ne le sont pas.
+	local withKit = TownKit.available()
+	local skip = if withKit then 16 else 32
 	for i, b in TownData.blocks do
 		local flags = b[8]
+		if bit32.band(flags, skip) ~= 0 then
+			continue
+		end
 		local glassy = bit32.band(flags, 2) ~= 0
 		local p = B(blocksF, V(b[4], b[5], b[6]), CFrame.new(b[1], b[2], b[3]), pal[b[7]], {
 			neon = bit32.band(flags, 1) ~= 0,
@@ -943,12 +951,38 @@ local function buildTown(hub: Instance)
 		end
 	end
 
+	if withKit then
+		local kitF = folder(town, "Kit")
+		local batch = Instance.new("Folder")
+		batch.Name = "Batch"
+		for i, k in TownData.kits do
+			TownKit.place(batch, k[1], CFrame.new(k[2], k[3], k[4]) * CFrame.Angles(0, k[5], 0), V(k[6], k[7], k[8]), pal[k[9]], k[10])
+			if i % 400 == 0 then
+				batch.Parent = kitF
+				batch = Instance.new("Folder")
+				batch.Name = "Batch"
+				task.wait()
+			end
+		end
+		batch.Parent = kitF
+	end
+
 	local propsF = folder(town, "Props")
 	local cars = 0
 	for i, pr in TownData.props do
 		local kind, x, y, z, rot, s, tint = pr[1], pr[2], pr[3], pr[4], pr[5], pr[6], pr[7]
 		local cf = CFrame.new(x, y, z) * CFrame.Angles(0, rot, 0)
-		if kind == "tree" then
+		if withKit and kind == "tree" then
+			TownKit.tree(propsF, cf, s, tint)
+		elseif withKit and kind == "lamp" then
+			TownKit.lamp(propsF, cf)
+		elseif withKit and kind == "bench" then
+			TownKit.bench(propsF, cf)
+		elseif withKit and kind == "bin" then
+			TownKit.bin(propsF, cf)
+		elseif withKit and kind == "flowers" then
+			TownKit.flowers(propsF, cf)
+		elseif kind == "tree" then
 			kit(propsF, "TreeRound", cf, s, nil, TREE_TINT[tint] or TREE_TINT[""])
 		elseif kind == "lamp" then
 			Env.lamp(propsF, cf)

@@ -1,7 +1,9 @@
 --!strict
 -- GÉNÉRÉ par blender/town.py : ne pas modifier à la main (relancer le script).
 -- La ville du spawn en blocs : WorldBuilder pose chaque bloc en Part à studs.
--- blocks : { cx, cy, cz, sx, sy, sz, couleur, drapeaux }  (1 néon, 2 verre, 4 sans collision, 8 sans ombre)
+-- blocks : { cx, cy, cz, sx, sy, sz, couleur, drapeaux }  (1 néon, 2 verre, 4 sans collision, 8 sans ombre,
+--          16 seulement sans le kit, 32 seulement avec le kit ServerStorage.TownKit)
+-- kits   : { pièce, cx, cy, cz, rotation, sx, sy, sz, couleur, drapeaux } (pièces de blender/townkit.py)
 -- props  : { type, x, y, z, rotation, échelle, teinte }
 -- signs  : { texte, x, y, z, largeur, hauteur, nx, nz, couleur }
 -- paved  : { x0, z0, x1, z1 } (zones couvertes : pas de damier du sol dessous)
@@ -67,18 +69,30 @@ return ({
 		C(60, 130, 90),
 		C(70, 110, 190),
 		C(180, 70, 60),
+		C(255, 120, 160),
+		C(190, 140, 255),
+		C(255, 140, 70),
+		C(240, 70, 80),
+		C(70, 150, 60),
+		C(86, 170, 70),
+		C(60, 135, 75),
+		C(100, 175, 60),
 		C(220, 40, 40),
 		C(60, 120, 230),
+		C(92, 94, 104),
+		C(80, 82, 92),
 		C(130, 132, 144),
+		C(190, 80, 60),
 		C(200, 204, 210),
+		C(214, 218, 224),
+		C(170, 90, 70),
 		C(255, 210, 80),
 		C(180, 180, 188),
 		C(40, 44, 58),
-		C(120, 80, 50),
 		C(90, 100, 130),
-		C(170, 90, 70),
-		C(214, 218, 224),
-		C(190, 80, 60),
+		C(80, 160, 70),
+		C(120, 80, 50),
+		C(64, 140, 58),
 		C(70, 72, 80),
 		C(60, 64, 76),
 		C(45, 48, 58),
@@ -96,6 +110,15 @@ return ({
 		for n = 1, 2 do
 			for _, b in require(script.Parent:WaitForChild("TownBlocks" .. n)) :: any do
 				table.insert(all, b)
+			end
+		end
+		return all
+	end)(),
+	kits = (function()
+		local all = {}
+		for n = 1, 2 do
+			for _, k in require(script.Parent:WaitForChild("TownKits" .. n)) :: any do
+				table.insert(all, k)
 			end
 		end
 		return all

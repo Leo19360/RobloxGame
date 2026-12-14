@@ -90,9 +90,47 @@ blocks = []   # (cx, cy, cz, sx, sy, sz, couleur, drapeaux)
 props = []    # (type, x, y, z, rot, échelle, teinte)
 signs = []    # (texte, x, y, z, largeur, hauteur, nx, nz, couleur)
 paved = []    # (x0, z0, x1, z1) : zones couvertes par la ville (pas de damier dessous)
+kits = []     # (pièce, cx, cy, cz, rotation, sx, sy, sz, couleur, drapeaux) : pièces du kit (blender/townkit.py)
+
+# Refonte « moins cubique » : les pièces du kit Blender (ServerStorage.TownKit) remplacent une partie
+# des blocs. Un bloc marqué KITREPL n'est posé que si le kit manque ; un bloc KITONLY seulement s'il
+# est là. Les choix propres au kit tirent dans krnd, pas dans rnd : le plan de la ville (largeurs,
+# étages, couleurs) reste exactement le même qu'avant.
+KITREPL, KITONLY = 16, 32
+REPL = [0]    # drapeau ajouté à tous les blocs pendant un « with replaced() »
+krnd = random.Random(2412)
+KIT_META = json.load(open(os.path.join(ROOT, "assets", "kits", "townkit_meta.json"), encoding="utf-8"))
+
+
+class replaced:
+    def __enter__(self):
+        REPL.append(REPL[-1] | KITREPL)
+
+    def __exit__(self, *a):
+        REPL.pop()
+
+
+def kit(piece, x, y, z, rot=0.0, s=(1, 1, 1), c=None, flags=0):
+    """Pose une pièce du kit : (x, y, z) = origine de la pièce dans Blender (base, centre),
+    rot = rotation autour de Y (le devant de la pièce, -Z, tourné comme un Frame), s = échelle par
+    axe (axes Roblox de la pièce)."""
+    if REPL[-1] & KITREPL:
+        return  # pièce d'un ensemble remplacé par une autre pièce du kit
+    m = KIT_META[piece]
+    cx, cy, cz = m["center"][0] * s[0], m["center"][1] * s[1], m["center"][2] * s[2]
+    ca, sa = math.cos(rot), math.sin(rot)
+    wx = x + cx * ca + cz * sa
+    wz = z - cx * sa + cz * ca
+    size = (m["size"][0] * s[0], m["size"][1] * s[1], m["size"][2] * s[2])
+    kits.append((piece, wx, y + cy, wz, rot, size[0], size[1], size[2], WHITE if c is None else c, flags))
+
+
+def kit_meta(piece):
+    return KIT_META[piece]
 
 
 def box(x0, y0, z0, x1, y1, z1, c, flags=0):
+    flags |= REPL[-1]
     if x1 < x0:
         x0, x1 = x1, x0
     if y1 < y0:
@@ -142,6 +180,10 @@ class Frame:
         x, z = self.world(lx, lz)
         return x, self.y0 + ly, z
 
+    def kit(self, piece, lx, ly, lz, c=None, s=(1, 1, 1), drot=0.0, flags=0):
+        x, y, z = self.point(lx, ly, lz)
+        kit(piece, x, y, z, self.rot() + drot, s, c, flags)
+
     def sign(self, text, lx, ly, w, h, c):
         x, y, z = self.point(lx, ly, -0.62)
         nx, nz = self.normal()
@@ -160,9 +202,16 @@ def windows_row(F, W, y, trim, lit_chance, shutters=None, lz=0.0, side=None, D=0
         g = GLASS_LIT if rnd.random() < lit_chance else GLASS
         if side is None:
             F.box(cx - 1.5, y, -0.2, cx + 1.5, y + 4.6, 0.2, g, GLASSY)
-            F.box(cx - 2.0, y - 0.5, -0.8, cx + 2.0, y, 0.1, trim)
-            F.box(cx - 1.9, y + 4.6, -0.4, cx + 1.9, y + 5.2, 0.1, trim)
+            with replaced():
+                F.box(cx - 2.0, y - 0.5, -0.8, cx + 2.0, y, 0.1, trim)
+                F.box(cx - 1.9, y + 4.6, -0.4, cx + 1.9, y + 5.2, 0.1, trim)
             F.box(cx - 0.2, y, -0.3, cx + 0.2, y + 4.6, 0.0, trim)
+            # Encadrement mouluré (appui sur consoles, linteau, fronton ou arc) ; avec les volets,
+            # l'encadrement simple, plus étroit, laisse la place aux volets.
+            style = F.win_style if shutters is None else "WinFrame"
+            F.kit(style, cx, y, 0.0, trim)
+            if style == "WinFrameArch":
+                F.kit("ArchGlass", cx, y + 4.6, 0.0, g, flags=GLASSY)
             if shutters is not None:
                 F.box(cx - 2.7, y, -0.4, cx - 1.6, y + 4.6, 0.0, shutters)
                 F.box(cx + 1.6, y, -0.4, cx + 2.7, y + 4.6, 0.0, shutters)
@@ -184,19 +233,25 @@ def side_windows(F, W, D, floors, trim, sd, lit):
             cz = 2 + step * (i + 0.5)
             g = GLASS_LIT if rnd.random() < lit else GLASS
             F.box(x - 0.2, y, cz - 1.5, x + 0.2, y + 4.6, cz + 1.5, g, GLASSY)
-            F.box(x - 0.1 if sd < 0 else x - 0.1, y - 0.5, cz - 2, x + sd * 0.8, y, cz + 2, trim)
-            F.box(x, y + 4.6, cz - 1.9, x + sd * 0.4, y + 5.2, cz + 1.9, trim)
+            with replaced():
+                F.box(x - 0.1 if sd < 0 else x - 0.1, y - 0.5, cz - 2, x + sd * 0.8, y, cz + 2, trim)
+                F.box(x, y + 4.6, cz - 1.9, x + sd * 0.4, y + 5.2, cz + 1.9, trim)
+            F.kit("WinFrame", x, y, cz, trim, drot=-sd * math.pi / 2)
 
 
 def awning(F, x0, x1, c, y=8.0):
     n = max(1, int(round((x1 - x0) / 2)))
     w = (x1 - x0) / n
+    m = kit_meta("Awning")
     for i in range(n):
         a = x0 + i * w
         cc = c if i % 2 == 0 else WHITE
-        F.box(a, y + 0.6, -2.2, a + w, y + 1.2, 0.0, cc)
-        F.box(a, y, -4.2, a + w, y + 0.6, -2.2, cc)
-        F.box(a, y - 0.8, -4.4, a + w, y, -3.9, cc)
+        with replaced():
+            F.box(a, y + 0.6, -2.2, a + w, y + 1.2, 0.0, cc)
+            F.box(a, y, -4.2, a + w, y + 0.6, -2.2, cc)
+            F.box(a, y - 0.8, -4.4, a + w, y, -3.9, cc)
+        # Auvent bombé à lambrequin festonné, une bande par couleur
+        F.kit("Awning", a + w / 2, y - 1.4, 0.0, cc, (w / m["size"][0], 1, 1), flags=NOCOLLIDE)
 
 
 def roof_stuff(F, W, D, H, trim, kind):
@@ -205,15 +260,19 @@ def roof_stuff(F, W, D, H, trim, kind):
     for i in range(rnd.randint(1, 3)):
         ax = rnd.uniform(-W / 2 + 3, W / 2 - 6)
         az = rnd.uniform(3, D - 6)
-        F.box(ax, top, az, ax + 3, top + 2, az + 2.4, col(200, 204, 210))
-        F.box(ax + 0.4, top + 2, az + 0.4, ax + 2.6, top + 2.2, az + 2.0, DARK)
+        with replaced():
+            F.box(ax, top, az, ax + 3, top + 2, az + 2.4, col(200, 204, 210))
+            F.box(ax + 0.4, top + 2, az + 0.4, ax + 2.6, top + 2.2, az + 2.0, DARK)
+        F.kit("ACUnit", ax + 1.5, top, az + 1.2, col(214, 218, 224), (1, 1.05, 1.5), drot=math.pi / 2 * krnd.randint(0, 3))
     if W >= 20 and rnd.random() < 0.6:
         tx, tz = W / 2 - 7, D - 7
-        for lx in (tx, tx + 3.4):
-            for lz in (tz, tz + 3.4):
-                F.box(lx, top, lz, lx + 0.6, top + 3, lz + 0.6, DARK)
-        F.box(tx - 0.3, top + 3, tz - 0.3, tx + 4.3, top + 7, tz + 4.3, WOOD)
-        F.box(tx - 0.5, top + 7, tz - 0.5, tx + 4.5, top + 7.6, tz + 4.5, col(120, 80, 50))
+        with replaced():
+            for lx in (tx, tx + 3.4):
+                for lz in (tz, tz + 3.4):
+                    F.box(lx, top, lz, lx + 0.6, top + 3, lz + 0.6, DARK)
+            F.box(tx - 0.3, top + 3, tz - 0.3, tx + 4.3, top + 7, tz + 4.3, WOOD)
+            F.box(tx - 0.5, top + 7, tz - 0.5, tx + 4.5, top + 7.6, tz + 4.5, col(120, 80, 50))
+        F.kit("WaterTower", tx + 2, top, tz + 2, WOOD, (0.95, 0.95, 0.95), krnd.uniform(0, 6))
     if rnd.random() < 0.5:
         F.box(-W / 2 + 2, top, D - 6, -W / 2 + 6, top + 4, D - 2, trim)
         F.box(-W / 2 + 3, top, D - 6.2, -W / 2 + 5, top + 3, D - 5.9, DARK)
@@ -268,6 +327,51 @@ def gable_roof(F, W, D, H, c):
             break
 
 
+def tile_edge(F, piece, length, lx, ly, lz, drot, c, along="x", flags=NOCOLLIDE):
+    """Pièces de 4 studs (corniche, bandeau) en file sur une longueur, centrée en (lx, lz) :
+    le long de x local (façade) ou de z local (flanc)."""
+    unit = kit_meta(piece)["size"][0]
+    n = max(1, int(round(length / unit)))
+    step = length / n
+    for i in range(n):
+        o = -length / 2 + step * (i + 0.5)
+        if along == "x":
+            F.kit(piece, lx + o, ly, lz, c, (step / unit, 1, 1), drot, flags)
+        else:
+            F.kit(piece, lx, ly, lz + o, c, (step / unit, 1, 1), drot, flags)
+
+
+def band_ring(F, W, D, y, trim):
+    """Bandeau d'étage arrondi sur la façade et les deux flancs."""
+    F.kit("Band", 0, y, 0.0, trim, ((W + 0.8) / 4, 1, 1), 0.0, NOCOLLIDE | NOSHADOW)
+    for sd in (-1, 1):
+        F.kit("Band", sd * W / 2, y, D / 2, trim, ((D + 0.8) / 4, 1, 1), -sd * math.pi / 2, NOCOLLIDE | NOSHADOW)
+
+
+def cornice_ring(F, W, D, y, trim):
+    """Corniche moulurée à denticules en haut de la façade et des flancs."""
+    tile_edge(F, "Cornice", W + 1.0, 0, y, 0.0, 0.0, trim)
+    for sd in (-1, 1):
+        tile_edge(F, "Cornice", D + 1.0, sd * W / 2, y, D / 2, -sd * math.pi / 2, trim, "z")
+
+
+def pitched_roof(F, W, D, y, roof, c, trim, body):
+    """Toit en pente sur un immeuble de boutiques : mansardé à lucarnes ou à quatre pans."""
+    if roof == "mansard":
+        sx, sz = (W + 1.0) / 10, (D + 1.0) / 10
+        F.kit("RoofMansard", 0, y, D / 2, c, (sx, 1.15, sz))
+        n = max(1, int(W // 9))
+        for i in range(n):
+            x = -W / 2 + W * (i + 0.5) / n
+            F.kit("Dormer", x, y + 0.9, 0.9, trim)
+            F.box(x - 1.15, y + 1.35, -0.25, x + 1.15, y + 3.1, 0.1, GLASS_LIT if krnd.random() < 0.3 else GLASS, GLASSY | KITONLY)
+        F.kit("Chimney", W / 2 - 3, y + 4.0, D * 0.65, col(170, 90, 70), (0.9, 0.6, 0.9))
+    else:
+        h = min(W, D) * 0.3
+        F.kit("RoofHip", 0, y, D / 2, c, ((W + 1.4) / 10, h / 4, (D + 1.4) / 10))
+        F.kit("Chimney", -W / 4, y + h * 0.35, D * 0.4, col(170, 90, 70), (0.9, 0.7, 0.9))
+
+
 def building(ox, oz, facing, W, D, floors, palette_i, kind="shop", name=None, corner=(False, False)):
     F = Frame(ox, oz, facing)
     body, trim = BODIES[palette_i % len(BODIES)]
@@ -278,21 +382,45 @@ def building(ox, oz, facing, W, D, floors, palette_i, kind="shop", name=None, co
     for sx in (-1, 1):
         for lz in (-0.3, D - 1.3):
             F.box(sx * W / 2 - (1.3 if sx > 0 else -0.3) - (0 if sx > 0 else 1.6), 0.9, lz, sx * W / 2 + (0.3 if sx > 0 else -1.3) - (0 if sx > 0 else 0), H, lz + 1.6, trim)
+    # Style de façade propre à l'immeuble (tiré dans krnd : le plan ne bouge pas)
+    F.win_style = krnd.choice(["WinFrame", "WinFrame", "WinFramePed", "WinFrameArch"])
     for f in range(1, floors):
         y = GH + (f - 1) * FH
-        F.box(-W / 2 - 0.35, y - 0.4, -0.35, W / 2 + 0.35, y + 0.4, D + 0.35, trim)
+        with replaced():
+            F.box(-W / 2 - 0.35, y - 0.4, -0.35, W / 2 + 0.35, y + 0.4, D + 0.35, trim)
+        band_ring(F, W, D, y - 0.375, trim)
+    roof_c = col(190, 80, 60) if palette_i % 2 == 0 else col(90, 100, 130)
     if kind == "house":
         F.box(-W / 2 - 0.5, H, -0.5, W / 2 + 0.5, H + 0.8, D + 0.5, trim)
-        gable_roof(F, W, D, H + 0.8, col(190, 80, 60) if palette_i % 2 == 0 else col(90, 100, 130))
-        F.box(W / 4, H + 2, D * 0.6, W / 4 + 2.4, H + 9, D * 0.6 + 2.4, col(170, 90, 70))
-    else:
-        F.box(-W / 2 - 0.5, H, -0.5, W / 2 + 0.5, H + 0.8, D + 0.5, trim)
-        F.box(-W / 2 + 0.8, H + 0.8, 0.8, W / 2 - 0.8, H + 1.0, D - 0.8, ROOF)
-        for (a, b, c_, d) in ((-W / 2, -0.5, W / 2, 0.3), (-W / 2, D - 0.3, W / 2, D + 0.5)):
-            F.box(a - 0.5, H + 0.8, b, c_ + 0.5, H + 2.0, d, trim)
+        with replaced():
+            gable_roof(F, W, D, H + 0.8, roof_c)
+            F.box(W / 4, H + 2, D * 0.6, W / 4 + 2.4, H + 9, D * 0.6 + 2.4, col(170, 90, 70))
+        # Toit à deux pans lisses, pignons, cheminée
+        rh = D * 0.42
+        F.kit("RoofGable", 0, H + 0.8, D / 2, roof_c, ((W + 1.6) / 10, rh / 4.3, (D + 1.6) / 10.0))
         for sx in (-1, 1):
-            F.box(sx * W / 2 - 0.3, H + 0.8, 0, sx * W / 2 + 0.5 * sx, H + 2.0, D, trim)
-        roof_stuff(F, W, D, H, trim, kind)
+            F.kit("GableWall", sx * (W / 2 - 0.2), H + 0.8, D / 2, body, (1, rh / 4, D / 10.0))
+        F.kit("Chimney", W / 4 + 1.2, H + 0.8 + rh * 0.35, D * 0.6 + 1.2, col(170, 90, 70))
+    else:
+        roof = krnd.choice(["flat", "flat", "mansard", "hip"]) if W >= 16 else "flat"
+        F.box(-W / 2 - 0.5, H, -0.5, W / 2 + 0.5, H + 0.8, D + 0.5, trim)
+        cornice_ring(F, W, D, H - 0.65, trim)
+        if roof == "flat":
+            F.box(-W / 2 + 0.8, H + 0.8, 0.8, W / 2 - 0.8, H + 1.0, D - 0.8, ROOF)
+            for (a, b, c_, d) in ((-W / 2, -0.5, W / 2, 0.3), (-W / 2, D - 0.3, W / 2, D + 0.5)):
+                F.box(a - 0.5, H + 0.8, b, c_ + 0.5, H + 2.0, d, trim)
+            for sx in (-1, 1):
+                F.box(sx * W / 2 - 0.3, H + 0.8, 0, sx * W / 2 + 0.5 * sx, H + 2.0, D, trim)
+            roof_stuff(F, W, D, H, trim, kind)
+        else:
+            with replaced():
+                F.box(-W / 2 + 0.8, H + 0.8, 0.8, W / 2 - 0.8, H + 1.0, D - 0.8, ROOF)
+                for (a, b, c_, d) in ((-W / 2, -0.5, W / 2, 0.3), (-W / 2, D - 0.3, W / 2, D + 0.5)):
+                    F.box(a - 0.5, H + 0.8, b, c_ + 0.5, H + 2.0, d, trim)
+                for sx in (-1, 1):
+                    F.box(sx * W / 2 - 0.3, H + 0.8, 0, sx * W / 2 + 0.5 * sx, H + 2.0, D, trim)
+                roof_stuff(F, W, D, H, trim, kind)
+            pitched_roof(F, W, D, H + 0.8, roof, roof_c, trim, body)
     # Rez-de-chaussée : vitrine, porte, auvent rayé, enseigne
     door_x = W / 2 - 4.5 if rnd.random() < 0.5 else -W / 2 + 4.5
     win_x0 = -W / 2 + 2.2 if door_x > 0 else -W / 2 + 7.5
@@ -307,8 +435,12 @@ def building(ox, oz, facing, W, D, floors, palette_i, kind="shop", name=None, co
     F.box(door_x - 1.7, 0.9, -0.3, door_x + 1.7, 7.6, 0.2, dc)
     F.box(door_x - 1.2, 3.8, -0.4, door_x + 1.2, 6.8, 0.0, GLASS, GLASSY)
     F.box(door_x + 0.9, 3.4, -0.5, door_x + 1.3, 3.8, -0.3, col(255, 210, 80))
-    F.box(door_x - 2.2, 7.6, -0.6, door_x + 2.2, 8.2, 0.1, trim)
-    F.box(door_x - 2.4, 0.0, -1.6, door_x + 2.4, 0.9, 0.0, col(180, 180, 188))
+    with replaced():
+        F.box(door_x - 2.2, 7.6, -0.6, door_x + 2.2, 8.2, 0.1, trim)
+        F.box(door_x - 2.4, 0.0, -1.6, door_x + 2.4, 0.9, 0.0, col(180, 180, 188))
+    # Porte encadrée de colonnettes sous un entablement, perron de trois marches
+    F.kit("DoorFrame", door_x, 0.9, 0.0, trim, flags=NOCOLLIDE)
+    F.kit("Stoop", door_x, 0.0, 0.0, col(196, 190, 176), (0.85, 1, 0.65))
     aw = AWNINGS[rnd.randrange(len(AWNINGS))]
     awning(F, -W / 2 + 1, W / 2 - 1, aw)
     sign_c = col(40, 44, 58)
@@ -323,12 +455,18 @@ def building(ox, oz, facing, W, D, floors, palette_i, kind="shop", name=None, co
         windows_row(F, W, y, trim, 0.25, shutters)
         if f == 1 and rnd.random() < 0.4:
             bw = W * 0.28
-            F.box(-bw, y - 0.7, -2.6, bw, y - 0.1, 0.0, trim)
-            F.box(-bw, y + 1.5, -2.6, bw, y + 1.9, -2.2, trim)
-            nb = int(bw * 2 // 1.5)
-            for i in range(nb + 1):
-                bx_ = -bw + i * (2 * bw / nb)
-                F.box(bx_ - 0.15, y - 0.1, -2.6, bx_ + 0.15, y + 1.5, -2.3, trim)
+            with replaced():
+                F.box(-bw, y - 0.7, -2.6, bw, y - 0.1, 0.0, trim)
+                F.box(-bw, y + 1.5, -2.6, bw, y + 1.9, -2.2, trim)
+                nb = int(bw * 2 // 1.5)
+                for i in range(nb + 1):
+                    bx_ = -bw + i * (2 * bw / nb)
+                    F.box(bx_ - 0.15, y - 0.1, -2.6, bx_ + 0.15, y + 1.5, -2.3, trim)
+            # Balcon : dalle moulurée sur consoles, garde-corps à balustres (3 côtés)
+            tile_edge(F, "BalconySlab", 2 * bw, 0, y - 0.7, 0.0, 0.0, trim, flags=0)
+            tile_edge(F, "Balustrade", 2 * bw, 0, y - 0.15, -2.3, 0.0, trim)
+            for sd in (-1, 1):
+                tile_edge(F, "Balustrade", 2.2, sd * (bw - 0.2), y - 0.15, -1.2, -sd * math.pi / 2, trim, "z")
     # Flancs exposés (angle de rue)
     if corner[0]:
         side_windows(F, W, D, floors, trim, -1, 0.25)
@@ -345,8 +483,10 @@ def building(ox, oz, facing, W, D, floors, palette_i, kind="shop", name=None, co
             if rnd.random() < 0.6:
                 y = GH + (f - 1) * FH + 1.0
                 ax = rnd.choice([-W / 2 + 2.5, W / 2 - 5.5])
-                F.box(ax, y, -1.6, ax + 3, y + 2, 0, col(214, 218, 224))
-                F.box(ax + 0.4, y + 0.4, -1.7, ax + 2.6, y + 1.6, -1.5, DARK)
+                with replaced():
+                    F.box(ax, y, -1.6, ax + 3, y + 2, 0, col(214, 218, 224))
+                    F.box(ax + 0.4, y + 0.4, -1.7, ax + 2.6, y + 1.6, -1.5, DARK)
+                F.kit("ACUnit", ax + 1.5, y, -0.8, col(214, 218, 224), flags=NOCOLLIDE)
     return H
 
 
@@ -381,12 +521,16 @@ def road(x0, z0, x1, z1, along):
         while x < x1 - 4:
             if all(abs(x - c) > CROSS_HALF + 6 for c in CROSS_X):
                 box(x - 2, 0.4, zc - 0.25, x + 2, 0.46, zc + 0.25, LINE, NOCOLLIDE | NOSHADOW)
+                if krnd.random() < 0.09:
+                    kit("Manhole", x + 4.5, 0.4, zc + krnd.choice([-3.5, 3.5]), krnd.uniform(0, 3), (1, 1, 1), col(92, 94, 104), NOCOLLIDE | NOSHADOW)
             x += 9
     else:
         xc = (x0 + x1) / 2
         z = z0 + 4
         while z < z1 - 4:
             box(xc - 0.25, 0.4, z - 2, xc + 0.25, 0.46, z + 2, LINE, NOCOLLIDE | NOSHADOW)
+            if krnd.random() < 0.12:
+                kit("Manhole", xc + krnd.choice([-3.2, 3.2]), 0.4, z + 4.5, krnd.uniform(0, 3), (1, 1, 1), col(92, 94, 104), NOCOLLIDE | NOSHADOW)
             z += 9
 
 
@@ -406,11 +550,19 @@ def crosswalk_z(x, zc):
 def lot(x0, z0, x1, z1, top=SIDEWALK):
     box(x0, 0, z0, x1, 1.0, z1, top)
     paved.append((x0, z0, x1, z1))
-    # bordure claire sur le pourtour
-    box(x0, 1.0, z0, x1, 1.08, z0 + 0.8, CURB, NOCOLLIDE | NOSHADOW)
-    box(x0, 1.0, z1 - 0.8, x1, 1.08, z1, CURB, NOCOLLIDE | NOSHADOW)
-    box(x0, 1.0, z0 + 0.8, x0 + 0.8, 1.08, z1 - 0.8, CURB, NOCOLLIDE | NOSHADOW)
-    box(x1 - 0.8, 1.0, z0 + 0.8, x1, 1.08, z1 - 0.8, CURB, NOCOLLIDE | NOSHADOW)
+    # bordure claire sur le pourtour (avec le kit : bordure arrondie qui dépasse du trottoir)
+    with replaced():
+        box(x0, 1.0, z0, x1, 1.08, z0 + 0.8, CURB, NOCOLLIDE | NOSHADOW)
+        box(x0, 1.0, z1 - 0.8, x1, 1.08, z1, CURB, NOCOLLIDE | NOSHADOW)
+        box(x0, 1.0, z0 + 0.8, x0 + 0.8, 1.08, z1 - 0.8, CURB, NOCOLLIDE | NOSHADOW)
+        box(x1 - 0.8, 1.0, z0 + 0.8, x1, 1.08, z1 - 0.8, CURB, NOCOLLIDE | NOSHADOW)
+    L = kit_meta("Curb")["size"][0]
+    cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+    for (x, z, rot, length) in ((cx, z0 - 0.05, 0.0, x1 - x0), (cx, z1 + 0.05, math.pi, x1 - x0),
+                                (x0 - 0.05, cz, math.pi / 2, z1 - z0), (x1 + 0.05, cz, -math.pi / 2, z1 - z0)):
+        ca, sa = math.cos(rot), math.sin(rot)
+        # l'origine de la pièce est 0.1 en retrait de sa face avant
+        kit("Curb", x + 0.1 * sa, 0.0, z + 0.1 * ca, rot, (length / L, 1, 1), CURB)
 
 
 def street_furniture(x0, z0, x1, z1, sides):
@@ -425,15 +577,22 @@ def street_furniture(x0, z0, x1, z1, sides):
             while x < x1 - 6:
                 if k % 2 == 0:
                     prop("lamp", x, 1.0, z, rot)
+                    # grille d'évacuation dans le caniveau, au pied du lampadaire
+                    kit("Drain", x + 3, 0.4, (z0 - 0.75) if sd == "-z" else (z1 + 0.75), 0.0, (1, 1, 1), col(80, 82, 92), NOCOLLIDE | NOSHADOW)
                 else:
                     box(x - 1.6, 1.0, z - 1.6, x + 1.6, 1.25, z + 1.6, DIRT, NOCOLLIDE)
+                    # fosse d'arbre : touffes d'herbe autour du tronc
+                    for a in (0.6, 2.4, 4.3):
+                        kit("GrassTuft", x + 1.1 * math.cos(a), 1.25, z + 1.1 * math.sin(a), krnd.uniform(0, 6), (1.2, 1.0, 1.2), GRASS, NOCOLLIDE | NOSHADOW)
                     prop("tree", x, 1.25, z, rnd.uniform(0, 6), 0.75, rnd.choice([None, None, "orange", "pink"]))
                 x += 17
                 k += 1
             if rnd.random() < 0.6:
                 hx = x0 + 3.5 if rnd.random() < 0.5 else x1 - 3.5
-                box(hx - 0.5, 1.0, z - 0.5, hx + 0.5, 2.4, z + 0.5, RED)
-                box(hx - 0.8, 1.9, z - 0.2, hx + 0.8, 2.2, z + 0.2, RED)
+                with replaced():
+                    box(hx - 0.5, 1.0, z - 0.5, hx + 0.5, 2.4, z + 0.5, RED)
+                    box(hx - 0.8, 1.9, z - 0.2, hx + 0.8, 2.2, z + 0.2, RED)
+                kit("Hydrant", hx, 1.0, z, rot, (1, 1, 1), RED)
         else:
             x = x0 + 2.2 if sd == "-x" else x1 - 2.2
             rot = 0.0 if sd == "-x" else math.pi
@@ -482,13 +641,48 @@ def fill_row(x0, x1, front_z, facing, depth, start_palette, names, corners=True,
     return out
 
 
+FLOWER_COLORS = [col(255, 120, 160), col(255, 214, 90), col(250, 250, 250), col(190, 140, 255), col(255, 140, 70), col(240, 70, 80)]
+BUSH_GREENS = [col(70, 150, 60), col(86, 170, 70), col(60, 135, 75), col(100, 175, 60)]
+
+
+def flower_bed(x, y, z, s=1.0):
+    kit("FlowerLeaves", x, y, z, krnd.uniform(0, 6), (s, s, s), col(80, 160, 70), NOCOLLIDE | NOSHADOW)
+    kit("FlowerHeads", x, y, z, 0.0 if False else krnd.uniform(0, 6), (s, s, s), krnd.choice(FLOWER_COLORS), NOCOLLIDE | NOSHADOW)
+
+
+def bush(x, y, z, s=1.0):
+    kit(krnd.choice(["BushA", "BushB"]), x, y - 0.15, z, krnd.uniform(0, 6), (s, s * krnd.uniform(0.85, 1.1), s), krnd.choice(BUSH_GREENS), NOCOLLIDE)
+
+
+def mound(x, y, z, sx, sz, h, rot=0.0):
+    piece = "MoundA" if sx > 12 else "MoundB"
+    m = kit_meta(piece)["size"]
+    kit(piece, x, y, z, rot, (sx / m[0], h / (m[1] - 0.3), sz / m[2]), krnd.choice([GRASS, GRASS_L]))
+
+
 def courtyard(x0, z0, x1, z1):
     box(x0, 1.0, z0, x1, 1.4, z1, GRASS)
-    for _ in range(int((x1 - x0) * (z1 - z0) / 140)):
-        x = rnd.uniform(x0 + 2, x1 - 2)
-        z = rnd.uniform(z0 + 2, z1 - 2)
-        box(x - 1, 1.4, z - 1, x + 1, 1.45, z + 1, GRASS_L, NOCOLLIDE | NOSHADOW)
+    with replaced():
+        for _ in range(int((x1 - x0) * (z1 - z0) / 140)):
+            x = rnd.uniform(x0 + 2, x1 - 2)
+            z = rnd.uniform(z0 + 2, z1 - 2)
+            box(x - 1, 1.4, z - 1, x + 1, 1.45, z + 1, GRASS_L, NOCOLLIDE | NOSHADOW)
     n = max(1, int((x1 - x0) // 22))
+    # Relief doux entre les arbres, massifs de buissons et de fleurs le long des bords
+    sp = (x1 - x0) / n
+    zc = (z0 + z1) / 2
+    for i in range(1, n):
+        mound(x0 + i * sp + krnd.uniform(-2, 2), 1.4, zc, min(sp - 6, 16), z1 - z0 - 3, krnd.uniform(1.0, 1.8))
+    x = x0 + 3
+    while x < x1 - 3:
+        for zz in (z0 + 1.6, z1 - 1.6):
+            if krnd.random() < 0.55:
+                bush(x, 1.4, zz, krnd.uniform(0.7, 1.05))
+            elif krnd.random() < 0.5:
+                flower_bed(x, 1.4, zz, krnd.uniform(0.8, 1.1))
+        x += krnd.uniform(4, 7)
+    for _ in range(int((x1 - x0) / 8)):
+        kit("GrassTuft", krnd.uniform(x0 + 2, x1 - 2), 1.4, krnd.uniform(z0 + 2, z1 - 2), krnd.uniform(0, 6), (1.3, 1.0, 1.3), GRASS_D, NOCOLLIDE | NOSHADOW)
     for i in range(n):
         x = x0 + (i + 0.5) * (x1 - x0) / n
         prop("tree", x + rnd.uniform(-3, 3), 1.4, (z0 + z1) / 2 + rnd.uniform(-2, 2), rnd.uniform(0, 6), rnd.uniform(0.8, 1.1), rnd.choice([None, None, "orange", "pink"]))
@@ -543,12 +737,31 @@ def park(x0, z0, x1, z1):
     box(px0, 1.0, pz0 + 0.8, px0 + 0.8, 2.0, pz1 - 0.8, STONE_D)
     box(px1 - 0.8, 1.0, pz0 + 0.8, px1, 2.0, pz1 - 0.8, STONE_D)
     box(px0 + 0.8, 1.0, pz0 + 0.8, px1 - 0.8, 1.6, pz1 - 0.8, GRASS)
-    for _ in range(46):
-        x = rnd.uniform(px0 + 2, px1 - 2)
-        z = rnd.uniform(pz0 + 2, pz1 - 2)
+    with replaced():
+        for _ in range(46):
+            x = rnd.uniform(px0 + 2, px1 - 2)
+            z = rnd.uniform(pz0 + 2, pz1 - 2)
+            if abs(x - cx) > 5 and abs(z - cz) > 5 and math.hypot(x - cx, z - cz) > 18:
+                s = rnd.choice([1.0, 1.0, 1.5])
+                box(x - s, 1.6, z - s, x + s, 1.65, z + s, GRASS_L, NOCOLLIDE | NOSHADOW)
+    # Pelouses vallonnées : une butte au fond de chaque carré, haie taillée contre le muret
+    for (qx, qz) in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+        mx = cx + qx * ((px1 - px0) / 2 - 13)
+        mz = cz + qz * ((pz1 - pz0) / 2 - 8)
+        mound(mx, 1.6, mz, 18, 11, 2.0, krnd.uniform(-0.3, 0.3))
+        for k in range(6):
+            bush(cx + qx * krnd.uniform(18, (px1 - px0) / 2 - 4), 1.6, cz + qz * krnd.uniform(6, 9), krnd.uniform(0.8, 1.2))
+    hl = kit_meta("Hedge")["size"][0]
+    for (a, b, zz, rot) in ((px0 + 2, cx - 6, pz0 + 2.2, 0.0), (cx + 6, px1 - 2, pz0 + 2.2, 0.0),
+                            (px0 + 2, cx - 6, pz1 - 2.2, math.pi), (cx + 6, px1 - 2, pz1 - 2.2, math.pi)):
+        n = int((b - a) // hl)
+        for i in range(n):
+            kit("Hedge", a + (i + 0.5) * (b - a) / n, 1.6, zz, rot, ((b - a) / n / hl, krnd.uniform(0.9, 1.05), 1), col(64, 140, 58))
+    for _ in range(40):
+        x = krnd.uniform(px0 + 4, px1 - 4)
+        z = krnd.uniform(pz0 + 4, pz1 - 4)
         if abs(x - cx) > 5 and abs(z - cz) > 5 and math.hypot(x - cx, z - cz) > 18:
-            s = rnd.choice([1.0, 1.0, 1.5])
-            box(x - s, 1.6, z - s, x + s, 1.65, z + s, GRASS_L, NOCOLLIDE | NOSHADOW)
+            kit("GrassTuft", x, 1.6, z, krnd.uniform(0, 6), (1.3, 1.0, 1.3), GRASS_D, NOCOLLIDE | NOSHADOW)
     # allées
     box(px0, 1.0, cz - 3, px1, 1.7, cz + 3, SIDEWALK_D)
     box(cx - 3, 1.0, pz0, cx + 3, 1.7, pz1, SIDEWALK_D)
@@ -957,7 +1170,9 @@ def export_luau(path):
     lines.append("--!strict")
     lines.append("-- GÉNÉRÉ par blender/town.py : ne pas modifier à la main (relancer le script).")
     lines.append("-- La ville du spawn en blocs : WorldBuilder pose chaque bloc en Part à studs.")
-    lines.append("-- blocks : { cx, cy, cz, sx, sy, sz, couleur, drapeaux }  (1 néon, 2 verre, 4 sans collision, 8 sans ombre)")
+    lines.append("-- blocks : { cx, cy, cz, sx, sy, sz, couleur, drapeaux }  (1 néon, 2 verre, 4 sans collision, 8 sans ombre,")
+    lines.append("--          16 seulement sans le kit, 32 seulement avec le kit ServerStorage.TownKit)")
+    lines.append("-- kits   : { pièce, cx, cy, cz, rotation, sx, sy, sz, couleur, drapeaux } (pièces de blender/townkit.py)")
     lines.append("-- props  : { type, x, y, z, rotation, échelle, teinte }")
     lines.append("-- signs  : { texte, x, y, z, largeur, hauteur, nx, nz, couleur }")
     lines.append("-- paved  : { x0, z0, x1, z1 } (zones couvertes : pas de damier du sol dessous)")
@@ -992,6 +1207,34 @@ def export_luau(path):
     lines.append("\t\tfor n = 1, %d do" % len(chunks))
     lines.append("\t\t\tfor _, b in require(script.Parent:WaitForChild(\"TownBlocks\" .. n)) :: any do")
     lines.append("\t\t\t\ttable.insert(all, b)")
+    lines.append("\t\t\tend")
+    lines.append("\t\tend")
+    lines.append("\t\treturn all")
+    lines.append("\tend)(),")
+    # Pièces du kit Blender (TownKitsN) : { pièce, cx, cy, cz, rotation, sx, sy, sz, couleur, drapeaux }
+    # (centre de la boîte et taille finale de la MeshPart, en studs)
+    kchunks, cur, size = [], [], 0
+    for k in kits:
+        ln = '\t{"%s",' % k[0] + ",".join(fmt(v) for v in k[1:8]) + ",%d,%d}," % (k[8] + 1, k[9])
+        if size + len(ln) > 150000:
+            kchunks.append(cur)
+            cur, size = [], 0
+        cur.append(ln)
+        size += len(ln) + 1
+    if cur:
+        kchunks.append(cur)
+    for f_ in os.listdir(base):
+        if f_.startswith("TownKits") and f_.endswith(".luau"):
+            os.remove(os.path.join(base, f_))
+    for n, ch in enumerate(kchunks, 1):
+        with open(os.path.join(base, "TownKits%d.luau" % n), "w", encoding="utf-8") as fh:
+            fh.write("--!strict\n-- GÉNÉRÉ par blender/town.py (partie %d des pièces du kit de la ville). Ne pas modifier.\n" % n)
+            fh.write("return ({\n" + "\n".join(ch) + "\n} :: any)\n")
+    lines.append("\tkits = (function()")
+    lines.append("\t\tlocal all = {}")
+    lines.append("\t\tfor n = 1, %d do" % len(kchunks))
+    lines.append("\t\t\tfor _, k in require(script.Parent:WaitForChild(\"TownKits\" .. n)) :: any do")
+    lines.append("\t\t\t\ttable.insert(all, k)")
     lines.append("\t\t\tend")
     lines.append("\t\tend")
     lines.append("\t\treturn all")
@@ -1240,7 +1483,8 @@ def main():
     build_circuit()
     print("circuit : %.0f studs, %d points" % (circuit["length"], len(circuit["points"])))
     export_luau(LUAU_OUT)
-    print("blocs", len(blocks), "accessoires", len(props), "enseignes", len(signs))
+    print("blocs", len(blocks), "accessoires", len(props), "enseignes", len(signs), "pièces du kit", len(kits))
+    print("  dont blocs remplacés par le kit", sum(1 for b in blocks if b[7] & KITREPL), "blocs seulement avec le kit", sum(1 for b in blocks if b[7] & KITONLY))
     try:
         import bpy  # noqa: F401
     except ImportError:
