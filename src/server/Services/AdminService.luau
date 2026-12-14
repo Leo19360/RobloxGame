@@ -676,4 +676,17 @@ function AdminService.init()
 end
 
 AdminService._actions = actions -- tests Studio
+
+-- Appel direct côté serveur (commandes Vantage, voir AdminCommands) : mêmes actions, même journal.
+function AdminService.call(admin: Player, action: string, args: any): (boolean, string)
+	local fn = actions[action]
+	if not fn then
+		return false, "Commande inconnue"
+	end
+	local ok, success, msg = pcall(fn, admin, args)
+	if not ok then
+		return false, "Erreur serveur : " .. tostring(success)
+	end
+	return success == true, tostring(msg or "")
+end
 return AdminService

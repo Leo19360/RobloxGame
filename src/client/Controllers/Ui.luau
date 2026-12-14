@@ -87,6 +87,78 @@ function Ui.button(props: { [string]: any }, onClick: () -> ()): TextButton
 	return b
 end
 
+------------------------------------------------------------------ style « briques » (kit UIverse)
+-- Bouton en brique : fond coloré à picots, dégradé clair -> couleur, liseré blanc intérieur,
+-- reflets en biais, lèvre sombre en bas et gros contour noir.
+Ui.HEAVY = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy)
+local STUDS = "rbxassetid://6927295847"
+
+function Ui.tint(c: Color3, k: number): Color3
+	if k >= 1 then
+		return c:Lerp(Color3.new(1, 1, 1), math.min(k - 1, 1))
+	end
+	return c:Lerp(Color3.new(0, 0, 0), 1 - k)
+end
+
+-- Texte épais blanc à contour noir (titres et libellés des briques)
+function Ui.heavy(props: { [string]: any }, outline: number?): TextLabel
+	local defaults = { BackgroundTransparency = 1, FontFace = Ui.HEAVY, TextColor3 = Ui.WHITE, TextScaled = true }
+	for k, v in props do
+		defaults[k] = v
+	end
+	local l = Ui.new("TextLabel", defaults)
+	Ui.new("UIStroke", { Name = "TextOutline", Color = Color3.new(0, 0, 0), Thickness = outline or 2.5, Parent = l })
+	return l
+end
+
+-- Habille un GuiObject (souvent un TextButton) en brique. lip : hauteur de la lèvre en pixels.
+function Ui.brick(root: GuiObject, color: Color3, lip: number?, corner: number?): ImageLabel
+	local l = lip or 6
+	root.BackgroundColor3 = Ui.tint(color, 0.55)
+	root.BackgroundTransparency = 0
+	root.BorderSizePixel = 0
+	if corner then
+		Ui.corner(corner).Parent = root
+	end
+	Ui.new("UIStroke", { Name = "OuterStroke", Color = Color3.new(0, 0, 0), Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = root })
+	local bg: ImageLabel = Ui.new("ImageLabel", {
+		Name = "ButtonBackground", Size = UDim2.new(1, 0, 1, -l), BackgroundColor3 = Ui.WHITE, BorderSizePixel = 0,
+		Image = STUDS, ImageTransparency = 0.5, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(46, 46),
+		ZIndex = root.ZIndex, Parent = root,
+	}, {
+		Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Ui.tint(color, 1.4), color) }),
+	})
+	if corner then
+		Ui.corner(corner).Parent = bg
+	end
+	local inner = Ui.new("UIStroke", { Name = "InnerStroke", Color = Ui.WHITE, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = bg })
+	Ui.new("UIGradient", { Rotation = -90, Color = ColorSequence.new(Ui.tint(color, 1.15), Ui.WHITE), Parent = inner })
+	local hl: CanvasGroup = Ui.new("CanvasGroup", { Name = "BackgroundHighlights", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = root.ZIndex, Parent = bg })
+	if corner then
+		Ui.corner(corner).Parent = hl
+	end
+	for _, h in { { 0.12, 10, 0.6 }, { 0.55, 22, 0.75 } } do
+		Ui.new("Frame", { Position = UDim2.fromScale(h[1], -0.5), Size = UDim2.new(0, h[2], 2, 0), Rotation = 18, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = h[3], BorderSizePixel = 0, ZIndex = root.ZIndex, Parent = hl })
+	end
+	return bg
+end
+
+-- Icône : image (rbxassetid://...) ou emoji
+function Ui.icon(icon: string, props: { [string]: any }): GuiObject
+	if icon:sub(1, 13) == "rbxassetid://" then
+		local defaults = { BackgroundTransparency = 1, Image = icon, ScaleType = Enum.ScaleType.Fit }
+		for k, v in props do
+			defaults[k] = v
+		end
+		return Ui.new("ImageLabel", defaults)
+	end
+	local defaults = { BackgroundTransparency = 1, Text = icon, TextScaled = true, Font = Enum.Font.GothamBold, TextColor3 = Ui.WHITE }
+	for k, v in props do
+		defaults[k] = v
+	end
+	return Ui.new("TextLabel", defaults)
+end
+
 function Ui.formatMoney(n: number): string
 	local s = tostring(math.floor(n))
 	local formatted = s:reverse():gsub("(%d%d%d)", "%1 "):reverse()

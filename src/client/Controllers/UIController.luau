@@ -58,6 +58,34 @@ local carsLabel = Ui.label({ Name = "Cars", Size = UDim2.new(1, 0, 0, 26), Text 
 local tokensLabel = Ui.label({ Name = "Tokens", Size = UDim2.new(1, 0, 0, 22), Text = "", TextColor3 = Color3.fromRGB(150, 255, 170), TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 3, Parent = stats })
 local incomeLabel = Ui.label({ Name = "Income", Size = UDim2.new(1, 0, 0, 20), Text = "", Font = Ui.BODY, TextColor3 = Color3.fromRGB(255, 220, 120), TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 4, Parent = stats })
 local forceLabel = Ui.label({ Name = "Force", Size = UDim2.new(1, 0, 0, 22), Text = "Force 0", TextColor3 = Color3.fromRGB(140, 255, 150), TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 5, Parent = stats })
+-- Style du kit UIverse : pas de cadre, chaque ligne a son icône (pack Simulator), texte épais à
+-- contour noir ; l'argent en gros, en dégradé vert comme le compteur du kit.
+do
+	local HudIcons = require(Shared.Config.HudIcons)
+	stats.BackgroundTransparency = 1
+	local frameStroke = stats:FindFirstChildOfClass("UIStroke")
+	if frameStroke then
+		frameStroke:Destroy()
+	end
+	for _, row in { { moneyLabel, HudIcons.cash }, { carsLabel, HudIcons.cars }, { tokensLabel, HudIcons.tokens }, { incomeLabel, HudIcons.income }, { forceLabel, HudIcons.force } } do
+		local l = row[1] :: TextLabel
+		local h = l.Size.Y.Offset
+		l.FontFace = Ui.HEAVY
+		local st = l:FindFirstChildOfClass("UIStroke")
+		if st then
+			st.Thickness = if l == moneyLabel then 3 else 2
+			st.Transparency = 0
+		end
+		Ui.icon(row[2] :: string, { Name = "Icon", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -4, 0.5, 0), Size = UDim2.fromOffset(h + 6, h + 6), Parent = l })
+	end
+	-- retrait à gauche pour la colonne d'icônes
+	local pad = stats:FindFirstChildOfClass("UIPadding")
+	if pad then
+		pad.PaddingLeft = UDim.new(0, 46)
+	end
+	moneyLabel.TextColor3 = Color3.new(1, 1, 1)
+	Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(190, 255, 120), Color3.fromRGB(40, 210, 60)), Parent = moneyLabel })
+end
 local lastLabel = Ui.label({ Name = "LastCar", Size = UDim2.fromOffset(320, 22), Position = UDim2.fromOffset(14, 240), Text = "", Font = Ui.BODY, TextXAlignment = Enum.TextXAlignment.Left, Parent = gui })
 
 local tokens = 0

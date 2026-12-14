@@ -30,6 +30,7 @@ local RaceService = require(Services.RaceService)
 local DailyService = require(Services.DailyService)
 local LeaderboardService = require(Services.LeaderboardService)
 local AdminService = require(Services.AdminService)
+local AdminCommands = require(Services.AdminCommands)
 
 CarService.loadKit()
 CarService.loadMeshKit()
@@ -46,6 +47,7 @@ RaceService.init(BaseService.incomeOf)
 DailyService.init(BaseService.incomeOf)
 LeaderboardService.init()
 AdminService.init()
+AdminCommands.init() -- commandes du jeu dans le panneau Vantage
 GarageService.init()
 
 ------------------------------------------------------------------ état envoyé au client

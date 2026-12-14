@@ -1,6 +1,6 @@
 --!strict
--- Menus du joueur : des tuiles carrées à gauche de l'écran (icône au-dessus, nom en dessous,
--- fond coloré avec rayons, gros contour sombre), rangées sur 2 colonnes sous le cadre d'argent.
+-- Menus du joueur : des tuiles carrées à gauche de l'écran, en briques façon kit UIverse (icône du
+-- pack Simulator au-dessus, nom en dessous), rangées sur 2 colonnes sous le cadre d'argent.
 -- UIController fixe le parent (attach) ; chaque contrôleur ajoute sa tuile avec MenuDock.tile.
 
 local TweenService = game:GetService("TweenService")
@@ -10,8 +10,8 @@ local Ui = require(script.Parent.Ui)
 
 local MenuDock = {}
 
-local TILE = 80
-local GAP = 7
+local TILE = 84
+local GAP = 9
 local COLUMNS = 2
 local TOP = 272 -- sous le cadre d'argent et la ligne « Dernière : … » (unités de l'interface à l'échelle 1)
 
@@ -47,68 +47,22 @@ function MenuDock.setVisible(on: boolean)
 	dock.Visible = on
 end
 
-local function tint(c: Color3, k: number): Color3
-	if k >= 1 then
-		return c:Lerp(Color3.new(1, 1, 1), k - 1)
-	end
-	return c:Lerp(Color3.new(0, 0, 0), 1 - k)
-end
+local HudIcons = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Config.HudIcons)
 
--- Une tuile : name (nom de l'instance), label (texte sous l'icône), icon (emoji), couleur, ordre dans la colonne
+-- Une tuile (style brique du kit UIverse) : name (nom de l'instance), label (texte sous l'icône),
+-- icon (emoji, remplacé par l'image du pack d'icônes quand HudIcons en a une), couleur, ordre
 function MenuDock.tile(name: string, label: string, icon: string, color: Color3, order: number): TextButton
 	local button: TextButton = Ui.new("TextButton", {
 		Name = name,
 		Text = "",
 		AutoButtonColor = false,
-		BackgroundColor3 = Color3.new(1, 1, 1),
 		LayoutOrder = order,
 		Parent = dock,
-	}, {
-		Ui.corner(16),
-		Ui.new("UIStroke", { Color = Color3.fromRGB(28, 22, 30), Thickness = 3.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
-		Ui.new("UIGradient", {
-			Rotation = 90,
-			Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, tint(color, 1.28)),
-				ColorSequenceKeypoint.new(0.45, color),
-				ColorSequenceKeypoint.new(1, tint(color, 0.62)),
-			}),
-		}),
 	})
+	Ui.brick(button, color, 6)
 	local scale: UIScale = Ui.new("UIScale", { Parent = button })
-
-	-- rayons de lumière derrière l'icône (le CanvasGroup les coupe aux bords arrondis)
-	local rays: CanvasGroup = Ui.new("CanvasGroup", { Name = "Rays", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), GroupTransparency = 0.55, ZIndex = 2, Parent = button }, { Ui.corner(14) })
-	for i = 0, 7 do
-		Ui.new("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.42),
-			Size = UDim2.new(0, 13, 2.2, 0),
-			Rotation = i * 22.5,
-			BackgroundColor3 = tint(color, 1.6),
-			BackgroundTransparency = 0.35,
-			BorderSizePixel = 0,
-			ZIndex = 2,
-			Parent = rays,
-		}, {
-			Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }),
-		})
-	end
-	-- halo clair au centre et liseré intérieur
-	Ui.new("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromScale(0.62, 0.62), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.78, BorderSizePixel = 0, ZIndex = 2, Parent = button }, { Ui.corner(40) })
-	Ui.new("Frame", { Name = "Rim", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -6, 1, -6), BackgroundTransparency = 1, ZIndex = 3, Parent = button }, {
-		Ui.corner(13),
-		Ui.new("UIStroke", { Color = tint(color, 1.5), Thickness = 1.5, Transparency = 0.35 }),
-	})
-
-	Ui.new("TextLabel", { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.06), Size = UDim2.fromScale(0.62, 0.58), BackgroundTransparency = 1, Text = icon, TextScaled = true, Font = Enum.Font.GothamBold, TextColor3 = Color3.new(1, 1, 1), ZIndex = 4, Parent = button })
-	local text = Ui.label({ Name = "Label", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -5), Size = UDim2.new(1, -8, 0.27, 0), Text = label, ZIndex = 5, Parent = button })
-	local stroke = text:FindFirstChildOfClass("UIStroke")
-	if stroke then
-		stroke.Thickness = 2
-		stroke.Transparency = 0
-		stroke.Color = Color3.fromRGB(28, 22, 30)
-	end
+	Ui.icon(HudIcons.tiles[name] or icon, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromScale(0.66, 0.66), ZIndex = 4, Parent = button })
+	Ui.heavy({ Name = "Label", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.fromScale(0.94, 0.25), Text = label, ZIndex = 5, Parent = button }, 2.5)
 
 	-- petit rebond au survol et au clic
 	local function to(v: number, t: number)
