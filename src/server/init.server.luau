@@ -33,8 +33,8 @@ BaseService.init(WorldBuilder.bases)
 HookService.init()
 SecretService.init(WorldBuilder.map)
 TrainingService.init(WorldBuilder.bases, WorldBuilder.alley)
-HookShopService.init(HookService.isBusy)
-RebirthService.init(HookService.isIdle)
+HookShopService.init(HookService.isBusy, HookService.stopAuto)
+RebirthService.init(HookService.isIdle, HookService.stopAuto)
 
 ------------------------------------------------------------------ état envoyé au client
 local dirty: { [Player]: boolean } = {}

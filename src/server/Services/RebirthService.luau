@@ -22,6 +22,9 @@ local lastRequest: { [Player]: number } = {}
 local isIdle: (Player) -> boolean = function()
 	return true
 end
+local stopAuto: (Player) -> boolean = function()
+	return false
+end
 
 local function fmt(n: number): string
 	local s = tostring(math.floor(n)):reverse():gsub("(%d%d%d)", "%1 "):reverse()
@@ -62,9 +65,11 @@ local MESSAGES = {
 	requirement = "Il te manque de l'argent ou de la Force pour renaître.",
 }
 
--- idle : fonction de HookService qui dit si le crochet du joueur est au repos
-function RebirthService.init(idle: (Player) -> boolean)
+-- idle : HookService.isIdle (crochet au repos) ; stop : HookService.stopAuto (une demande pendant un
+-- lancer auto arrête le mode auto pour que le joueur puisse renaître juste après)
+function RebirthService.init(idle: (Player) -> boolean, stop: (Player) -> boolean)
 	isIdle = idle
+	stopAuto = stop
 	Remotes.Rebirth.OnServerEvent:Connect(function(player: Player, action: any)
 		if action ~= "rebirth" then
 			return
@@ -81,6 +86,8 @@ function RebirthService.init(idle: (Player) -> boolean)
 			local mult = RebirthConfig.multiplier(n)
 			Remotes.Rebirth:FireAllClients({ owner = player.UserId, rebirths = n, multiplier = mult })
 			Remotes.Notify:FireAllClients(string.format("%s renaît ! Renaissance %s, argent et Force x%s", player.DisplayName, fmt(n), (tostring(mult):gsub("%.", ","))), Color3.fromRGB(255, 120, 230))
+		elseif reason == "busy" and stopAuto(player) then
+			Remotes.Notify:FireClient(player, "Lancer auto arrêté : tu pourras renaître dès que le crochet sera revenu.", Color3.fromRGB(255, 200, 80))
 		elseif MESSAGES[reason] then
 			Remotes.Notify:FireClient(player, MESSAGES[reason], Color3.fromRGB(255, 120, 100))
 		end

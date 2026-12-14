@@ -25,6 +25,8 @@ local GameConfig = {
 	AUTO_GAUGE_MAX = 0.85,
 	AUTO_DECIDE_AFTER = 3.5, -- secondes d'affichage de la carte en lancer automatique
 	AUTO_KEEP_FROM = 3, -- en automatique : garde à partir de cette rareté (index), vend le reste
+	AUTO_MAX_TIME = 30 * 60, -- le lancer auto s'arrête après 30 min d'affilée (le joueur doit le relancer)
+	AUTO_TOGGLE_COOLDOWN = 0.5, -- secondes minimum entre deux bascules du mode auto
 
 	-- Décrochage & Boost : pendant le vol, un clic « décroche » le crochet. Plus le clic est
 	-- proche du sommet de l'arc (APEX, en part de la durée du premier vol), plus le crochet

@@ -61,6 +61,9 @@ type State = {
 	impact: Vector3?,
 	autoDecide: thread?,
 	auto: boolean,
+	autoSince: number, -- début du lancer auto en cours (os.clock)
+	autoTicket: number, -- change à chaque bascule : annule les lancers auto programmés avant
+	autoToggle: number, -- dernière bascule demandée (anti-rafale)
 	token: number,
 	flight: Flight?,
 }
@@ -73,7 +76,7 @@ local function getState(player: Player): State
 	if existing then
 		return existing
 	end
-	local s: State = { phase = "idle", lastLaunch = 0, pending = nil, impact = nil, autoDecide = nil, auto = false, token = 0, flight = nil }
+	local s: State = { phase = "idle", lastLaunch = 0, pending = nil, impact = nil, autoDecide = nil, auto = false, autoSince = 0, autoTicket = 0, autoToggle = 0, token = 0, flight = nil }
 	states[player] = s
 	return s
 end
@@ -114,6 +117,19 @@ function HookService.isBusy(player: Player): boolean
 	return s ~= nil and s.phase == "busy"
 end
 
+-- Arrête le lancer auto (renaissance ou changement de crochet demandés pendant un lancer auto).
+-- Renvoie vrai s'il était actif.
+function HookService.stopAuto(player: Player): boolean
+	local s = states[player]
+	if not s or not s.auto then
+		return false
+	end
+	s.auto = false
+	s.autoTicket += 1
+	player:SetAttribute("AutoLaunch", false)
+	return true
+end
+
 function HookService.luckFor(player: Player): number
 	local profile = PlayerDataService.get(player)
 	return HookConfig.luckOf(profile and profile.hook)
@@ -121,7 +137,11 @@ end
 
 ------------------------------------------------------------------ fin d'un lancer
 local function setAuto(player: Player, state: State, on: boolean)
+	if on and not state.auto then
+		state.autoSince = os.clock()
+	end
 	state.auto = on
+	state.autoTicket += 1
 	player:SetAttribute("AutoLaunch", on)
 end
 
@@ -129,11 +149,21 @@ local function scheduleAuto(player: Player, state: State)
 	if not state.auto then
 		return
 	end
+	local ticket = state.autoTicket
 	task.delay(1.2, function()
+		-- Annulé si le joueur a rebasculé le mode, est parti, ou si un lancer est déjà en cours
+		if state.autoTicket ~= ticket or not state.auto or not player.Parent or state.phase ~= "idle" then
+			return
+		end
+		if os.clock() - state.autoSince > GameConfig.AUTO_MAX_TIME then
+			setAuto(player, state, false)
+			notify(player, string.format("Lancer automatique arrêté après %d min : appuie sur AUTO pour continuer", GameConfig.AUTO_MAX_TIME // 60), Color3.fromRGB(255, 200, 80))
+			return
+		end
 		local root = rootOf(player)
-		if state.auto and state.phase == "idle" and player.Parent and root and WorldLayout.inLaunchZone(root.Position) then
+		if root and WorldLayout.inLaunchZone(root.Position) then
 			launch(player, state, random:NextNumber(GameConfig.AUTO_GAUGE_MIN, GameConfig.AUTO_GAUGE_MAX))
-		elseif state.auto and player.Parent then
+		else
 			setAuto(player, state, false)
 			notify(player, "Lancer automatique arrêté : reviens sur la plateforme de lancer", Color3.fromRGB(255, 200, 80))
 		end
@@ -324,7 +354,11 @@ function HookService.init()
 			return
 		end
 		if action == "auto" then
-			setAuto(player, state, value == true)
+			if type(value) ~= "boolean" or value == state.auto or os.clock() - state.autoToggle < GameConfig.AUTO_TOGGLE_COOLDOWN then
+				return
+			end
+			state.autoToggle = os.clock()
+			setAuto(player, state, value)
 			if state.auto and state.phase == "idle" then
 				scheduleAuto(player, state)
 			end

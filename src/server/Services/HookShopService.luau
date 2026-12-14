@@ -21,6 +21,9 @@ local lastRequest: { [Player]: number } = {}
 local isBusy: (Player) -> boolean = function()
 	return false
 end
+local stopAuto: (Player) -> boolean = function()
+	return false
+end
 
 local function notify(player: Player, text: string, color: Color3?)
 	Remotes.Notify:FireClient(player, text, color)
@@ -69,9 +72,10 @@ local MESSAGES = {
 	busy = "Attends la fin du lancer pour changer de crochet.",
 }
 
--- busy : fonction de HookService qui dit si le joueur est en plein lancer
-function HookShopService.init(busy: (Player) -> boolean)
+-- busy : HookService.isBusy (en plein lancer) ; stop : HookService.stopAuto (arrête le lancer auto)
+function HookShopService.init(busy: (Player) -> boolean, stop: (Player) -> boolean)
 	isBusy = busy
+	stopAuto = stop
 	Remotes.Hooks.OnServerEvent:Connect(function(player: Player, action: any, hookId: any)
 		if type(action) ~= "string" or type(hookId) ~= "string" or #hookId > 32 then
 			return
@@ -85,7 +89,20 @@ function HookShopService.init(busy: (Player) -> boolean)
 		if not hook or (action ~= "buy" and action ~= "equip") then
 			return
 		end
+		-- Demandes sans effet : on répond sans toucher au lancer auto
+		local profile = PlayerDataService.get(player)
+		if not profile or (action == "equip" and profile.hook == hookId) then
+			return
+		end
+		if action == "buy" and profile.hooks[hookId] then
+			notify(player, MESSAGES.owned, Color3.fromRGB(255, 120, 100))
+			return
+		end
 		if isBusy(player) then
+			if stopAuto(player) then
+				notify(player, "Lancer auto arrêté : change de crochet dès que le crochet sera revenu.", Color3.fromRGB(255, 200, 80))
+				return
+			end
 			notify(player, MESSAGES.busy, Color3.fromRGB(255, 170, 80))
 			return
 		end
