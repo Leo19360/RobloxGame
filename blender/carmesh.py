@@ -409,10 +409,13 @@ class Car:
         poly = [(p[0], p[1]) for p in prof] + [(p[0], -p[1]) for p in reversed(prof)]
         a = math.radians(tilt)
         poly = [(yy * math.cos(a) + zz * math.sin(a) + y, -yy * math.sin(a) + zz * math.cos(a) + z) for (yy, zz) in poly]
-        self.prism(poly, "yz", -span / 2, span / 2, role, bevel=0.05)
-        pr = plate_role or role
-        plate = rrect(y + 0.05, z - plate_h * 0.25, chord + 0.35, plate_h, 0.2)
-        self.prism(plate, "yz", span / 2 - 0.02, span / 2 + 0.12, pr, bevel=0.04, mirror=True)
+        # le plan et ses dérives forment un groupe animé : ils basculent autour du bord d'attaque
+        # (aérofrein au freinage, salut au démarrage ; Controllers/CarAnimator, kind « spoiler »)
+        with self.anim("spoiler", "spoiler", (0, y - chord * 0.42, z), (1, 0, 0), amp=18):
+            self.prism(poly, "yz", -span / 2, span / 2, role, bevel=0.05)
+            pr = plate_role or role
+            plate = rrect(y + 0.05, z - plate_h * 0.25, chord + 0.35, plate_h, 0.2)
+            self.prism(plate, "yz", span / 2 - 0.02, span / 2 + 0.12, pr, bevel=0.04, mirror=True)
         if posts_role:
             px = post_x if post_x is not None else span * 0.3
             py = post_y if post_y is not None else y + 0.1

@@ -203,6 +203,7 @@ return {
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
 		},
 		anim = {
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 3.25, 4.533), axis = Vector3.new(-1, 0, 0), amp = 18 },
 			w1 = { kind = "wheel", pivot = Vector3.new(2.43, 1.25, -3.648), axis = Vector3.new(-1, 0, 0), r = 1.25 },
 			w2 = { kind = "wheel", pivot = Vector3.new(-2.43, 1.25, -3.648), axis = Vector3.new(-1, 0, 0), r = 1.25 },
 			w3 = { kind = "wheel", pivot = Vector3.new(2.43, 1.25, 3.534), axis = Vector3.new(-1, 0, 0), r = 1.25 },
@@ -254,6 +255,7 @@ return {
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
 		},
 		anim = {
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 3.45, 5.277), axis = Vector3.new(-1, 0, 0), amp = 18 },
 			w1 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w2 = { kind = "wheel", pivot = Vector3.new(-2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w3 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, 3.968), axis = Vector3.new(-1, 0, 0), r = 1.2 },
@@ -409,6 +411,7 @@ return {
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
 		},
 		anim = {
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 3.4, 5.187), axis = Vector3.new(-1, 0, 0), amp = 18 },
 			w1 = { kind = "wheel", pivot = Vector3.new(2.43, 1.2, -4.032), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w2 = { kind = "wheel", pivot = Vector3.new(-2.43, 1.2, -4.032), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w3 = { kind = "wheel", pivot = Vector3.new(2.43, 1.2, 3.906), axis = Vector3.new(-1, 0, 0), r = 1.2 },
@@ -437,6 +440,7 @@ return {
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
 		},
 		anim = {
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 3.45, 5.149), axis = Vector3.new(-1, 0, 0), amp = 18 },
 			w1 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w2 = { kind = "wheel", pivot = Vector3.new(-2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w3 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, 3.968), axis = Vector3.new(-1, 0, 0), r = 1.2 },
@@ -491,6 +495,7 @@ return {
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
 		},
 		anim = {
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 3.45, 5.277), axis = Vector3.new(-1, 0, 0), amp = 18 },
 			w1 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w2 = { kind = "wheel", pivot = Vector3.new(-2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w3 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, 3.968), axis = Vector3.new(-1, 0, 0), r = 1.2 },
@@ -680,6 +685,9 @@ return {
 			spot = { color = C(255, 210, 60), material = M.SmoothPlastic },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
 		},
+		anim = {
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 2.7, 6.054), axis = Vector3.new(-1, 0, 0), amp = 18 },
+		},
 	},
 	vulcan_fang = {
 		size = Vector3.new(6.36, 3.815, 13.389),
@@ -700,6 +708,7 @@ return {
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
 		},
 		anim = {
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 3.45, 5.149), axis = Vector3.new(-1, 0, 0), amp = 18 },
 			w1 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w2 = { kind = "wheel", pivot = Vector3.new(-2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w3 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, 3.968), axis = Vector3.new(-1, 0, 0), r = 1.2 },
@@ -800,6 +809,7 @@ return {
 			crown1 = { kind = "halo", pivot = Vector3.new(0, 3.5, 0), axis = Vector3.new(0, 1, 0), speed = 0.7, amp = 0.09 },
 			flame1 = { kind = "flicker", pivot = Vector3.new(-0.25, 0.74, 6.75), axis = Vector3.new(0, 0, 1), amp = 0.22, speed = 14 },
 			flame2 = { kind = "flicker", pivot = Vector3.new(0.25, 0.74, 6.75), axis = Vector3.new(0, 0, 1), amp = 0.22, speed = 14 },
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 3.45, 5.149), axis = Vector3.new(-1, 0, 0), amp = 18 },
 			w1 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w2 = { kind = "wheel", pivot = Vector3.new(-2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w3 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, 3.968), axis = Vector3.new(-1, 0, 0), r = 1.2 },
@@ -911,6 +921,7 @@ return {
 		},
 		anim = {
 			shroom1 = { kind = "wobble", pivot = Vector3.new(0, 2.7, 1.088), axis = Vector3.new(-0.958, 0, 0.287), amp = 7, speed = 2.2, phase = 0.714 },
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 2.7, 6.054), axis = Vector3.new(-1, 0, 0), amp = 18 },
 		},
 	},
 	glowcap_coupe = {
@@ -990,6 +1001,7 @@ return {
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
 		},
 		anim = {
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 3.45, 5.149), axis = Vector3.new(-1, 0, 0), amp = 18 },
 			w1 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w2 = { kind = "wheel", pivot = Vector3.new(-2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w3 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, 3.968), axis = Vector3.new(-1, 0, 0), r = 1.2 },
@@ -1017,6 +1029,7 @@ return {
 			vein = { color = C(80, 255, 220), material = M.Neon },
 		},
 		anim = {
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 3.45, 5.277), axis = Vector3.new(-1, 0, 0), amp = 18 },
 			w1 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w2 = { kind = "wheel", pivot = Vector3.new(-2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w3 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, 3.968), axis = Vector3.new(-1, 0, 0), r = 1.2 },
@@ -1077,6 +1090,7 @@ return {
 		},
 		anim = {
 			orbit1 = { kind = "spin", pivot = Vector3.new(0, 2, 0), axis = Vector3.new(0, 0.97, -0.242), speed = 0.9 },
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 3.45, 5.149), axis = Vector3.new(-1, 0, 0), amp = 18 },
 			w1 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w2 = { kind = "wheel", pivot = Vector3.new(-2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w3 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, 3.968), axis = Vector3.new(-1, 0, 0), r = 1.2 },
@@ -1215,6 +1229,7 @@ return {
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
 		},
 		anim = {
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 3.45, 5.149), axis = Vector3.new(-1, 0, 0), amp = 18 },
 			w1 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w2 = { kind = "wheel", pivot = Vector3.new(-2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w3 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, 3.968), axis = Vector3.new(-1, 0, 0), r = 1.2 },
@@ -1301,6 +1316,7 @@ return {
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
 		},
 		anim = {
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 3.45, 5.149), axis = Vector3.new(-1, 0, 0), amp = 18 },
 			w1 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w2 = { kind = "wheel", pivot = Vector3.new(-2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w3 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, 3.968), axis = Vector3.new(-1, 0, 0), r = 1.2 },
@@ -1581,6 +1597,7 @@ return {
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
 		},
 		anim = {
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 3.45, 5.149), axis = Vector3.new(-1, 0, 0), amp = 18 },
 			w1 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w2 = { kind = "wheel", pivot = Vector3.new(-2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w3 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, 3.968), axis = Vector3.new(-1, 0, 0), r = 1.2 },
@@ -1609,6 +1626,7 @@ return {
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
 		},
 		anim = {
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 3.45, 5.277), axis = Vector3.new(-1, 0, 0), amp = 18 },
 			w1 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w2 = { kind = "wheel", pivot = Vector3.new(-2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w3 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, 3.968), axis = Vector3.new(-1, 0, 0), r = 1.2 },
@@ -1658,6 +1676,7 @@ return {
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
 		},
 		anim = {
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 3.5, 4.218), axis = Vector3.new(-1, 0, 0), amp = 18 },
 			w1 = { kind = "wheel", pivot = Vector3.new(-2.55, 1.5, -3.12), axis = Vector3.new(-1, 0, 0), r = 1.5 },
 			w2 = { kind = "wheel", pivot = Vector3.new(2.55, 1.5, -3.12), axis = Vector3.new(-1, 0, 0), r = 1.5 },
 			w3 = { kind = "wheel", pivot = Vector3.new(-2.55, 1.5, 3.12), axis = Vector3.new(-1, 0, 0), r = 1.5 },
@@ -1770,6 +1789,7 @@ return {
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
 		},
 		anim = {
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 3.45, 5.149), axis = Vector3.new(-1, 0, 0), amp = 18 },
 			w1 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w2 = { kind = "wheel", pivot = Vector3.new(-2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w3 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, 3.968), axis = Vector3.new(-1, 0, 0), r = 1.2 },
@@ -1852,6 +1872,7 @@ return {
 		},
 		anim = {
 			orbit1 = { kind = "spin", pivot = Vector3.new(0, 2, 0), axis = Vector3.new(0, 0.978, -0.208), speed = 0.9 },
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 3.45, 5.277), axis = Vector3.new(-1, 0, 0), amp = 18 },
 			w1 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w2 = { kind = "wheel", pivot = Vector3.new(-2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w3 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, 3.968), axis = Vector3.new(-1, 0, 0), r = 1.2 },
@@ -1880,6 +1901,7 @@ return {
 			void2 = { color = C(60, 20, 120), material = M.Neon },
 		},
 		anim = {
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 3.45, 5.149), axis = Vector3.new(-1, 0, 0), amp = 18 },
 			w1 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w2 = { kind = "wheel", pivot = Vector3.new(-2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w3 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, 3.968), axis = Vector3.new(-1, 0, 0), r = 1.2 },
@@ -2023,6 +2045,7 @@ return {
 			wind = { color = C(250, 252, 255), material = M.SmoothPlastic },
 		},
 		anim = {
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 3.45, 5.277), axis = Vector3.new(-1, 0, 0), amp = 18 },
 			w1 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w2 = { kind = "wheel", pivot = Vector3.new(-2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w3 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, 3.968), axis = Vector3.new(-1, 0, 0), r = 1.2 },
@@ -2173,6 +2196,7 @@ return {
 		anim = {
 			orbit1 = { kind = "spin", pivot = Vector3.new(0, 2.2, 0), axis = Vector3.new(0, 0.951, -0.309), speed = 0.9 },
 			orbit2 = { kind = "spin", pivot = Vector3.new(0, 2.4, 0), axis = Vector3.new(-0.139, 0.952, 0.273), speed = -1.17 },
+			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 3.45, 5.277), axis = Vector3.new(-1, 0, 0), amp = 18 },
 			w1 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w2 = { kind = "wheel", pivot = Vector3.new(-2.53, 1.2, -4.096), axis = Vector3.new(-1, 0, 0), r = 1.2 },
 			w3 = { kind = "wheel", pivot = Vector3.new(2.53, 1.2, 3.968), axis = Vector3.new(-1, 0, 0), r = 1.2 },

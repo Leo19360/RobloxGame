@@ -19,6 +19,8 @@ local Workspace = game:GetService("Workspace")
 local CarMeshKit = require(ReplicatedStorage:WaitForChild("Shared").Config.CarMeshKitAll) :: any
 local CarFx = require(ReplicatedStorage.Shared.Config.CarFx) :: any
 local CarVfx = require(script.Parent.CarVfx)
+-- courbes animées dans Blender (blender/carmotion.py) : un cycle par type de mouvement
+local Motion = require(ReplicatedStorage.Shared.Config.CarMotion) :: any
 
 local CarAnimator = {}
 
@@ -26,6 +28,13 @@ local RADIUS = 200 -- au-delà : rien ne bouge
 local FX_RADIUS = CarFx.FX_RADIUS -- particules et effets allumés en deçà
 local MOTION = CarFx.MOTION
 local IDLE_SPIN = 1.2 -- rad/s : roues des voitures à l'arrêt (vitrines, bases)
+-- suspension (voitures proches seulement) : plongée au freinage, cabrage à l'accélération, roulis en virage
+local PITCH_PER_ACCEL = 0.0028 -- rad par stud/s²
+local PITCH_MAX = 0.08
+local ROLL_PER_TURN = 0.0016 -- rad par (rad/s × stud/s)
+local ROLL_MAX = 0.07
+local STEER_PER_TURN = 0.45 -- braquage des roues avant (rad par rad/s de lacet)
+local STEER_MAX = 0.5
 local TAU = math.pi * 2
 
 type Group = { name: string, a: any, parts: { BasePart }, rest: { CFrame }, transp: { number }, angle: number }
@@ -42,13 +51,24 @@ type Entry = {
 	frame: number,
 	vfx: CarVfx.Fx?,
 	fxOn: boolean,
-	statics: { BasePart }, -- pièces fixes, déplacées seulement pour la lévitation
+	statics: { BasePart }, -- pièces fixes : déplacées pour la suspension et la lévitation
 	staticRest: { CFrame },
+	accel: number,
+	lastLook: Vector3?,
+	yawRate: number,
+	steer: number,
+	pitch: number,
+	roll: number,
+	moved: boolean, -- pièces fixes hors de leur place (à remettre si la voiture s'éloigne)
+	kickT: number, -- démarrage : salut des ailerons
+	prevSpeed: number?,
+	still: boolean, -- à l'arrêt (pour détecter le démarrage)
 }
 
 local ranked: { [Model]: boolean } = {} -- les FX_MAX_CARS voitures les plus proches (effets complets)
 
 local entries: { [Model]: Entry } = {}
+CarAnimator.entries = entries -- lecture seule (tests en Play)
 
 ------------------------------------------------------------------ particules
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
@@ -180,7 +200,7 @@ local function register(inst: Instance)
 		return
 	end
 	local statics, staticRest = {}, {}
-	if vfx and vfx.hover > 0 then
+	do
 		local grouped: { [BasePart]: boolean } = {}
 		for _, g in groups do
 			for _, p in g.parts do
@@ -211,6 +231,15 @@ local function register(inst: Instance)
 		fxOn = false,
 		statics = statics,
 		staticRest = staticRest,
+		accel = 0,
+		lastLook = nil,
+		yawRate = 0,
+		steer = 0,
+		pitch = 0,
+		roll = 0,
+		moved = false,
+		kickT = -10,
+		still = true,
 	}
 end
 
@@ -219,11 +248,79 @@ local function unregister(inst: Instance)
 end
 
 ------------------------------------------------------------------ pose d'un groupe
+local function curve(arr: { number }?, u: number): number
+	if not arr then
+		return 0
+	end
+	local n = #arr
+	local x = (u % 1) * n
+	local i = math.floor(x)
+	local f = x - i
+	local a0 = arr[i % n + 1]
+	local a1 = arr[(i + 1) % n + 1]
+	return a0 + (a1 - a0) * f
+end
+
+local function setTransp(g: Group, add: number)
+	for i, p in g.parts do
+		p.Transparency = math.clamp(g.transp[i] + add, 0, 1)
+	end
+end
+
 local function groupRot(g: Group, t: number, dt: number, speed: number, scale: number, e: Entry): CFrame
 	local a = g.a
 	local k = a.kind
 	local ph = (a.phase or 0) * TAU + e.seed
-	if k == "wheel" then
+	local mo = Motion[k]
+	if mo and k ~= "wheel" then
+		-- cycle animé dans Blender : u avance de 1 par période (2π / speed, comme l'ancien sinus)
+		local u = (t * (a.speed or 1) + ph) / TAU
+		if k == "puff" then
+			u = t * (a.speed or 0.5) + (a.phase or 0)
+		elseif k == "blink" then
+			u = t * (a.speed or 4) / 2 + (a.phase or 0)
+		end
+		local ang = curve(mo.a, u)
+		local lift = curve(mo.l, u)
+		local tilt = curve(mo.s, u)
+		if mo.o then
+			setTransp(g, curve(mo.o, u) * (if k == "puff" then 0.98 else 1))
+		end
+		if k == "flap" then
+			return CFrame.new(Vector3.yAxis * lift * 0.35 * scale)
+				* CFrame.fromAxisAngle(a.axis, math.rad(a.amp or 15) * ang * (a.dir or 1))
+				* CFrame.Angles(0, 0, tilt * (a.dir or 1))
+		elseif k == "halo" then
+			return CFrame.new(a.axis * (a.amp or 0.15) * scale * lift)
+				* CFrame.fromAxisAngle(a.axis, (t * (a.speed or 1)) % TAU)
+				* CFrame.Angles(tilt, 0, tilt * 0.6)
+		elseif k == "wobble" then
+			return CFrame.fromAxisAngle(a.axis, math.rad(a.amp or 5) * ang) * CFrame.Angles(0, tilt, 0)
+		elseif k == "bob" then
+			return CFrame.new(a.axis * (a.amp or 0.15) * scale * lift)
+		elseif k == "puff" then
+			return CFrame.new(a.axis * (a.rise or 1.5) * scale * lift) * CFrame.Angles(0, tilt, 0)
+		elseif k == "spin" then
+			local turns = math.floor(u) + ang
+			return CFrame.fromAxisAngle(a.axis, turns * TAU * (if (a.speed or 1) < 0 then -1 else 1)) * CFrame.Angles(tilt, 0, 0)
+		elseif k == "blink" then
+			return CFrame.identity
+		end
+	end
+	if k == "spoiler" then
+		-- aileron : aérofrein au freinage, s'incline avec la vitesse, salut (courbe Blender) au démarrage
+		local amp = math.rad(a.amp or 18)
+		local want = math.clamp(math.abs(speed) / 45, 0, 1) * 0.35
+		if e.accel < -10 and math.abs(speed) > 3 then
+			want = 1
+		end
+		local since = t - e.kickT
+		if since < 1.2 and Motion.spoiler_kick then
+			want = math.max(want, curve(Motion.spoiler_kick.a, since / 1.2 * 0.999))
+		end
+		g.angle += (want - g.angle) * math.min(1, dt * 6)
+		return CFrame.fromAxisAngle(a.axis, amp * g.angle)
+	elseif k == "wheel" then
 		local r = (a.r or 1) * scale
 		local rate = if math.abs(speed) > 0.4 then speed / r else IDLE_SPIN
 		g.angle = (g.angle - rate * dt) % TAU
@@ -293,6 +390,28 @@ RunService.RenderStepped:Connect(function(dt: number)
 			e.speed += (s - e.speed) * math.min(1, dt * 8)
 		end
 		e.lastPos = pos
+		-- accélération et lacet (pour la suspension, les ailerons et le braquage)
+		if dt > 0 then
+			local prevSpeed = e.speed -- vitesse lissée de cette image
+			e.accel += (((prevSpeed - (e.prevSpeed or prevSpeed)) / dt) - e.accel) * math.min(1, dt * 5)
+			e.prevSpeed = prevSpeed
+			local look = rootCF.LookVector
+			if e.lastLook then
+				local cross = (e.lastLook :: Vector3):Cross(look)
+				local yaw = math.asin(math.clamp(cross.Y, -1, 1)) / dt
+				if math.abs(yaw) > 6 then
+					yaw = 0 -- demi-tour instantané
+				end
+				e.yawRate += (yaw - e.yawRate) * math.min(1, dt * 6)
+			end
+			e.lastLook = look
+			if e.still and math.abs(e.speed) > 3 then
+				e.kickT = t -- elle démarre
+				e.still = false
+			elseif math.abs(e.speed) < 1 then
+				e.still = true
+			end
+		end
 		local fxOn = dist < FX_RADIUS and (ranked[model] == true or not inWorld)
 		if e.vfx and fxOn ~= e.fxOn then
 			e.vfx.setActive(fxOn)
@@ -325,14 +444,32 @@ RunService.RenderStepped:Connect(function(dt: number)
 			hoverNow = vfx.hover * (1 + 0.25 * math.sin(t * 1.6 + e.seed))
 			base = rootCF * CFrame.new(0, hoverNow, 0) * CFrame.Angles(math.sin(t * 1.1 + e.seed) * 0.035, 0, math.sin(t * 1.3 + e.seed) * 0.045)
 		end
-		for i, p in e.statics do
-			local cf = base * e.staticRest[i]
-			if inWorld then
-				table.insert(parts, p)
-				table.insert(cfs, cf)
-			else
-				p.CFrame = cf
+		local suspend = fxOn and inWorld
+		if suspend then
+			local sp = math.abs(e.speed)
+			local wantPitch = math.clamp(e.accel * PITCH_PER_ACCEL, -PITCH_MAX, PITCH_MAX)
+			local wantRoll = math.clamp(e.yawRate * e.speed * ROLL_PER_TURN, -ROLL_MAX, ROLL_MAX)
+			-- ressort amorti : dépasse un peu puis se pose
+			e.pitch += (wantPitch - e.pitch) * math.min(1, step * 7)
+			e.roll += (wantRoll - e.roll) * math.min(1, step * 6)
+			local rumble = if sp < 1 then 0.012 else 0.004 + math.min(sp / 40, 1) * 0.02
+			local bounce = math.noise(t * 9, e.seed) * rumble * scale
+			local shake = math.noise(e.seed, t * 23) * (if sp < 1 then 0.006 else 0.003)
+			base = base * CFrame.new(0, bounce, 0) * CFrame.Angles(e.pitch + shake, 0, e.roll)
+			e.steer += (math.clamp(e.yawRate * STEER_PER_TURN, -STEER_MAX, STEER_MAX) - e.steer) * math.min(1, step * 8)
+		end
+		if suspend or hoverNow > 0 or e.moved then
+			local back = not (suspend or hoverNow > 0)
+			for i, p in e.statics do
+				local cf = (if back then rootCF else base) * e.staticRest[i]
+				if inWorld then
+					table.insert(parts, p)
+					table.insert(cfs, cf)
+				else
+					p.CFrame = cf
+				end
 			end
+			e.moved = not back
 		end
 		if vfx and fxOn then
 			vfx.update(t, step, e.speed, hoverNow)
@@ -340,6 +477,9 @@ RunService.RenderStepped:Connect(function(dt: number)
 		for _, g in e.groups do
 			local rot = groupRot(g, t, step, e.speed, scale, e)
 			local piv = CFrame.new(g.a.pivot * scale)
+			if g.a.kind == "wheel" and g.a.pivot.Z < 0 and e.steer ~= 0 then
+				rot = CFrame.Angles(0, e.steer, 0) * rot -- roues avant : braquage
+			end
 			local m = base * piv * rot * piv:Inverse()
 			for i, p in g.parts do
 				local cf = m * g.rest[i]
