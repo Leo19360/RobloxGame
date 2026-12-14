@@ -8,6 +8,8 @@
 -- Le cycle est déterministe (heure du serveur) : le serveur compte les tractions avec cycle(), et
 -- chaque client anime la voiture, la corde et le personnage avec la même fonction.
 
+local Economy = require(script.Parent.EconomyConfig)
+
 export type Tier = {
 	level: number,
 	carId: string, -- voiture tirée (modèle de la collection, Shared.CarModels)
@@ -17,26 +19,32 @@ export type Tier = {
 	effort: number, -- 0 à 1 : lourdeur ressentie (inclinaison du corps, vitesse de la voiture)
 }
 
-local TIERS: { Tier } = {
-	{ level = 1, carId = "dune_hopper", name = "Dune Hopper", cost = 0, gain = 1, effort = 0.1 },
-	{ level = 2, carId = "frost_rally", name = "Frost Rally", cost = 300, gain = 3, effort = 0.22 },
-	{ level = 3, carId = "red_rock_v8", name = "Red Rock V8", cost = 2000, gain = 8, effort = 0.34 },
-	{ level = 4, carId = "canyon_runner", name = "Canyon Runner", cost = 10000, gain = 20, effort = 0.46 },
-	{ level = 5, carId = "stone_chariot", name = "Stone Chariot", cost = 50000, gain = 50, effort = 0.58 },
-	{ level = 6, carId = "relic_raider", name = "Relic Raider", cost = 250000, gain = 130, effort = 0.7 },
-	{ level = 7, carId = "basalt_bruiser", name = "Basalt Bruiser", cost = 1200000, gain = 330, effort = 0.84 },
-	{ level = 8, carId = "snowplow_titan", name = "Snowplow Titan", cost = 6000000, gain = 850, effort = 1 },
-}
+local TIERS: { Tier } = ({
+	{ level = 1, carId = "dune_hopper", name = "Dune Hopper", effort = 0.1 },
+	{ level = 2, carId = "frost_rally", name = "Frost Rally", effort = 0.22 },
+	{ level = 3, carId = "red_rock_v8", name = "Red Rock V8", effort = 0.34 },
+	{ level = 4, carId = "canyon_runner", name = "Canyon Runner", effort = 0.46 },
+	{ level = 5, carId = "stone_chariot", name = "Stone Chariot", effort = 0.58 },
+	{ level = 6, carId = "relic_raider", name = "Relic Raider", effort = 0.7 },
+	{ level = 7, carId = "basalt_bruiser", name = "Basalt Bruiser", effort = 0.84 },
+	{ level = 8, carId = "snowplow_titan", name = "Snowplow Titan", effort = 1 },
+} :: any)
+
+for i, tier in TIERS do
+	local e = Economy.TRAINING[i]
+	assert(e, "EconomyConfig : palier manquant " .. i)
+	tier.cost, tier.gain = e.cost, e.gain
+end
 
 local TrainingConfig = {
 	tiers = TIERS,
 	count = #TIERS,
 
 	-- Rythme : PULLS tractions amènent la voiture au joueur, puis elle recule au départ.
-	PULL_TIME = 1.25, -- secondes par traction
+	PULL_TIME = Economy.PULL_TIME, -- secondes par traction
 	STROKE = 0.42, -- part de la traction où la voiture avance (le reste : on reprend la corde)
-	PULLS = 8,
-	RESET_TIME = 1.8,
+	PULLS = Economy.PULLS,
+	RESET_TIME = Economy.RESET_TIME,
 
 	-- Géométrie, dans le repère de la base (-Z local = entrée côté place).
 	PAD = Vector3.new(0, 0, 48), -- tapis où se place le joueur (il regarde vers -Z, la voiture)

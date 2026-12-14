@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.Remotes)
 local Ambience = require(Shared.Config.Ambience)
+local EconomyConfig = require(Shared.Config.EconomyConfig)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
@@ -16,7 +17,7 @@ local SecretService = {}
 type Secret = { reward: number, text: string, color: Color3 }
 
 local SECRETS: { [string]: Secret } = {
-	islet = { reward = 2500, text = "Secret trouvé : l'îlot oublié ! +2 500 $", color = Color3.fromRGB(255, 220, 120) },
+	islet = { reward = EconomyConfig.SECRET_ISLET, text = "Secret trouvé : l'îlot oublié ! +" .. string.reverse((string.gsub(string.reverse(tostring(EconomyConfig.SECRET_ISLET)), "(%d%d%d)(%d)", "%1 %2"))) .. " $", color = Color3.fromRGB(255, 220, 120) },
 }
 
 local MAX_DISTANCE = 14

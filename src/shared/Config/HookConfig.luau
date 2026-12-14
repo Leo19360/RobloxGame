@@ -1,7 +1,7 @@
 --!strict
 -- Les 8 crochets de la dépanneuse. Chaque crochet multiplie la chance du tirage (Shared.Odds) :
--- la part des raretés plus rares grandit, celle des Communs baisse. Valeurs provisoires,
--- équilibrées à l'étape 3 (économie). Le premier crochet est offert à tous les joueurs.
+-- la part des raretés plus rares grandit, celle des Communs baisse. Prix et chance
+-- viennent de EconomyConfig. Le premier crochet est offert à tous les joueurs.
 -- id      : identifiant stable (sauvegardé dans le profil, ne jamais le renommer)
 -- luck    : multiplicateur de chance appliqué à chaque tirage
 -- price   : prix en $ (0 = offert)
@@ -20,18 +20,25 @@ export type Hook = {
 	accent: Color3,
 }
 
+local Economy = require(script.Parent.EconomyConfig)
 local C = Color3.fromRGB
 
-local list: { Hook } = {
-	{ id = "rusty", index = 1, name = "Crochet rouillé", description = "Le vieux crochet de la dépanneuse. Il tient encore, à peu près.", luck = 1, price = 0, model = "Hook_Rusty", color = C(150, 92, 60), accent = C(90, 70, 60) },
-	{ id = "steel", index = 2, name = "Crochet d'acier", description = "Acier forgé et câble neuf : les belles voitures s'accrochent mieux.", luck = 1.25, price = 2500, model = "Hook_Steel", color = C(185, 195, 210), accent = C(60, 70, 90) },
-	{ id = "tow", index = 3, name = "Grappin de remorqueur", description = "Trois griffes de port de pêche, pour ne rien laisser filer.", luck = 1.5, price = 15000, model = "Hook_Tow", color = C(255, 196, 40), accent = C(40, 40, 46) },
-	{ id = "magnet", index = 4, name = "Crochet aimanté", description = "Un électro-aimant qui attire les carrosseries rares.", luck = 2, price = 60000, model = "Hook_Magnet", color = C(230, 50, 50), accent = C(70, 140, 255) },
-	{ id = "magma", index = 5, name = "Griffe de magma", description = "Forgée dans le volcan, encore brûlante.", luck = 2.5, price = 250000, model = "Hook_Magma", color = C(60, 40, 36), accent = C(255, 120, 30) },
-	{ id = "crystal", index = 6, name = "Crochet de cristal", description = "Taillé dans un cristal de la jungle néon.", luck = 3, price = 1000000, model = "Hook_Crystal", color = C(120, 240, 255), accent = C(200, 90, 255) },
-	{ id = "astral", index = 7, name = "Ancre astrale", description = "Une ancre tombée des étoiles de la nuit astrale.", luck = 4, price = 5000000, model = "Hook_Astral", color = C(40, 36, 110), accent = C(255, 230, 120) },
-	{ id = "celestial", index = 8, name = "Crochet céleste", description = "Le crochet des temples du ciel. Les voitures divines l'attendent.", luck = 5, price = 25000000, model = "Hook_Celestial", color = C(255, 245, 220), accent = C(255, 205, 70) },
-}
+local list: { Hook } = ({
+	{ id = "rusty", index = 1, name = "Crochet rouillé", description = "Le vieux crochet de la dépanneuse. Il tient encore, à peu près.", model = "Hook_Rusty", color = C(150, 92, 60), accent = C(90, 70, 60) },
+	{ id = "steel", index = 2, name = "Crochet d'acier", description = "Acier forgé et câble neuf : les belles voitures s'accrochent mieux.", model = "Hook_Steel", color = C(185, 195, 210), accent = C(60, 70, 90) },
+	{ id = "tow", index = 3, name = "Grappin de remorqueur", description = "Trois griffes de port de pêche, pour ne rien laisser filer.", model = "Hook_Tow", color = C(255, 196, 40), accent = C(40, 40, 46) },
+	{ id = "magnet", index = 4, name = "Crochet aimanté", description = "Un électro-aimant qui attire les carrosseries rares.", model = "Hook_Magnet", color = C(230, 50, 50), accent = C(70, 140, 255) },
+	{ id = "magma", index = 5, name = "Griffe de magma", description = "Forgée dans le volcan, encore brûlante.", model = "Hook_Magma", color = C(60, 40, 36), accent = C(255, 120, 30) },
+	{ id = "crystal", index = 6, name = "Crochet de cristal", description = "Taillé dans un cristal de la jungle néon.", model = "Hook_Crystal", color = C(120, 240, 255), accent = C(200, 90, 255) },
+	{ id = "astral", index = 7, name = "Ancre astrale", description = "Une ancre tombée des étoiles de la nuit astrale.", model = "Hook_Astral", color = C(40, 36, 110), accent = C(255, 230, 120) },
+	{ id = "celestial", index = 8, name = "Crochet céleste", description = "Le crochet des temples du ciel. Les voitures divines l'attendent.", model = "Hook_Celestial", color = C(255, 245, 220), accent = C(255, 205, 70) },
+} :: any)
+
+for _, hook in list do
+	local e = Economy.HOOKS[hook.id]
+	assert(e, "EconomyConfig : crochet manquant " .. hook.id)
+	hook.luck, hook.price = e.luck, e.price
+end
 
 local byId: { [string]: Hook } = {}
 for _, hook in list do
