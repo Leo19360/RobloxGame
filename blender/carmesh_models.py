@@ -168,6 +168,7 @@ def sports(c, **kw):
     exs = {"twin": [(W / 2 - 1.15,), (-(W / 2 - 1.15),)], "quad": [(W / 2 - 1.0,), (W / 2 - 1.45,), (-(W / 2 - 1.0),), (-(W / 2 - 1.45),)],
            "center": [(0.25,), (-0.25,)], None: []}[ex]
     for (xe,) in exs:
+        c.emit("exhaust", (xe, yb(1.0) + 0.4, ride + 0.32), (0, 1, 0.15), size=0.5)
         c.cyl((xe, yb(1.0) + 0.05, ride + 0.32), 0.19, 0.6, "metal", "Y", 16, 0.04)
         c.cyl((xe, yb(1.0) + 0.32, ride + 0.32), 0.13, 0.1, "dark", "Y", 16, 0.0)
     # aileron
@@ -406,8 +407,9 @@ def sparkles(c, b, role, n=24, seed=5, size=(0.06, 0.12), targets=None):
         s = rng.uniform(*size)
         p = loc + nor * 0.02
         R = look_R(nor)
-        c.box(tuple(p), (s * 2.4, s * 0.55, 0.06), role, R=R @ RZ(rng.uniform(0, 90)), bevel=0.02, seg=1)
-        c.box(tuple(p), (s * 0.55, s * 2.4, 0.06), role, R=R @ RZ(rng.uniform(0, 90)), bevel=0.02, seg=1)
+        with c.fixed():
+            c.box(tuple(p), (s * 2.4, s * 0.55, 0.06), role, R=R @ RZ(rng.uniform(0, 90)), bevel=0.02, seg=1)
+            c.box(tuple(p), (s * 0.55, s * 2.4, 0.06), role, R=R @ RZ(rng.uniform(0, 90)), bevel=0.02, seg=1)
         placed += 1
 
 
@@ -418,6 +420,7 @@ def angel_wings(c, root, span, rise, role, tip_role=None, n=7, back=1.6, th=0.16
     rx_, ry_, rz_ = root
     o = math.radians(out)
     for sd in (1, -1):
+      with c.anim("wing", "flap", (rx_ * sd, ry_, rz_), (0, 1, 0), amp=16, speed=2.4, dir=sd):
         S = Matrix.Diagonal((sd, 1, 1))
         for row in range(2):
             m = n if row == 0 else n - 1
@@ -438,19 +441,24 @@ def angel_wings(c, root, span, rise, role, tip_role=None, n=7, back=1.6, th=0.16
 
 
 def halo(c, center, R, role, r=0.12):
-    torus(c, center, R, r, role, axis="Z", segs=36, rsegs=8)
+    with c.anim("halo", "halo", center, (0, 0, 1), speed=1.2, amp=0.18):
+        torus(c, center, R, r, role, axis="Z", segs=36, rsegs=8)
 
 
 def orbit(c, center, R, role, tilt=(18, 0, 25), r=0.07, beads=0, bead_role=None):
     M = (RX(tilt[0]) @ RY(tilt[1]) @ RZ(tilt[2]))
-    torus(c, center, R, r, role, axis="Z", segs=56, rsegs=6, M=M)
-    for k in range(beads):
+    n = len([k for k in c.anims if k.startswith("orbit")])
+    with c.anim("orbit", "spin", center, tuple(M @ Vector((0, 0, 1))), speed=0.9 * (1 if n % 2 == 0 else -1.3)):
+      torus(c, center, R, r, role, axis="Z", segs=56, rsegs=6, M=M)
+      for k in range(beads):
         a = 2 * math.pi * k / beads
         p = Vector(center) + M @ Vector((R * math.cos(a), R * math.sin(a), 0))
         c.ball(tuple(p), 0.22, bead_role or role, segs=10)
 
 
 def crown(c, x, y, z, s=1.0, gold="gold", gem="gem"):
+  # couronne qui flotte et tourne doucement sur elle-même
+  with c.anim("crown", "halo", (x, y, z), (0, 0, 1), speed=0.7, amp=0.1 * s):
     c.lathe([(0.0, 0.0), (0.62 * s, 0.0), (0.7 * s, 0.05 * s), (0.7 * s, 0.32 * s), (0.6 * s, 0.36 * s), (0.0, 0.36 * s)], (x, y, z), gold, axis="Z", segs=20)
     for k in range(5):
         a = 2 * math.pi * k / 5
@@ -463,12 +471,14 @@ def crown(c, x, y, z, s=1.0, gold="gold", gem="gem"):
 def flames(c, pts, role, role2=None, length=1.4, d=(0, 1, 0)):
     """Flammes (cônes néon) qui sortent des échappements."""
     for p in pts:
+      with c.anim("flame", "flicker", p, d, amp=0.22, speed=14):
         R = look_R(d)
         q = Vector(p) + Vector(d).normalized() * (length / 2)
         c.cyl(tuple(q), 0.26, length, role, "Z", 10, 0.0, r2=0.03, R=R)
         if role2:
             q2 = Vector(p) + Vector(d).normalized() * (length * 0.35)
             c.cyl(tuple(q2), 0.16, length * 0.6, role2, "Z", 10, 0.0, r2=0.02, R=R)
+      c.emit("fire", p, d, size=0.7)
 
 
 def seat(c, x, y, z, role, w=1.0, role2=None):
@@ -538,7 +548,8 @@ def buggy(c, L=10.6, W=6.4, r=1.5, tw=1.3, axles=(0.2, 0.8), ride=1.05, cage="da
         c.box((sd * wi * 0.7, y(0.98) + 0.05, zf + 0.6), (0.5, 0.12, 0.3), "tail", bevel=0.05)
     # suspensions (bras + ressorts)
     for t in axles:
-        for sd in (1, -1):
+      for sd in (1, -1):
+        with c.fixed():
             wx = sd * (W / 2 - tw / 2)
             c.tube([(sd * wi * 0.8, y(t) - 0.35, zf + 0.2), (wx - sd * 0.5, y(t), r)], 0.09, "metal")
             c.tube([(sd * wi * 0.8, y(t) + 0.35, zf + 0.2), (wx - sd * 0.5, y(t), r)], 0.09, "metal")
@@ -547,6 +558,7 @@ def buggy(c, L=10.6, W=6.4, r=1.5, tw=1.3, axles=(0.2, 0.8), ride=1.05, cage="da
     if exhaust_up:
         for sd in (1, -1):
             c.tube([(sd * wi * 0.5, y(0.9), zf + 0.9), (sd * wi * 0.55, y(0.97), zf + 1.6), (sd * wi * 0.6, y(0.99), zf + 2.6)], 0.17, "metal", fillet=0.3)
+            c.emit("exhaust", (sd * wi * 0.6, y(0.99), zf + 2.7), (0, 0.3, 1), size=0.5)
     # aileron
     if wing:
         c.wing(y(0.95), zf + 2.35, W * 0.62, 1.1, panel, posts_role=cage, post_h=1.25)
@@ -590,7 +602,8 @@ def formula(c, L=13.6, W=6.4, rf=1.1, rr=1.25, twf=1.05, twr=1.35, paint="paint"
     c.wing(y(1.0) - 0.2, 2.7, W * 0.6, 1.3, wing_role, plate_role="dark", plate_h=1.4, posts_role="dark", post_x=0.25, post_h=1.2)
     # suspensions
     for t, tw, rr_ in ((axles[0], twf, rf), (axles[1], twr, rr)):
-        for sd in (1, -1):
+      for sd in (1, -1):
+        with c.fixed():
             wx = sd * (W / 2 - tw / 2)
             for dz, dy in ((0.25, -0.25), (-0.15, 0.25)):
                 c.tube([(sd * 0.9, y(t) + dy, rr_ + dz), (wx - sd * tw * 0.4, y(t), rr_ + dz * 0.6)], 0.07, "dark")
@@ -652,7 +665,8 @@ def dune_hopper():
     rng = random.Random(4)
     for k in range(10):
         t = rng.uniform(0.05, 0.95)
-        c.box((rng.choice((-1, 1)) * rng.uniform(0.3, wi), y(t), zf + rng.uniform(0.3, 1.1)), (0.08, rng.uniform(0.4, 0.9), rng.uniform(0.2, 0.4)), "dirt", bevel=0.03, seg=1)
+        with c.fixed():
+            c.box((rng.choice((-1, 1)) * rng.uniform(0.3, wi), y(t), zf + rng.uniform(0.3, 1.1)), (0.08, rng.uniform(0.4, 0.9), rng.uniform(0.2, 0.4)), "dirt", bevel=0.03, seg=1)
     return c
 
 
@@ -708,7 +722,8 @@ def snowplow_titan():
     c.box((0, y(0.44) + 0.3, 5.3), (W - 0.4, 0.6, 0.5), "paint", R=RX(25), bevel=0.15)
     # gyrophares
     for sd in (-1, 1):
-        c.cyl((sd * 2.0, y(0.31), P["roof"] + 0.25), 0.32, 0.5, "amber", "Z", 16, 0.1)
+        with c.anim("beacon", "blink", (sd * 2.0, y(0.31), P["roof"] + 0.25), (0, 0, 1), speed=4, phase=0.5 * (sd + 1) / 2):
+            c.cyl((sd * 2.0, y(0.31), P["roof"] + 0.25), 0.32, 0.5, "amber", "Z", 16, 0.1)
     c.box((0, y(0.31), P["roof"] + 0.08), (4.6, 0.6, 0.18), "dark", bevel=0.06)
     # lame de déneigement (courbe) et vérins
     blade = []
@@ -992,6 +1007,7 @@ def bio_volt_apex():
 # ================================================================== ZONE 5 : bonbons / pastel
 def donut_wheel(c, x, y, r, w, dough="dough", icing="icing", sprinkle=("spr1", "spr2", "spr3"), seed=1):
     """Roue en beignet : tore de pâte, glaçage dessus, vermicelles."""
+    c.wheel_spot(x, y, r, r, w)
     sd = 1 if x > 0 else -1
     torus(c, (x, y, r), r * 0.68, r * 0.32, dough, axis="X", segs=28, rsegs=10)
     torus(c, (x + sd * w * 0.16, y, r), r * 0.68, r * 0.25, icing, axis="X", segs=28, rsegs=10)
@@ -1256,6 +1272,7 @@ def royal_confection():
 
 # ================================================================== ZONE 6 : ruines anciennes
 def stone_wheel(c, x, y, r, w, glow=None):
+    c.wheel_spot(x, y, r, r, w)
     sd = 1 if x > 0 else -1
     prof = [(0.0, -w / 2), (r * 0.9, -w / 2), (r, -w / 2 + 0.15), (r, w / 2 - 0.15), (r * 0.9, w / 2), (r * 0.35, w / 2 + 0.1), (0.0, w / 2 + 0.1)]
     c.lathe([(a, b * sd) for (a, b) in prof] if sd > 0 else [(a, -b) for (a, b) in reversed(prof)], (x, y, r), "stone", segs=10, smooth=False)
@@ -1445,8 +1462,12 @@ def colossus_of_ash():
         c.cyl((x, y(0.69), zr + 0.3), 0.36, 3.2, "stone2", "Z", 7, 0.05, r2=0.3)
         c.cyl((x, y(0.69), zr + 1.95), 0.42, 0.25, "stone", "Z", 7, 0.05)
         c.cyl((x, y(0.69), zr + 2.1), 0.28, 0.08, "lava", "Z", 7, 0.0)
+        # panache de cendre : chaque boule monte, grossit et s'efface en boucle (décalées dans le temps)
         for k, (dy, dz, rad) in enumerate(((0.1, 0.45, 0.42), (0.45, 1.05, 0.55), (0.95, 1.65, 0.68))):
-            c.ball((x + sd * 0.1 * k, y(0.69) + dy, zr + 2.1 + dz), rad, "ash", segs=6)
+            with c.anim("puff", "puff", (x + sd * 0.1 * k, y(0.69) + dy, zr + 2.1 + dz), (0.05 * sd, 0.35, 1), rise=1.8, speed=0.45, phase=k / 3):
+                c.ball((x + sd * 0.1 * k, y(0.69) + dy, zr + 2.1 + dz), rad, "ash", segs=6)
+        c.emit("smoke", (x, y(0.69), zr + 2.2), (0.05 * sd, 0.3, 1), size=1.6, color=(70, 64, 62))
+        c.emit("embers", (x, y(0.69), zr + 2.2), (0, 0.2, 1), size=0.25, color=(255, 130, 30))
     # roues de pierre géantes, moyeux de lave, crampons de roche
     for t in P["axles"]:
         for sd in (1, -1):

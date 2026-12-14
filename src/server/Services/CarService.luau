@@ -98,8 +98,9 @@ local function meshSource(): Instance?
 	return nil
 end
 
--- Retrouve la voiture et le rôle à partir du nom « <id>_<rôle> » (l'importeur peut ajouter un suffixe).
-local function splitName(name: string): (string?, string?)
+-- Retrouve la voiture, le rôle et le groupe animé à partir du nom « <id>_<rôle> » ou
+-- « <id>_<rôle>__<groupe> » (l'importeur peut ajouter un suffixe).
+local function splitName(name: string): (string?, string?, string?)
 	local best: string? = nil
 	for id in CarMeshKit do
 		if string.sub(name, 1, #id + 1) == id .. "_" and (best == nil or #id > #best) then
@@ -110,9 +111,14 @@ local function splitName(name: string): (string?, string?)
 		return nil, nil
 	end
 	local rest = string.sub(name, #best + 2)
+	local group: string? = nil
+	local base, g = string.match(rest, "^(.-)__(%w+)")
+	if base and g then
+		rest, group = base, g
+	end
 	local roles = (CarMeshKit :: any)[best].roles
 	if roles[rest] then
-		return best, rest
+		return best, rest, group
 	end
 	-- suffixe ajouté par l'importeur (ex. « paint.001 », « paint_1 ») : on garde le plus long rôle connu
 	local role: string? = nil
@@ -121,7 +127,7 @@ local function splitName(name: string): (string?, string?)
 			role = r
 		end
 	end
-	return best, role
+	return best, role, group
 end
 
 local function partBox(p: BasePart): (Vector3, Vector3)
@@ -152,13 +158,13 @@ function CarService.loadMeshKit()
 		return
 	end
 	-- 1) tri des MeshParts par voiture
-	local byCar: { [string]: { { part: MeshPart, role: string } } } = {}
+	local byCar: { [string]: { { part: MeshPart, role: string, group: string? } } } = {}
 	for _, d in source:GetDescendants() do
 		if d:IsA("MeshPart") then
-			local id, role = splitName(d.Name)
+			local id, role, group = splitName(d.Name)
 			if id and role then
 				byCar[id] = byCar[id] or {}
-				table.insert(byCar[id], { part = d, role = role })
+				table.insert(byCar[id], { part = d, role = role, group = group })
 			end
 		end
 	end
@@ -186,6 +192,9 @@ function CarService.loadMeshKit()
 			p.Size *= scale
 			p.CFrame = CFrame.new(wantC + rel) * IMPORT_FIX.Rotation * p.CFrame.Rotation
 			p.Name = it.role
+			if it.group then
+				p:SetAttribute("Anim", it.group) -- pièce animée par le client (CarAnimator)
+			end
 			p.Anchored = true
 			p.CanCollide = false
 			p.CanQuery = false

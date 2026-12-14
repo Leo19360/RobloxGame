@@ -20,6 +20,7 @@ Usage :
 """
 import json
 import math
+from contextlib import contextmanager
 import os
 import sys
 
@@ -156,6 +157,47 @@ class Car:
         bpy.context.scene.collection.children.link(self.coll)
         self.paint = (200, 40, 40)
         self.fx = {}         # effets du jeu (lumière, particules) : copiés dans le Luau
+        # Animations (jouées par le client, CarAnimator) : groupes de pièces qui bougent autour d'un pivot.
+        # Chaque groupe devient ses propres MeshParts <id>_<rôle>__<groupe>.
+        self.anims = {}      # groupe -> {kind, pivot, axis, paramètres}
+        self.cur_anim = None
+        self._acount = {}
+        self.wheels = []     # (x, y, z, r, w) : les pièces dans le volume d'une roue tournent avec elle
+        self.emits = []      # émetteurs de particules (fumée, feu, étincelles) posés par le jeu
+        self.no_wheel = False  # pièces créées dans c.fixed() : jamais emportées par une roue
+
+    # -- animations
+    @contextmanager
+    def anim(self, base, kind, pivot, axis=(0, 0, 1), **p):
+        """Tout ce qui est créé dans ce bloc forme un groupe animé (pivot et axe en repère Blender)."""
+        n = self._acount.get(base, 0) + 1
+        self._acount[base] = n
+        name = base + str(n)
+        ax = Vector(axis).normalized()
+        self.anims[name] = dict(kind=kind, pivot=tuple(pivot), axis=(ax.x, ax.y, ax.z), **p)
+        prev = self.cur_anim
+        self.cur_anim = name
+        try:
+            yield name
+        finally:
+            self.cur_anim = prev
+
+    @contextmanager
+    def fixed(self):
+        """Pièces proches d'une roue mais fixes (suspensions, ressorts) : elles ne tournent pas avec elle."""
+        prev = self.no_wheel
+        self.no_wheel = True
+        try:
+            yield
+        finally:
+            self.no_wheel = prev
+
+    def emit(self, kind, pos, d=(0, 0, 1), **p):
+        dv = Vector(d).normalized()
+        self.emits.append(dict(kind=kind, pos=tuple(pos), dir=(dv.x, dv.y, dv.z), **p))
+
+    def wheel_spot(self, x, y, z, r, w):
+        self.wheels.append((x, y, z, r, w))
 
     # -- rôles
     def role(self, name, rgb, mat="P", transp=0.0, refl=0.0):
@@ -174,6 +216,10 @@ class Car:
         assert role in self.roles, (self.id, role)
         ob.data.materials.clear()
         ob.data.materials.append(self._mat(role))
+        if self.cur_anim:
+            ob["anim"] = self.cur_anim
+        if self.no_wheel:
+            ob["nowheel"] = 1
         self.coll.objects.link(ob)
         self.objs.append(ob)
         return ob
@@ -387,11 +433,18 @@ class Car:
             me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
             role = ob.data.materials[0].name.split("/", 1)[1] if ob.data.materials else "paint"
             me.transform(ob.matrix_world)
-            by_role.setdefault(role, []).append(me)
+            grp = ob.get("anim")
+            if grp is None and not ob.get("nowheel") and role not in ("caliper", "well") and len(me.vertices):
+                grp = self._wheel_of(me)
+            by_role.setdefault((role, grp), []).append(me)
         for ob in list(self.coll.objects):
             bpy.data.objects.remove(ob, do_unlink=True)
+        for i, (x, y, z, r, w) in enumerate(self.wheels):
+            self.anims["w%d" % (i + 1)] = dict(kind="wheel", pivot=(x, y, z), axis=(1.0, 0.0, 0.0), r=r)
+        used = {g for (_, g) in by_role if g}
+        self.anims = {k: v for k, v in self.anims.items() if k in used}
         result = {}
-        for role, meshes in by_role.items():
+        for (role, grp), meshes in by_role.items():
             bm = bmesh.new()
             for me in meshes:
                 bm.from_mesh(me)
@@ -404,16 +457,28 @@ class Car:
             bmesh.ops.split_edges(bm, edges=sharp)
             for f in bm.faces:
                 f.smooth = True
-            me = bpy.data.meshes.new(self.id + "_" + role)
+            key = role if not grp else role + "__" + grp
+            me = bpy.data.meshes.new(self.id + "_" + key)
             bm.to_mesh(me)
             bm.free()
             me.materials.clear()
             me.materials.append(self._mat(role))
-            ob = bpy.data.objects.new(self.id + "_" + role, me)
+            ob = bpy.data.objects.new(self.id + "_" + key, me)
             self.coll.objects.link(ob)
-            result[role] = ob
+            result[key] = ob
         self.final = result
         return result
+
+    def _wheel_of(self, me):
+        """Groupe de la roue qui contient entièrement ce maillage (pneu, jante, crampons...), sinon None."""
+        xs = [v.co.x for v in me.vertices]
+        for i, (x, y, z, r, w) in enumerate(self.wheels):
+            if min(xs) < x - w / 2 - 0.6 or max(xs) > x + w / 2 + 0.6:
+                continue
+            lim = (r * 1.12) ** 2
+            if all((v.co.y - y) ** 2 + (v.co.z - z) ** 2 <= lim for v in me.vertices):
+                return "w%d" % (i + 1)
+        return None
 
     def tris(self):
         return sum(len(o.data.polygons) for o in self.final.values())
@@ -720,6 +785,7 @@ class Body:
             for p in me3.polygons:
                 p.use_smooth = False
             ob2 = bpy.data.objects.new("patch", me3)
+            ob2["nowheel"] = 1  # décor peint sur la caisse : ne tourne jamais avec une roue
             out.append(self.car._link(ob2, role))
         return out
 
@@ -787,6 +853,7 @@ def wheel(car, x, y, r, w, rim="rim", tyre="tyre", style="sport", spokes=5, hub=
           caliper=None, z=None, rim_ratio=None, lugs=False, glow=None, wsegs=28):
     """Roue détaillée. x > 0 : roue droite (face extérieure vers +x)."""
     z = r if z is None else z
+    car.wheel_spot(x, y, z, r, w)
     sd = 1 if x > 0 else -1
     rr = rim_ratio or (0.6 if style in ("offroad", "truck") else 0.7)
     rim_r = r * rr
@@ -1058,6 +1125,26 @@ def fmt(v):
     return "0" if s in ("-0", "") else s
 
 
+def rbx(v):
+    """Repère Blender -> repère Roblox de la voiture (comme bounds) : (x, y, z) -> (-x, z, y)."""
+    return (-v[0], v[2], v[1])
+
+
+def luau_fields(d):
+    out = []
+    for k, v in d.items():
+        if k in ("pivot", "pos", "axis", "dir") and isinstance(v, (tuple, list)):
+            q = rbx(v)
+            out.append("%s = Vector3.new(%s, %s, %s)" % (k, fmt(q[0]), fmt(q[1]), fmt(q[2])))
+        elif isinstance(v, str):
+            out.append('%s = "%s"' % (k, v))
+        elif isinstance(v, (tuple, list)):
+            out.append("%s = Color3.fromRGB(%d, %d, %d)" % (k, v[0], v[1], v[2]))
+        else:
+            out.append("%s = %s" % (k, fmt(float(v))))
+    return ", ".join(out)
+
+
 def export_luau(rows, path):
     """Config/CarMeshKit.luau : rôles (couleur, matériau) et dimensions de chaque voiture maillée."""
     L = ["--!strict",
@@ -1090,6 +1177,16 @@ def export_luau(rows, path):
         L.append("\t\t},")
         if r.get("fx"):
             L.append("\t\tfx = { %s }," % ", ".join("%s = %s" % (k, v) for k, v in r["fx"].items()))
+        if r.get("anims"):
+            L.append("\t\tanim = {")
+            for name, a in sorted(r["anims"].items()):
+                L.append("\t\t\t%s = { %s }," % (name, luau_fields(a)))
+            L.append("\t\t},")
+        if r.get("emits"):
+            L.append("\t\temit = {")
+            for e in r["emits"]:
+                L.append("\t\t\t{ %s }," % luau_fields(e))
+            L.append("\t\t},")
         L.append("\t},")
     L.append("}")
     with open(path, "w", encoding="utf-8") as f:
@@ -1155,7 +1252,7 @@ def main():
         lo = [1e9] * 3
         hi = [-1e9] * 3
         for role, ob in car.final.items():
-            if role in getattr(car, "decor_roles", ()):
+            if role.split("__")[0] in getattr(car, "decor_roles", ()):
                 continue
             for v in ob.data.vertices:
                 for i in range(3):
@@ -1178,13 +1275,18 @@ def main():
             print("  ATTENTION %s_%s : %d triangles (> 20000, limite Roblox par MeshPart)" % (car.id, big[0], big[1]), flush=True)
         rows.append({"id": car.id, "name": car.name, "rarity": car.rarity, "zone": car.zone, "roles": car.roles,
                      "weight": car.weight, "mult": car.mult, "paint": car.roles["paint"][0],
-                     "present": set(car.final.keys()), "size": size, "tris": car.tris(), "fx": car.fx,
-                     "bounds": (flo, fhi)})
-        print("%-20s %6d triangles  %d pièces  L %.1f l %.1f h %.1f" % (car.id, car.tris(), len(car.final), size[2], size[0], size[1]), flush=True)
+                     "present": {k.split("__")[0] for k in car.final}, "size": size, "tris": car.tris(), "fx": car.fx,
+                     "bounds": (flo, fhi), "anims": car.anims, "emits": car.emits})
+        if not car.wheels:
+            print("  SANS ROUES ENREGISTRÉES : %s" % car.id, flush=True)
+        wroles = sorted({k for k in car.final if "__w" in k and k.split("__")[0] not in ("tyre", "rim", "rimdark", "metal", "dark", "glow")})
+        if wroles:
+            print("  pièces de roue à vérifier :", ", ".join(wroles[:12]), flush=True)
+        print("%-20s %6d triangles  %d pièces  L %.1f l %.1f h %.1f  anim %s" % (car.id, car.tris(), len(car.final), size[2], size[0], size[1], ",".join(sorted(car.anims))), flush=True)
         if do_render:
             render(car, os.path.join(RENDER_DIR, car.id + ".png"), samples=int(os.environ.get("CAR_SAMPLES", "40")),
                    res=(720, 540) if os.environ.get("CAR_PREVIEW") else (900, 700))
-        finals.append((car.id, car.final))
+        finals.append((car.id, car.final, car.zone))
         # on libère la scène (le FBX est écrit par lots)
         for ob in car.final.values():
             ob.hide_render = True
@@ -1193,7 +1295,14 @@ def main():
         if ext:
             export_roster(rows, ROSTER_OUT_EXT)
     name = os.environ.get("CAR_FBX") or (("carmesh_ext" if ext else "carmesh") if not only else "carmesh_test")
-    export_fbx(finals, os.path.join(OUT_DIR, name + ".fbx"))
+    if "--split" in sys.argv:
+        # un FBX par zone (Open Cloud : 20 Mo au plus par envoi)
+        for z in sorted({f[2] for f in finals}):
+            path = os.path.join(OUT_DIR, "%s_zone_%d.fbx" % (name, z))
+            export_fbx([(a, b) for (a, b, zz) in finals if zz == z], path)
+            print("FBX", path, os.path.getsize(path) // 1024, "Ko", flush=True)
+    else:
+        export_fbx([(a, b) for (a, b, _) in finals], os.path.join(OUT_DIR, name + ".fbx"))
     if "--sheets" in sys.argv:
         for p in contact_sheets(rows, RENDER_DIR, RENDER_DIR):
             print("planche", p)

@@ -36,6 +36,8 @@ def dome(c, x, y, z, R, h, role, segs=20):
 
 
 def mushroom(c, x, y, z, s, cap, stem="cream", dots="white", n_dots=5, seed=1):
+  # champignon qui se balance sur son pied
+  with c.anim("shroom", "wobble", (x, y, z), (1, 0.3, 0), amp=7, speed=2.2, phase=(seed % 7) / 7):
     c.cyl((x, y, z + 0.45 * s), 0.22 * s, 0.9 * s, stem, "Z", 12, 0.05, r2=0.17 * s)
     dome(c, x, y, z + 0.85 * s, 0.75 * s, 0.55 * s, cap, segs=18)
     rng = random.Random(seed)
@@ -49,6 +51,7 @@ def mushroom(c, x, y, z, s, cap, stem="cream", dots="white", n_dots=5, seed=1):
 
 
 def cactus(c, x, y, z, s, role, flower=None):
+  with c.anim("cactus", "wobble", (x, y, z), (1, 0.2, 0), amp=5, speed=1.6, phase=(x % 1)):
     c.cyl((x, y, z + 1.0 * s), 0.3 * s, 2.0 * s, role, "Z", 12, 0.25 * s)
     c.ball((x, y, z + 2.0 * s), 0.3 * s, role, segs=12)
     for sd, h, ln in ((1, 0.9, 0.7), (-1, 1.25, 0.55)):
@@ -59,6 +62,7 @@ def cactus(c, x, y, z, s, role, flower=None):
 
 
 def palm(c, x, y, z, s, trunk, leaf):
+  with c.anim("palm", "wobble", (x, y, z), (1, 0.4, 0), amp=5, speed=1.3):
     c.tube([(x, y, z), (x + 0.15 * s, y, z + 1.0 * s), (x + 0.05 * s, y, z + 2.0 * s)], 0.14 * s, trunk, fillet=0.5 * s)
     top = Vector((x + 0.05 * s, y, z + 2.0 * s))
     for k in range(6):
@@ -1368,9 +1372,10 @@ def sky_roles(c):
 
 
 def cloud_puffs(c, pts, s=1.0, role="cloud"):
-    for (x, y_, z) in pts:
-        for (dx, dy, dz, r) in ((0, 0, 0, 0.6), (0.45, 0.2, -0.1, 0.45), (-0.45, -0.15, -0.1, 0.48), (0.1, -0.4, 0.15, 0.4)):
-            c.ball((x + dx * s, y_ + dy * s, z + dz * s), r * s, role, segs=12)
+    for i, (x, y_, z) in enumerate(pts):
+        with c.anim("cloud", "bob", (x, y_, z), (0, 0, 1), amp=0.18 * s, speed=1.6, phase=i * 0.37):
+            for (dx, dy, dz, r) in ((0, 0, 0, 0.6), (0.45, 0.2, -0.1, 0.45), (-0.45, -0.15, -0.1, 0.48), (0.1, -0.4, 0.15, 0.4)):
+                c.ball((x + dx * s, y_ + dy * s, z + dz * s), r * s, role, segs=12)
 
 
 def cloud_hopper():

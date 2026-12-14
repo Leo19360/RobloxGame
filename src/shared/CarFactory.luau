@@ -10,6 +10,7 @@
 -- Pivot au sol, au centre de la voiture, l'avant vers -Z. Un modèle = 1 PrimaryPart "Root".
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
 
 local Config = script.Parent:WaitForChild("Config")
 local CarConfig = require(Config.CarConfig)
@@ -240,6 +241,10 @@ local function buildFromMesh(model: Model, car: CarConfig.Car, mystery: boolean)
 		m.CastShadow = mat ~= Enum.Material.Neon and mat ~= Enum.Material.Glass
 		m.Parent = model
 		added = true
+	end
+	if added and (info.anim or info.emit) then
+		-- roues, ailes, fumée... : animés par le client (CarAnimator)
+		CollectionService:AddTag(model, "CarAnim")
 	end
 	if added then
 		model:SetAttribute("Width", info.size.X)
