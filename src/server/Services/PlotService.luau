@@ -184,8 +184,8 @@ local function buildPlot(parent: Instance, index: number): Plot
 			local cx = if side == 1 then -Layout.TRACK_STRAIGHT / 2 else Layout.TRACK_STRAIGHT / 2
 			local pos = tc + Vector3.new(cx + math.cos(a) * mid, 0.7, math.sin(a) * mid)
 			local len = 2 * math.pi * Layout.TRACK_OUTER / (segments * 2) + 0.6
-			part(track, { Name = "Curve", Size = Vector3.new(width, 0.3, len),
-				CFrame = CFrame.new(pos) * CFrame.Angles(0, -a, 0), Color = asphalt, Material = Enum.Material.Asphalt })
+			Scenery.texture(part(track, { Name = "Curve", Size = Vector3.new(width, 0.3, len),
+				CFrame = CFrame.new(pos) * CFrame.Angles(0, -a, 0), Color = asphalt, Material = Enum.Material.Asphalt }), asphalt, true)
 		end
 	end
 	part(track, { Name = "StartLine", Size = Vector3.new(1.5, 0.06, width), CFrame = CFrame.new(tc + Vector3.new(0, 0.88, -mid)),

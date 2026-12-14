@@ -87,7 +87,6 @@ function Scenery.loadKit()
 					d.CanQuery = false
 					d.CastShadow = true
 					d.Material = Enum.Material.SmoothPlastic
-					d.CollisionFidelity = Enum.CollisionFidelity.Box
 					d.Name = name
 					d.Parent = nil
 					templates[name] = d

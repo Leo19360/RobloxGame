@@ -4,10 +4,10 @@
 -- des blocs simples à la place.
 
 return {
-	DECOR_KIT = 0, -- modèle FBX : Tree_Round, Tree_Tall, Tree_Flat, Tree_Pine, Bush, Rock, Fence, Stall
-	CAR_KIT = 0, -- modèle FBX : Car_<forme>_Body (peinture) et Car_<forme>_Trim (roues, vitres, phares)
-	TEX_STUDS = 0, -- damier gris à picots (4 picots par case), teinté en jeu
-	TEX_STUDS_BIG = 0, -- damier gris à gros picots (2 par case), pour la terre et les falaises
+	DECOR_KIT = 106998146591729, -- modèle FBX : Tree_Round, Tree_Tall, Tree_Flat, Tree_Pine, Bush, Rock, Fence, Stall
+	CAR_KIT = 90190908101439, -- modèle FBX : Car_<forme>_Body (peinture) et Car_<forme>_Trim (roues, vitres, phares)
+	TEX_STUDS = 136113670748229, -- damier gris à picots (4 picots par case), teinté en jeu
+	TEX_STUDS_BIG = 118279453700461, -- damier gris à gros picots (2 par case), pour la terre et les falaises
 
 	-- Couleurs du style « blocs »
 	GRASS = Color3.fromRGB(104, 214, 52),

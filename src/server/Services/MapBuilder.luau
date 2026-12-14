@@ -290,7 +290,7 @@ local function buildZone(map: Folder, zone: Zones.Zone): ZoneInfo
 		Scenery.fenceLine(folder, Vector3.new(cx + side * 9, 0, backZ), Vector3.new(cx + side * half, 0, backZ), 1.75)
 	end
 	for _, side in { -1, 1 } do -- piliers de la porte
-		part(folder, { Name = "GatePost", Size = Vector3.new(3, 24, 3), CFrame = CFrame.new(cx + side * 10.5, 12, backZ), Color = Color3.fromRGB(142, 94, 48) })
+		part(folder, { Name = "GatePost", Size = Vector3.new(3, 24, 3), CFrame = CFrame.new(cx + side * 14.5, 12, backZ), Color = Color3.fromRGB(142, 94, 48) })
 	end
 
 	-- Quai de lancer en bois
@@ -309,7 +309,7 @@ local function buildZone(map: Folder, zone: Zones.Zone): ZoneInfo
 	local ramp = part(folder, { Name = "Ramp", Size = Vector3.new(16, 1, 14),
 		CFrame = CFrame.new(cx, 1.3, MapBuilder.DECK_BACK_Z + 6) * CFrame.Angles(math.rad(12), 0, 0) })
 	Scenery.texture(ramp, Art.WOOD, true)
-	Scenery.lights(folder, Vector3.new(cx - 10.5, 23.5, backZ), Vector3.new(cx + 10.5, 23.5, backZ), 2, 1.5)
+	Scenery.lights(folder, Vector3.new(cx - 14.5, 23.5, backZ), Vector3.new(cx + 14.5, 23.5, backZ), 2, 1.5)
 
 	local pads = {}
 	for k = 1, #Layout.PAD_OFFSETS do
