@@ -15,6 +15,13 @@
       }
     },
 
+    "ServerStorage": {
+      "$ignoreUnknownInstances": true,
+      "DevTools": {
+        "$path": "tools"
+      }
+    },
+
     "StarterPlayer": {
       "StarterPlayerScripts": {
         "Client": {
