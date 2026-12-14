@@ -18,6 +18,7 @@ local CUES: { [string]: Cue } = {
 	reveal_Epic = { id = "rbxasset://sounds/victory.wav", volume = 0.6, pitch = 1 },
 	reveal_Legendary = { id = "rbxasset://sounds/victory.wav", volume = 0.8, pitch = 0.9 },
 	reveal_Mythic = { id = "rbxasset://sounds/victory.wav", volume = 1, pitch = 0.75 },
+	reveal_Secret = { id = "rbxasset://sounds/victory.wav", volume = 1, pitch = 0.6 },
 	pull = { id = "rbxasset://sounds/clickfast.wav", volume = 0.5, pitch = 1 },
 	fail = { id = "rbxasset://sounds/uuhhh.mp3", volume = 0.3, pitch = 1 },
 }

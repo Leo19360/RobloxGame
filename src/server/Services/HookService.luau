@@ -1,33 +1,29 @@
 --!strict
--- Lancer du crochet : validation serveur, vol du crochet, capture, tirage RNG, retour masqué,
--- révélation et choix garder / vendre. Le résultat est fixé au moment de la capture,
--- mais il n'est envoyé au client qu'à l'arrivée de la voiture.
+-- Crochet et treuil, contrôlés par le serveur.
+--   1. Le joueur, dans la zone de lancer, appuie (Launch "start") : la jauge démarre.
+--   2. Il relâche (Launch "release") : le serveur recalcule la jauge avec SA propre horloge,
+--      en déduit la distance (limitée par la portée du joueur), donc la zone.
+--   3. Le crochet vole vers la voiture de cette zone la plus proche du point visé.
+--   4. La voiture est accrochée, le treuil la ramène devant le joueur, puis GARDER ou VENDRE.
+-- Les clients ne font qu'afficher (HookFx) : crochet, câble et voiture tractée.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Rarities = require(Shared.Config.Rarities)
-local Cars = require(Shared.Config.Cars)
-local Zones = require(Shared.Config.Zones)
-local Events = require(Shared.Config.Events)
-local Layout = require(Shared.Config.Layout)
-local Rng = require(Shared.Rng)
-local CarBuilder = require(Shared.CarBuilder)
+local CarConfig = require(Shared.Config.CarConfig)
+local ZoneConfig = require(Shared.Config.ZoneConfig)
+local RarityConfig = require(Shared.Config.RarityConfig)
+local GameConfig = require(Shared.Config.GameConfig)
+local WorldLayout = require(Shared.WorldLayout)
+local CarFactory = require(Shared.CarFactory)
 local Remotes = require(Shared.Remotes)
 
-local PlayerData = require(script.Parent.PlayerData)
-local Economy = require(script.Parent.Economy)
-local MapBuilder = require(script.Parent.MapBuilder)
+local PlayerDataService = require(script.Parent.PlayerDataService)
+local ZoneService = require(script.Parent.ZoneService)
+local BaseService = require(script.Parent.BaseService)
 
-local COOLDOWN = 0.8
-local HOOK_SPEED = 140 -- studs/s en vol
-local MIN_DISTANCE = 12
-local CAPTURE_BONUS = 0.1 -- part de la valeur gagnée dès la capture
-local AUTO_KEEP_AFTER = 30
-local PILE_LUCK_PER_WEIGHT = 0.04
+local HookService = {}
 
 export type Result = {
 	uid: number,
@@ -35,33 +31,26 @@ export type Result = {
 	name: string,
 	rarity: string,
 	value: number,
-	bonus: number,
+	income: number,
 	zone: number,
-	secret: boolean,
 }
 
 type State = {
-	busy: boolean,
+	phase: string, -- idle | charging | busy | pending
+	chargeStart: number,
 	lastLaunch: number,
 	pending: Result?,
-	inflight: Result?,
-	visuals: { Instance },
 	revealModel: Model?,
-	autoKeepThread: thread?,
+	autoKeep: thread?,
+	token: number,
 }
 
-local HookService = {}
 local states: { [Player]: State } = {}
-local random = Random.new()
-
-local effectsFolder = Instance.new("Folder")
-effectsFolder.Name = "HookEffects"
-effectsFolder.Parent = workspace
 
 local function getState(player: Player): State
 	local s = states[player]
 	if not s then
-		s = { busy = false, lastLaunch = 0, pending = nil, inflight = nil, visuals = {}, revealModel = nil, autoKeepThread = nil }
+		s = { phase = "idle", chargeStart = 0, lastLaunch = 0, pending = nil, revealModel = nil, autoKeep = nil, token = 0 }
 		states[player] = s
 	end
 	return s
@@ -71,435 +60,230 @@ local function notify(player: Player, text: string, color: Color3?)
 	Remotes.Notify:FireClient(player, text, color)
 end
 
-local function clearVisuals(state: State)
-	for _, v in state.visuals do
-		v:Destroy()
+local function rootOf(player: Player): BasePart?
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") then
+		return root
 	end
-	table.clear(state.visuals)
+	return nil
 end
 
-local function findPile(zoneIndex: number, landing: Vector3): Model?
-	local info = MapBuilder.zones[zoneIndex]
-	local best, bestDist = nil, math.huge
-	for _, pile in info.piles do
-		local p = (pile.PrimaryPart :: BasePart).Position
-		local d = Vector3.new(p.X - landing.X, 0, p.Z - landing.Z).Magnitude
-		local radius = pile:GetAttribute("Radius") :: number
-		if d <= radius and d < bestDist then
-			best, bestDist = pile, d
-		end
-	end
-	return best
+-- Point d'arrivée de la voiture ramenée : devant le joueur, juste derrière la vitre.
+local function revealCFrame(root: BasePart): CFrame
+	local x = math.clamp(root.Position.X, -16, 16)
+	local pos = Vector3.new(x, 0.1, WorldLayout.LAUNCH_Z - 16)
+	return CFrame.lookAt(pos, pos + Vector3.new(0, 0, 1)) * CFrame.Angles(0, math.rad(35), 0)
 end
 
-local function makeHook(state: State, root: BasePart, from: Vector3): (Part, Beam)
-	local hook = Instance.new("Part")
-	hook.Name = "Hook"
-	hook.Size = Vector3.new(1.4, 1.4, 1.4)
-	hook.Shape = Enum.PartType.Ball
-	hook.Color = Color3.fromRGB(255, 190, 30)
-	hook.Material = Enum.Material.Metal
-	hook.Anchored = true
-	hook.CanCollide = false
-	hook.CanQuery = false
-	hook.CanTouch = false
-	hook.CFrame = CFrame.new(from)
-	hook.Parent = effectsFolder
-
-	local a1 = Instance.new("Attachment")
-	a1.Parent = hook
-	local a0 = Instance.new("Attachment")
-	a0.Name = "WinchAttachment"
-	a0.Position = Vector3.new(0.8, 0.3, -0.6)
-	a0.Parent = root
-
-	local beam = Instance.new("Beam")
-	beam.Attachment0 = a0
-	beam.Attachment1 = a1
-	beam.Width0 = 0.25
-	beam.Width1 = 0.25
-	beam.Color = ColorSequence.new(Color3.fromRGB(40, 40, 45))
-	beam.LightInfluence = 1
-	beam.FaceCamera = true
-	beam.Segments = 12
-	beam.Parent = hook
-
-	table.insert(state.visuals, hook)
-	table.insert(state.visuals, a0)
-	return hook, beam
-end
-
--- Déplace le crochet de a vers b en arc (bloquant, côté serveur).
-local function flyHook(hook: Part, a: Vector3, b: Vector3, duration: number, arcHeight: number)
-	local t0 = os.clock()
-	while hook.Parent do
-		local alpha = math.min((os.clock() - t0) / duration, 1)
-		local pos = a:Lerp(b, alpha) + Vector3.new(0, math.sin(alpha * math.pi) * arcHeight, 0)
-		hook.CFrame = CFrame.new(pos)
-		if alpha >= 1 then
-			break
-		end
-		RunService.Heartbeat:Wait()
-	end
-end
-
-local function retract(state: State, hook: Part, root: BasePart?)
-	local target = if root and root.Parent then root.Position else hook.Position
-	flyHook(hook, hook.Position, target, 0.35, 2)
-	clearVisuals(state)
-end
-
-local function rollResult(profile: PlayerData.Profile, zoneIndex: number, pileWeight: number): Result
-	local luck = Economy.luck(profile) * (1 + PILE_LUCK_PER_WEIGHT * (pileWeight - 1))
-	local rarity = Rng.rollRarity(random, zoneIndex, luck)
-	local event = Events.current()
-	local car = Rng.rollCar(random, rarity, zoneIndex, event and event.id)
-	local value = Rng.rollValue(random, car)
-	profile.serial += 1
-	return {
-		uid = profile.serial,
-		carId = car.id,
-		name = car.name,
-		rarity = car.rarity,
-		value = value,
-		bonus = 0,
-		zone = zoneIndex,
-		secret = car.secret == true,
-	}
-end
-
--- Enregistre la capture (index, stats, bonus). Le choix garder / vendre vient ensuite.
-local function registerCapture(player: Player, result: Result)
-	local profile = PlayerData.get(player)
-	if not profile then
-		return
-	end
-	profile.index[result.carId] = (profile.index[result.carId] or 0) + 1
-	profile.stats.captures += 1
-	local r = Rarities.byId[result.rarity]
-	if result.value > profile.stats.bestValue then
-		profile.stats.bestValue = result.value
-	end
-	if r.index > profile.stats.bestRarity then
-		profile.stats.bestRarity = r.index
-	end
-	result.bonus = Economy.addMoney(player, result.value * CAPTURE_BONUS, true)
-	PlayerData.changed(player)
-end
-
-local function addToGarage(player: Player, result: Result): boolean
-	local profile = PlayerData.get(player)
-	if not profile then
-		return false
-	end
-	if #profile.garage >= PlayerData.GARAGE_LIMIT then
-		return false
-	end
-	table.insert(profile.garage, { uid = result.uid, carId = result.carId, value = result.value, t = os.time() })
-	PlayerData.changed(player)
-	return true
-end
-
-local function sellResult(player: Player, result: Result): number
-	local profile = PlayerData.get(player)
-	if not profile then
-		return 0
-	end
-	profile.stats.sold += 1
-	return Economy.addMoney(player, result.value, true)
-end
-
--- Effets de révélation dans le monde (visibles par tous). Plus la rareté est haute, plus c'est long.
-local function playWorldReveal(model: Model, rarity: Rarities.Rarity)
-	local root = model.PrimaryPart :: BasePart
-	local center = root.Position + Vector3.new(0, 3, 0)
-
-	local anchor = Instance.new("Part")
-	anchor.Name = "RevealFx"
-	anchor.Anchored = true
-	anchor.CanCollide = false
-	anchor.CanQuery = false
-	anchor.Transparency = 1
-	anchor.Size = Vector3.new(1, 1, 1)
-	anchor.CFrame = CFrame.new(center)
-	anchor.Parent = model
-
-	local light = Instance.new("PointLight")
-	light.Color = rarity.color
-	light.Range = 10 + rarity.index * 4
-	light.Brightness = 1 + rarity.index * 0.6
-	light.Parent = anchor
-
-	local burst = Instance.new("ParticleEmitter")
-	burst.Color = ColorSequence.new(rarity.color)
-	burst.LightEmission = 1
-	burst.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6 + rarity.index * 0.15), NumberSequenceKeypoint.new(1, 0) })
-	burst.Speed = NumberRange.new(8, 14 + rarity.index * 3)
-	burst.Lifetime = NumberRange.new(0.6, 1.2)
-	burst.SpreadAngle = Vector2.new(180, 180)
-	burst.Rate = 0
-	burst.Parent = anchor
-	burst:Emit(15 + rarity.index * 20)
-
-	if rarity.index >= 4 then
-		local sparkle = burst:Clone()
-		sparkle.Rate = 10 * rarity.index
-		sparkle.Speed = NumberRange.new(2, 5)
-		sparkle.Parent = anchor
-	end
-
-	if rarity.index >= 5 then
-		-- Colonne de lumière pour Légendaire et Mythique
-		local pillar = Instance.new("Part")
-		pillar.Name = "LightPillar"
-		pillar.Anchored = true
-		pillar.CanCollide = false
-		pillar.CanQuery = false
-		pillar.Material = Enum.Material.Neon
-		pillar.Color = rarity.color
-		pillar.Transparency = 0.4
-		pillar.Shape = Enum.PartType.Cylinder
-		pillar.Size = Vector3.new(80, 6, 6)
-		pillar.CFrame = CFrame.new(root.Position + Vector3.new(0, 40, 0)) * CFrame.Angles(0, 0, math.rad(90))
-		pillar.Parent = model
-		TweenService:Create(pillar, TweenInfo.new(rarity.revealTime, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1, Size = Vector3.new(80, 14, 14) }):Play()
-	end
-
-	-- La voiture monte en tournant puis se repose
-	local start = model:GetPivot()
-	local t0 = os.clock()
-	local duration = rarity.revealTime
-	while model.Parent do
-		local a = math.min((os.clock() - t0) / duration, 1)
-		local lift = math.sin(a * math.pi) * (2 + rarity.index)
-		local spin = (1 - (1 - a) ^ 3) * math.pi * 2 * (if rarity.index >= 5 then 2 else 1)
-		model:PivotTo(start * CFrame.new(0, lift, 0) * CFrame.Angles(0, spin, 0))
-		if a >= 1 then
-			break
-		end
-		RunService.Heartbeat:Wait()
-	end
-end
-
-local function finishDecision(player: Player, state: State, choice: string)
+local function finish(player: Player, state: State, choice: string)
 	local result = state.pending
 	if not result then
 		return
 	end
 	state.pending = nil
-	if state.autoKeepThread and coroutine.status(state.autoKeepThread) == "suspended" then
-		task.cancel(state.autoKeepThread)
+	if state.autoKeep then
+		pcall(task.cancel, state.autoKeep)
+		state.autoKeep = nil
 	end
-	state.autoKeepThread = nil
-
-	local message
-	if choice == "keep" and addToGarage(player, result) then
-		message = string.format("%s rangée au garage", result.name)
-	else
-		local got = sellResult(player, result)
-		message = if choice == "keep"
-			then string.format("Garage plein : %s vendue %s $", result.name, tostring(got))
-			else string.format("%s vendue %s $", result.name, tostring(got))
+	local profile = PlayerDataService.get(player)
+	local rarity = RarityConfig.byId[result.rarity]
+	if profile then
+		if choice == "keep" and #profile.cars < GameConfig.CAR_LIMIT then
+			table.insert(profile.cars, { uid = result.uid, carId = result.carId, t = os.time() })
+			PlayerDataService.changed(player)
+			BaseService.playArrival(player, result.carId)
+			notify(player, string.format("%s envoyée sur ta base !", result.name), rarity.color)
+		else
+			profile.money += result.value
+			profile.stats.earned += result.value
+			profile.stats.sold += 1
+			PlayerDataService.changed(player)
+			notify(player, string.format("%s vendue %d $", result.name, result.value), rarity.color)
+		end
 	end
-	notify(player, message, Rarities.byId[result.rarity].color)
-	Remotes.Hook:FireClient(player, { phase = "done" })
-
+	Remotes.Hook:FireClient(player, { phase = "closed" })
 	local model = state.revealModel
 	state.revealModel = nil
 	if model then
-		task.delay(1, function()
-			model:Destroy()
-		end)
+		model:Destroy()
 	end
-	state.busy = false
+	state.phase = "idle"
 end
 
-local function launch(player: Player, target: unknown)
-	if typeof(target) ~= "Vector3" then
-		return
-	end
-	local targetPos = target :: Vector3
-	if targetPos.X ~= targetPos.X or targetPos.Magnitude > 1e5 then
-		return
-	end
-	local state = getState(player)
-	local now = os.clock()
-	if state.busy or state.pending or player:GetAttribute("Training") then
-		return
-	end
-	if now - state.lastLaunch < COOLDOWN then
-		return
-	end
-	local profile = PlayerData.get(player)
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not profile or not root or not humanoid or humanoid.Health <= 0 then
-		return
-	end
+local function cancel(player: Player, state: State)
+	state.token += 1
+	state.phase = "idle"
+	Remotes.HookFx:FireAllClients({ phase = "cancel", owner = player.UserId })
+	Remotes.Hook:FireClient(player, { phase = "cancel" })
+end
 
-	local zoneIndex, padPos = Layout.findPad(root.Position, Zones.count)
-	if not zoneIndex or not padPos then
-		notify(player, "Place-toi sur une zone de lancer", Color3.fromRGB(255, 200, 80))
+local function launch(player: Player, state: State)
+	local profile = PlayerDataService.get(player)
+	local root = rootOf(player)
+	if not profile or not root then
+		state.phase = "idle"
 		return
 	end
-	local zone = Zones.list[zoneIndex]
-	if profile.force < zone.force then
-		notify(player, string.format("%s : %d Force requise", zone.name, zone.force), Color3.fromRGB(255, 90, 70))
-		return
-	end
+	local elapsed = os.clock() - state.chargeStart
+	local gauge = WorldLayout.gauge(elapsed)
+	local range = GameConfig.rangeFor(profile)
+	local distance = GameConfig.MIN_RANGE + gauge * (range - GameConfig.MIN_RANGE)
+	local zone = ZoneConfig.atDistance(distance) or ZoneConfig.list[1]
+	state.phase = "busy"
+	state.lastLaunch = os.clock()
+	state.token += 1
+	local token = state.token
 
-	state.busy = true
-	state.lastLaunch = now
+	local aim = Vector3.new(root.Position.X, 0, WorldLayout.zOfDistance(distance))
+	local start = root.Position + Vector3.new(0, 1.5, 0)
+	local flight = math.max(distance / GameConfig.HOOK_SPEED, 0.6)
+	local now = workspace:GetServerTimeNow()
+	local target, targetCf = ZoneService.nearest(zone.index, aim, now + flight)
+	Remotes.Hook:FireClient(player, { phase = "flying", zone = zone.index, distance = math.floor(distance) })
 
-	-- Direction : vers l'avant (le terrain est en -Z), distance limitée par la portée
-	local range = math.min(Economy.stat(profile, "power"), Economy.stat(profile, "cable"))
-	local landing = Layout.landing(zoneIndex, padPos, targetPos, range, MIN_DISTANCE)
-	local distance = (landing - padPos).Magnitude
-
-	local start = root.Position + Vector3.new(0, 1, 0)
-	local hook = makeHook(state, root, start)
-	Remotes.Hook:FireClient(player, { phase = "flying" })
-	local flightTime = math.max(distance / HOOK_SPEED, 0.25)
-	flyHook(hook, start, landing, flightTime, 6 + distance * 0.08)
-
-	local pile = findPile(zoneIndex, landing)
-	if not pile then
+	if not target or not targetCf then
+		Remotes.HookFx:FireAllClients({ phase = "throw", owner = player.UserId, from = start, to = aim, duration = flight, startedAt = now })
+		task.wait(flight)
+		Remotes.HookFx:FireAllClients({ phase = "cancel", owner = player.UserId })
 		Remotes.Hook:FireClient(player, { phase = "missed" })
-		notify(player, "Raté ! Vise un tas d'épaves", Color3.fromRGB(220, 220, 220))
-		retract(state, hook, root)
-		state.busy = false
+		notify(player, "Raté : pas de voiture à cet endroit", Color3.fromRGB(220, 220, 220))
+		state.phase = "idle"
 		return
 	end
-	local weight = pile:GetAttribute("Weight") :: number
-	if weight > Economy.stat(profile, "traction") then
-		Remotes.Hook:FireClient(player, { phase = "missed" })
-		notify(player, string.format("Trop lourd (poids %d) : améliore ta traction", weight), Color3.fromRGB(255, 140, 60))
-		retract(state, hook, root)
-		state.busy = false
-		return
-	end
-
-	-- Capture : le résultat est fixé ici, côté serveur.
-	local result = rollResult(profile, zoneIndex, weight)
-	state.inflight = result
-	Remotes.Hook:FireClient(player, { phase = "hooked" })
-
-	local pilePos = (pile.PrimaryPart :: BasePart).Position
-	local returnPoint = Vector3.new(padPos.X, 0, MapBuilder.DECK_FRONT_Z - 9)
-	local mystery = CarBuilder.build(result.carId, true)
-	local facing = CFrame.lookAt(Vector3.new(pilePos.X, 0, pilePos.Z), Vector3.new(returnPoint.X, 0, returnPoint.Z))
-	mystery:PivotTo(facing)
-	mystery.Parent = effectsFolder
-	table.insert(state.visuals, mystery)
-
-	local mark = Instance.new("BillboardGui")
-	mark.Size = UDim2.fromOffset(60, 60)
-	mark.StudsOffsetWorldSpace = Vector3.new(0, 7, 0)
-	mark.LightInfluence = 0
-	mark.Parent = mystery.PrimaryPart
-	local q = Instance.new("TextLabel")
-	q.BackgroundTransparency = 1
-	q.Size = UDim2.fromScale(1, 1)
-	q.Text = "?"
-	q.TextScaled = true
-	q.Font = Enum.Font.FredokaOne
-	q.TextColor3 = Color3.fromRGB(200, 120, 255)
-	q.TextStrokeTransparency = 0
-	q.Parent = mark
-
-	local length = mystery:GetAttribute("Length") :: number
-	local travel = (Vector3.new(returnPoint.X, 0, returnPoint.Z) - Vector3.new(pilePos.X, 0, pilePos.Z)).Magnitude
-	local speed = Economy.stat(profile, "winch")
-	local duration = math.max(travel / speed, 1.2)
-	Remotes.Hook:FireClient(player, { phase = "returning", duration = duration, startedAt = workspace:GetServerTimeNow() })
-
-	local t0 = os.clock()
-	local from = facing
-	local to = CFrame.lookAt(Vector3.new(returnPoint.X, 0, returnPoint.Z), Vector3.new(returnPoint.X, 0, returnPoint.Z) + facing.LookVector)
-	while mystery.Parent do
-		local a = math.min((os.clock() - t0) / duration, 1)
-		local cf = from:Lerp(to, a) * CFrame.new(0, math.abs(math.sin(a * 40)) * 0.25, 0)
-		mystery:PivotTo(cf)
-		hook.CFrame = cf * CFrame.new(0, 1.5, -length / 2 - 0.6)
-		if a >= 1 then
-			break
+	target:SetAttribute("Reserved", true)
+	local carId = target:GetAttribute("CarId") :: string
+	local hookPoint = targetCf * CFrame.new(0, 2.5, 0)
+	Remotes.HookFx:FireAllClients({ phase = "throw", owner = player.UserId, from = start, to = hookPoint.Position, duration = flight, startedAt = now })
+	task.wait(flight)
+	if token ~= state.token or not player.Parent then
+		if target.Parent then
+			target:SetAttribute("Reserved", nil)
 		end
-		RunService.Heartbeat:Wait()
-	end
-
-	-- Arrivée : on retire le masque et on révèle
-	clearVisuals(state)
-	if not player.Parent then
 		return
 	end
-	local car = CarBuilder.build(result.carId, false)
-	car:PivotTo(to * CFrame.Angles(0, math.rad(60), 0))
-	car.Parent = effectsFolder
-	state.revealModel = car
-	state.inflight = nil
-	state.pending = result
-	registerCapture(player, result)
 
-	local rarity = Rarities.byId[result.rarity]
-	Remotes.Hook:FireClient(player, { phase = "reveal", result = result, revealTime = rarity.revealTime })
-	if rarity.index >= 5 then
-		Remotes.Notify:FireAllClients(string.format("%s a attrapé %s (%s) !", player.DisplayName, result.name, rarity.name), rarity.color)
+	-- Accroché : la voiture quitte la circulation, le treuil la ramène
+	ZoneService.take(target)
+	local car = CarConfig.byId[carId]
+	profile.serial += 1
+	local result: Result = {
+		uid = profile.serial,
+		carId = car.id,
+		name = car.name,
+		rarity = car.rarity,
+		value = car.value,
+		income = car.income,
+		zone = zone.index,
+	}
+	local currentRoot = rootOf(player) or root
+	local toCf = revealCFrame(currentRoot)
+	local fromCf = CFrame.lookAt(targetCf.Position, Vector3.new(toCf.X, targetCf.Y, toCf.Z))
+	local pullDistance = (toCf.Position - fromCf.Position).Magnitude
+	local pull = math.clamp(pullDistance / GameConfig.WINCH_SPEED, GameConfig.MIN_PULL_TIME, GameConfig.MAX_PULL_TIME)
+	local pullStart = workspace:GetServerTimeNow()
+	Remotes.HookFx:FireAllClients({ phase = "pull", owner = player.UserId, carId = car.id, from = fromCf, to = toCf, duration = pull, startedAt = pullStart })
+	Remotes.Hook:FireClient(player, { phase = "pulling", duration = pull, startedAt = pullStart, rarity = car.rarity })
+	task.wait(pull)
+	if token ~= state.token or not player.Parent then
+		return
 	end
-	task.spawn(playWorldReveal, car, rarity)
 
-	state.autoKeepThread = task.delay(AUTO_KEEP_AFTER + rarity.revealTime, function()
-		state.autoKeepThread = nil
+	-- Arrivée : la voiture est posée devant le joueur, il choisit
+	Remotes.HookFx:FireAllClients({ phase = "done", owner = player.UserId })
+	local model = CarFactory.build(car.id, false, true)
+	model.Name = "Recovered_" .. player.Name
+	model:PivotTo(toCf)
+	model.Parent = workspace:FindFirstChild("HookEffects") or workspace
+	state.revealModel = model
+	state.pending = result
+	state.phase = "pending"
+	profile.index[car.id] = (profile.index[car.id] or 0) + 1
+	profile.stats.captures += 1
+	local rarity = RarityConfig.byId[car.rarity]
+	if rarity.index > profile.stats.best then
+		profile.stats.best = rarity.index
+	end
+	PlayerDataService.changed(player)
+	Remotes.Hook:FireClient(player, { phase = "reveal", result = result })
+	if rarity.index >= 5 then
+		Remotes.Notify:FireAllClients(string.format("%s a récupéré %s (%s) !", player.DisplayName, car.name, rarity.name), rarity.color)
+	end
+	state.autoKeep = task.delay(GameConfig.AUTO_KEEP_AFTER + rarity.revealTime, function()
+		state.autoKeep = nil
 		if state.pending == result then
-			finishDecision(player, state, "keep")
+			finish(player, state, "keep")
 		end
 	end)
 end
 
 function HookService.init()
-	Remotes.Launch.OnServerEvent:Connect(function(player, target)
-		launch(player, target)
+	local effects = Instance.new("Folder")
+	effects.Name = "HookEffects"
+	effects.Parent = workspace
+
+	Remotes.Launch.OnServerEvent:Connect(function(player, action)
+		local state = getState(player)
+		if action == "start" then
+			if state.phase ~= "idle" or os.clock() - state.lastLaunch < GameConfig.COOLDOWN then
+				return
+			end
+			local root = rootOf(player)
+			if not root or not PlayerDataService.get(player) then
+				return
+			end
+			if not WorldLayout.inLaunchZone(root.Position) then
+				notify(player, "Va dans la zone de lancer (au bout de l'île d'accueil)", Color3.fromRGB(255, 200, 80))
+				return
+			end
+			state.phase = "charging"
+			state.chargeStart = os.clock()
+		elseif action == "release" then
+			if state.phase ~= "charging" then
+				return
+			end
+			if os.clock() - state.chargeStart > 20 then
+				cancel(player, state)
+				return
+			end
+			task.spawn(launch, player, state)
+		end
 	end)
+
 	Remotes.Decide.OnServerEvent:Connect(function(player, choice)
 		if choice ~= "keep" and choice ~= "sell" then
 			return
 		end
-		finishDecision(player, getState(player), choice :: string)
-	end)
-	Remotes.BuyUpgrade.OnServerEvent:Connect(function(player, id)
-		local ok, message = Economy.buyUpgrade(player, id)
-		notify(player, message, if ok then Color3.fromRGB(120, 230, 120) else Color3.fromRGB(255, 110, 90))
+		local state = getState(player)
+		if state.phase == "pending" then
+			finish(player, state, choice :: string)
+		end
 	end)
 end
 
--- Joueur qui part : une capture en cours ou en attente est gardée automatiquement.
+-- Mort ou départ : une voiture en attente de choix est gardée automatiquement.
 function HookService.onLeave(player: Player)
 	local state = states[player]
 	if not state then
 		return
 	end
-	local result = state.pending or state.inflight
-	if result then
-		if state.inflight then
-			registerCapture(player, result)
-		end
-		if not addToGarage(player, result) then
-			sellResult(player, result)
-		end
+	if state.pending then
+		finish(player, state, "keep")
 	end
-	clearVisuals(state)
+	state.token += 1
+	Remotes.HookFx:FireAllClients({ phase = "cancel", owner = player.UserId })
 	if state.revealModel then
 		state.revealModel:Destroy()
-	end
-	if state.autoKeepThread then
-		pcall(task.cancel, state.autoKeepThread)
 	end
 	states[player] = nil
 end
 
-function HookService.isBusy(player: Player): boolean
-	local s = states[player]
-	return s ~= nil and (s.busy or s.pending ~= nil)
+function HookService.onDied(player: Player)
+	local state = states[player]
+	if state and state.phase == "charging" then
+		cancel(player, state)
+	end
 end
 
 return HookService

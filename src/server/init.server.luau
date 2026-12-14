@@ -1,61 +1,53 @@
 --!strict
--- Point d'entrée serveur : construit la carte, démarre les services, gère l'arrivée et le départ des joueurs.
+-- Point d'entrée serveur (phase 1) : génère la map, démarre les services, gère les joueurs.
+-- Les systèmes de la version précédente (boutique, récompense quotidienne, événements, classements,
+-- entraînement de Force) sont débranchés : leurs fichiers restent dans server/Legacy.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.Remotes)
+local WorldLayout = require(Shared.WorldLayout)
+local CarConfig = require(Shared.Config.CarConfig)
 
 local Services = script:WaitForChild("Services")
-local PlayerData = require(Services.PlayerData)
-local MapBuilder = require(Services.MapBuilder)
+local PlayerDataService = require(Services.PlayerDataService)
+local WorldBuilder = require(Services.WorldBuilder)
+local CarService = require(Services.CarService)
+local ZoneService = require(Services.ZoneService)
+local BaseService = require(Services.BaseService)
 local HookService = require(Services.HookService)
-local PlotService = require(Services.PlotService)
-local TrainingService = require(Services.TrainingService)
-local CircuitService = require(Services.CircuitService)
-local HubService = require(Services.HubService)
 
-local map = MapBuilder.build()
-PlotService.build(map)
+CarService.loadKit()
+WorldBuilder.build()
+ZoneService.init(WorldBuilder.alley)
+BaseService.init(WorldBuilder.bases)
 HookService.init()
-TrainingService.init()
-CircuitService.init()
-HubService.build(map)
-HubService.init()
 
--- Envoi du profil au client, regroupé : au plus un envoi par joueur et par frame.
+------------------------------------------------------------------ état envoyé au client
 local dirty: { [Player]: boolean } = {}
 
 local function sendState(player: Player)
-	local profile = PlayerData.get(player)
+	local profile = PlayerDataService.get(player)
 	if not profile then
 		return
 	end
 	Remotes.State:FireClient(player, {
-		profile = profile,
-		now = os.time(),
-		saving = PlayerData.isSaving(player),
+		money = profile.money,
+		cars = profile.cars,
+		index = profile.index,
+		stats = profile.stats,
+		income = BaseService.incomeOf(profile),
+		base = player:GetAttribute("BaseIndex"),
+		saving = PlayerDataService.isSaving(player),
 	})
 end
 
-local function updateLeaderstats(player: Player, profile: PlayerData.Profile)
-	local stats = player:FindFirstChild("leaderstats")
-	if not stats then
-		return
-	end
-	local money = stats:FindFirstChild("Argent") :: IntValue?
-	local force = stats:FindFirstChild("Force") :: IntValue?
-	if money then
-		money.Value = profile.money
-	end
-	if force then
-		force.Value = profile.force
-	end
-end
-
-PlayerData.Changed:Connect(function(player: Player, profile: PlayerData.Profile)
-	updateLeaderstats(player, profile)
+PlayerDataService.Changed:Connect(function(player: Player, profile: PlayerDataService.Profile)
+	player:SetAttribute("Money", profile.money)
+	player:SetAttribute("CarCount", #profile.cars)
 	if not dirty[player] then
 		dirty[player] = true
 		task.defer(function()
@@ -67,26 +59,64 @@ PlayerData.Changed:Connect(function(player: Player, profile: PlayerData.Profile)
 	end
 end)
 
-local function onPlayerAdded(player: Player)
-	PlotService.assign(player)
-	local profile = PlayerData.load(player)
-	if not player.Parent then
-		PlayerData.release(player)
+local lastRequest: { [Player]: number } = {}
+Remotes.State.OnServerEvent:Connect(function(player)
+	local now = os.clock()
+	if now - (lastRequest[player] or 0) < 1 then
 		return
 	end
+	lastRequest[player] = now
+	sendState(player)
+end)
 
-	local stats = Instance.new("Folder")
-	stats.Name = "leaderstats"
-	local money = Instance.new("IntValue")
-	money.Name = "Argent"
-	money.Parent = stats
-	local force = Instance.new("IntValue")
-	force.Name = "Force"
-	force.Parent = stats
-	stats.Parent = player
-	updateLeaderstats(player, profile)
+------------------------------------------------------------------ déplacements rapides
+local lastTravel: { [Player]: number } = {}
+Remotes.Travel.OnServerEvent:Connect(function(player, where)
+	local now = os.clock()
+	if now - (lastTravel[player] or 0) < 2 then
+		return
+	end
+	local character = player.Character
+	if not character or not character:FindFirstChild("HumanoidRootPart") then
+		return
+	end
+	local target: CFrame? = nil
+	if where == "alley" then
+		target = CFrame.lookAt(Vector3.new(0, 4, -108), Vector3.new(0, 4, -200))
+	elseif where == "spawn" then
+		target = CFrame.new(0, 4, 40)
+	elseif where == "training" then
+		target = CFrame.new(WorldLayout.TRAINING_CENTER + Vector3.new(0, 4, 0))
+	elseif where == "base" then
+		local base = BaseService.baseOf(player)
+		if base then
+			target = (base:GetAttribute("Pivot") :: CFrame) * CFrame.new(0, 4, -70)
+		end
+	end
+	if target then
+		lastTravel[player] = now
+		character:PivotTo(target)
+	end
+end)
 
+------------------------------------------------------------------ joueurs
+local function onPlayerAdded(player: Player)
+	player.CharacterAdded:Connect(function(character)
+		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+		humanoid.Died:Connect(function()
+			HookService.onDied(player)
+		end)
+	end)
+	BaseService.assign(player)
+	local profile = PlayerDataService.load(player)
+	if not player.Parent then
+		PlayerDataService.release(player)
+		return
+	end
+	player:SetAttribute("Money", profile.money)
+	player:SetAttribute("CarCount", #profile.cars)
 	player:SetAttribute("Loaded", true)
+	BaseService.refresh(player)
 	sendState(player)
 end
 
@@ -97,45 +127,33 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	HookService.onLeave(player)
-	TrainingService.onLeave(player)
-	PlotService.release(player)
-	PlayerData.release(player)
+	BaseService.release(player)
+	PlayerDataService.release(player)
 	dirty[player] = nil
+	lastRequest[player] = nil
+	lastTravel[player] = nil
 end)
 
--- Le client demande son état au démarrage (au cas où l'envoi initial arrive avant qu'il écoute).
--- Outil de test, uniquement dans Studio : donne argent, Force et voitures à un joueur.
-if game:GetService("RunService"):IsStudio() then
+------------------------------------------------------------------ outil de test (Studio uniquement)
+if RunService:IsStudio() then
 	local debugGrant = Instance.new("BindableFunction")
 	debugGrant.Name = "DebugGrant"
 	debugGrant.OnInvoke = function(player: Player, grant: any)
-		local profile = PlayerData.get(player)
+		local profile = PlayerDataService.get(player)
 		if not profile then
 			return false
 		end
 		profile.money += grant.money or 0
-		profile.force += grant.force or 0
-		profile.stats.captures += grant.captures or 0
 		for _, carId in grant.cars or {} do
-			profile.serial += 1
-			table.insert(profile.garage, { uid = profile.serial, carId = carId, value = 1000, t = os.time() })
-			profile.index[carId] = (profile.index[carId] or 0) + 1
+			if CarConfig.byId[carId] then
+				profile.serial += 1
+				table.insert(profile.cars, { uid = profile.serial, carId = carId, t = os.time() })
+				profile.index[carId] = (profile.index[carId] or 0) + 1
+			end
 		end
-		PlayerData.changed(player)
+		PlayerDataService.changed(player)
+		BaseService.refresh(player)
 		return true
 	end
 	debugGrant.Parent = script
 end
-
-local lastRequest: { [Player]: number } = {}
-Remotes.State.OnServerEvent:Connect(function(player)
-	local now = os.clock()
-	if now - (lastRequest[player] or 0) < 1 then
-		return
-	end
-	lastRequest[player] = now
-	sendState(player)
-end)
-Players.PlayerRemoving:Connect(function(player)
-	lastRequest[player] = nil
-end)

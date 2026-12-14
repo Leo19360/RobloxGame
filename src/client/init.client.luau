@@ -1,9 +1,10 @@
 --!strict
--- Point d'entrée client : charge chaque contrôleur une fois.
+-- Point d'entrée client (phase 1) : charge chaque contrôleur une fois.
+-- Les contrôleurs de la version précédente restent dans client/Legacy (débranchés).
 
 local Controllers = script:WaitForChild("Controllers")
 
-for _, name in { "State", "Hud", "Sfx", "HookController", "Reveal", "Shop", "Odds", "Gates", "TrainingController", "CircuitController", "Garage", "Travel" } do
+for _, name in { "State", "UIController", "CameraController", "HookController", "RacetrackController" } do
 	local ok, err = pcall(require, Controllers:WaitForChild(name))
 	if not ok then
 		warn("[Client] Erreur dans", name, err)

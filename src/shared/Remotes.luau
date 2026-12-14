@@ -1,12 +1,13 @@
 --!strict
 -- Tous les RemoteEvents du jeu, créés par le serveur dans ReplicatedStorage.Remotes.
--- Client -> serveur : Launch, Decide, BuyUpgrade, Garage, Train, Daily, Travel
--- Serveur -> client : State (profil), Hook (étapes du crochet), Notify (messages), Train (mini-jeu)
+-- Client -> serveur : Launch ("start" / "release"), Decide ("keep" / "sell"), Travel, State (demande)
+-- Serveur -> client : State (profil), Hook (étapes du crochet du joueur), HookFx (effets du crochet
+--                     de tous les joueurs), Notify (messages)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local NAMES = { "Launch", "Decide", "BuyUpgrade", "Garage", "Train", "Daily", "Travel", "State", "Hook", "Notify" }
+local NAMES = { "Launch", "Decide", "Travel", "State", "Hook", "HookFx", "Notify" }
 
 local folder: Folder
 if RunService:IsServer() then
