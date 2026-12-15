@@ -105,6 +105,34 @@ end)
 
 ------------------------------------------------------------------ déplacements rapides
 local lastTravel: { [Player]: number } = {}
+
+-- Point d'arrivée devant la base du joueur (même endroit que le bouton « Ma base »)
+local function baseSpawn(player: Player): CFrame?
+	local base = BaseService.baseOf(player)
+	if not base then
+		return nil
+	end
+	return (base:GetAttribute("Pivot") :: CFrame) * CFrame.new(0, 4, -84)
+end
+
+-- À chaque apparition (arrivée dans le jeu, mort, renaissance), le joueur apparaît devant sa base.
+-- La base peut être attribuée juste après la 1re apparition : on l'attend quelques secondes.
+local function spawnAtBase(player: Player, character: Model)
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	if not root then
+		return
+	end
+	local target = baseSpawn(player)
+	local t0 = os.clock()
+	while not target and os.clock() - t0 < 10 and character.Parent do
+		task.wait(0.2)
+		target = baseSpawn(player)
+	end
+	if target and character.Parent and player.Character == character then
+		task.wait() -- laisse le moteur poser le personnage sur le point d'apparition, puis on le déplace
+		character:PivotTo(target)
+	end
+end
 Remotes.Travel.OnServerEvent:Connect(function(player, where)
 	local now = os.clock()
 	if now - (lastTravel[player] or 0) < 2 then
@@ -118,10 +146,7 @@ Remotes.Travel.OnServerEvent:Connect(function(player, where)
 	if where == "alley" or where == "spawn" or where == "training" then
 		target = (WorldLayout.TRAVEL :: any)[where]
 	elseif where == "base" then
-		local base = BaseService.baseOf(player)
-		if base then
-			target = (base:GetAttribute("Pivot") :: CFrame) * CFrame.new(0, 4, -84)
-		end
+		target = baseSpawn(player)
 	end
 	if target then
 		lastTravel[player] = now
@@ -132,11 +157,15 @@ end)
 ------------------------------------------------------------------ joueurs
 local function onPlayerAdded(player: Player)
 	player.CharacterAdded:Connect(function(character)
+		task.spawn(spawnAtBase, player, character)
 		local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 		humanoid.Died:Connect(function()
 			HookService.onDied(player)
 		end)
 	end)
+	if player.Character then -- personnage déjà là (joueur arrivé avant le script)
+		task.spawn(spawnAtBase, player, player.Character)
+	end
 	BaseService.assign(player)
 	local profile = PlayerDataService.load(player)
 	if not player.Parent then
