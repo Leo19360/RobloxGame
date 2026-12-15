@@ -147,32 +147,45 @@ Remotes.Notify.OnClientEvent:Connect(function(text: string, color: Color3?)
 	UI.notify(text, color)
 end)
 
------------------------------------------------------------------- jauge de puissance verticale (droite)
--- Une bande par zone, de la zone 1 (en bas) à la zone 8 (en haut) : plus le curseur est haut,
--- plus le crochet part loin.
-local GAUGE_H = 380
-local gaugeFrame = Ui.panel({ Name = "PowerGauge", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -40, 0.5, 0), Size = UDim2.fromOffset(78, GAUGE_H + 64), BackgroundColor3 = Ui.DARK, Visible = false, Parent = gui })
-Ui.label({ Size = UDim2.new(1, -8, 0, 22), Position = UDim2.fromOffset(4, 6), Text = "PUISSANCE", Parent = gaugeFrame })
-local bands = Ui.new("Frame", { Name = "Bands", BackgroundTransparency = 1, Size = UDim2.fromOffset(46, GAUGE_H), Position = UDim2.new(0.5, -23, 0, 34), ClipsDescendants = true, Parent = gaugeFrame }, { Ui.corner(10) })
-local needle = Ui.new("Frame", { Name = "Needle", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(70, 10), Position = UDim2.new(0.5, 0, 0, 34 + GAUGE_H), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3, Parent = gaugeFrame }, { Ui.corner(5), Ui.stroke(Color3.new(0, 0, 0), 2.5) })
-local needleText = Ui.label({ AnchorPoint = Vector2.new(1, 0.5), Size = UDim2.fromOffset(150, 30), Position = UDim2.new(0, -10, 0.5, 0), Text = "", TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3, Parent = needle })
-
-local function buildBands(range: number)
-	bands:ClearAllChildren()
-	Ui.corner(10).Parent = bands
-	local span = range - GameConfig.MIN_RANGE
-	for _, zone in ZoneConfig.list do
-		local a = math.clamp((zone.from - GameConfig.MIN_RANGE) / span, 0, 1)
-		local b = math.clamp((zone.to - GameConfig.MIN_RANGE) / span, 0, 1)
-		if b > a then
-			local seg = Ui.new("Frame", { Size = UDim2.new(1, 0, b - a, -2), Position = UDim2.new(0, 0, 1 - b, 1), BackgroundColor3 = zone.color, Parent = bands })
-			Ui.label({ Size = UDim2.new(1, 0, 0.8, 0), Position = UDim2.fromScale(0, 0.1), Text = tostring(zone.index), Parent = seg })
+------------------------------------------------------------------ jauge de chance verticale (droite)
+-- 21 paliers, de 0 (en bas) à 20 (en haut) : plus le curseur est haut au moment du clic, plus la
+-- chance du tirage est grande (GameConfig.gaugeLuck). Les couleurs montent comme les raretés.
+local GAUGE_H = 400
+local TIERS = GameConfig.LUCK_GAUGE.TIERS
+local TIER_COLORS = {
+	{ 0, Color3.fromRGB(150, 160, 170) },
+	{ 6, Color3.fromRGB(90, 220, 120) },
+	{ 11, Color3.fromRGB(70, 170, 255) },
+	{ 15, Color3.fromRGB(180, 90, 255) },
+	{ 18, Color3.fromRGB(255, 150, 40) },
+	{ 20, Color3.fromRGB(255, 215, 60) },
+}
+local function tierColor(t: number): Color3
+	local c = TIER_COLORS[1][2]
+	for _, e in TIER_COLORS do
+		if t >= e[1] then
+			c = e[2]
 		end
 	end
+	return c
 end
--- La jauge couvre les zones ouvertes par la Force : on la refait quand une zone se débloque
-local shownRange = GameConfig.rangeFor(player:GetAttribute("Force") :: number?)
-buildBands(shownRange)
+
+local gaugeFrame = Ui.panel({ Name = "LuckGauge", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -40, 0.5, 0), Size = UDim2.fromOffset(86, GAUGE_H + 70), BackgroundColor3 = Ui.DARK, Visible = false, Parent = gui })
+Ui.label({ Size = UDim2.new(1, -8, 0, 24), Position = UDim2.fromOffset(4, 6), Text = "CHANCE", Parent = gaugeFrame })
+local bands = Ui.new("Frame", { Name = "Tiers", BackgroundTransparency = 1, Size = UDim2.fromOffset(50, GAUGE_H), Position = UDim2.new(0.5, -25, 0, 36), Parent = gaugeFrame })
+local segH = GAUGE_H / (TIERS + 1)
+local segs: { Frame } = {}
+for t = 0, TIERS do
+	local seg = Ui.new("Frame", { Name = "T" .. t, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.new(0.55 + 0.45 * t / TIERS, 0, 0, segH - 3), Position = UDim2.new(0.5, 0, 0, (TIERS - t) * segH + 1), BackgroundColor3 = tierColor(t), BackgroundTransparency = 0.35, Parent = bands }, { Ui.corner(4) })
+	if t % 5 == 0 then
+		Ui.label({ Size = UDim2.fromScale(1, 1), Text = tostring(t), TextSize = 13, Parent = seg })
+	end
+	segs[t] = seg
+end
+local needle = Ui.new("Frame", { Name = "Needle", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(78, 10), Position = UDim2.new(0.5, 0, 0, 36 + GAUGE_H), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3, Parent = gaugeFrame }, { Ui.corner(5), Ui.stroke(Color3.new(0, 0, 0), 2.5) })
+local needleText = Ui.label({ AnchorPoint = Vector2.new(1, 0.5), Size = UDim2.fromOffset(170, 34), Position = UDim2.new(0, -10, 0.5, 0), Text = "", TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3, Parent = needle })
+local lit = -1
+
 local function refreshForce()
 	local force = (player:GetAttribute("Force") :: number?) or 0
 	local unlocked = ZoneConfig.unlockedFor(force)
@@ -180,21 +193,25 @@ local function refreshForce()
 	forceLabel.Text = if nextZone
 		then string.format("Force %s · zone %d à %s", Ui.formatNumber(force), nextZone.index, Ui.formatNumber(nextZone.force))
 		else "Force " .. Ui.formatNumber(force)
-	local range = GameConfig.rangeFor(force)
-	if range ~= shownRange then
-		shownRange = range
-		buildBands(range)
-	end
 end
 player:GetAttributeChangedSignal("Force"):Connect(refreshForce)
 refreshForce()
 
-function UI.setGauge(visible: boolean, g: number?, label: string?, color: Color3?)
+-- g = position du curseur (0..1) ; le libellé montre le palier et le multiplicateur de chance
+function UI.setGauge(visible: boolean, g: number?)
 	gaugeFrame.Visible = visible
 	if g then
-		needle.Position = UDim2.new(0.5, 0, 0, 34 + (1 - g) * GAUGE_H)
-		needleText.Text = label or ""
-		needleText.TextColor3 = color or Ui.WHITE
+		local tier = GameConfig.gaugeTier(g)
+		needle.Position = UDim2.new(0.5, 0, 0, 36 + (TIERS - tier + 0.5) * segH)
+		needleText.Text = string.format("%d · x%.1f", tier, GameConfig.gaugeLuck(tier))
+		needleText.TextColor3 = tierColor(tier)
+		if tier ~= lit then
+			if segs[lit] then
+				segs[lit].BackgroundTransparency = 0.35
+			end
+			segs[tier].BackgroundTransparency = 0
+			lit = tier
+		end
 	end
 end
 

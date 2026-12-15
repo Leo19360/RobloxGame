@@ -28,6 +28,9 @@ local UI = require(script.Parent.UIController)
 local Sfx = require(script.Parent.Sfx)
 local CameraController = require(script.Parent.CameraController)
 local ThrowScene = require(script.Parent.ThrowScene)
+local HookRope = require(script.Parent.HookRope)
+
+local luckText: string? = nil -- chance du lancer en cours (jauge), affichée pendant le vol et la révélation
 
 local player = Players.LocalPlayer
 
@@ -48,10 +51,6 @@ local function inLaunchZone(): boolean
 	return r ~= nil and WorldLayout.inLaunchZone(r.Position)
 end
 
-local function distanceFor(g: number): number
-	local range = GameConfig.rangeFor(Players.LocalPlayer:GetAttribute("Force") :: number?)
-	return GameConfig.MIN_RANGE + g * (range - GameConfig.MIN_RANGE)
-end
 
 -- Trajectoire du crochet : même calcul pour le crochet, la caméra et le serveur (WorldLayout)
 local hookPosition = WorldLayout.hookArc
@@ -173,6 +172,9 @@ Remotes.Hook.OnClientEvent:Connect(function(event)
 		phase = "flying"
 		ThrowScene.flying()
 		UI.hideCard()
+		if typeof(event.tier) == "number" and typeof(event.luck) == "number" then
+			luckText = string.format("CHANCE x%.1f  (palier %d/%d)", event.luck, event.tier, GameConfig.LUCK_GAUGE.TIERS)
+		end
 		UI.showFlight(true)
 		UI.setFlight(0, nil)
 		startShot({ kind = "flight", from = event.from, to = event.to, duration = event.duration, startedAt = event.startedAt, angle = 0 })
@@ -267,20 +269,18 @@ RunService.RenderStepped:Connect(function()
 	UI.launchButton.Visible = (ready and not auto or canRelease) and UserInputService.TouchEnabled
 	UI.launchButton.Text = if canRelease then "DÉCROCHE !" else "LANCER"
 	if ready then
-		local g = WorldLayout.gauge(Workspace:GetServerTimeNow())
-		local zone = ZoneConfig.atDistance(distanceFor(g)) or ZoneConfig.list[1]
-		UI.setGauge(true, g, string.format("%d m", math.floor(distanceFor(g))), zone.color)
+		UI.setGauge(true, WorldLayout.gauge(Workspace:GetServerTimeNow()))
 		if auto then
 			UI.setCallout("LANCER AUTOMATIQUE", Color3.fromRGB(120, 255, 160))
 			UI.setHint("Les voitures communes sont vendues, les autres gardées")
 		else
 			UI.setCallout(if UserInputService.TouchEnabled then "TOUCHE LANCER !" else "CLIQUE POUR LANCER !", Color3.fromRGB(255, 220, 90))
-			UI.setHint("Plus le curseur est haut, plus le crochet va loin")
+			UI.setHint("Vise le haut de la jauge : palier 20 = chance x" .. GameConfig.LUCK_GAUGE.MAX)
 		end
 	else
 		UI.setGauge(false)
 		UI.setCallout("")
-		UI.setHint(if phase == "card" then "Garde-la pour ta base, vends-la ou relance" else "")
+		UI.setHint(if phase == "card" then "Garde-la pour ta base, vends-la ou relance" elseif (phase == "flying" or phase == "impact" or phase == "reveal") and luckText then luckText else "")
 	end
 	if phase == "idle" and r and not scene then
 		local text, color = locationText(r)
@@ -651,8 +651,7 @@ Remotes.HookFx.OnClientEvent:Connect(function(event)
 			beam.Width0 = 0.3
 			beam.Width1 = 0.3
 			beam.Segments = 30
-			beam.FaceCamera = true
-			beam.Color = ColorSequence.new(Color3.fromRGB(60, 52, 44))
+			HookRope.cable(beam, 0.42) -- câble opaque à bandes jaunes et noires
 			beam.Parent = hook.PrimaryPart
 			v.beam = beam
 		end

@@ -25,6 +25,7 @@ local UI = require(script.Parent.UIController)
 local Sfx = require(script.Parent.Sfx)
 local CameraController = require(script.Parent.CameraController)
 local HookArt = require(script.Parent.HookArt)
+local HookRope = require(script.Parent.HookRope)
 local State = require(script.Parent.State)
 
 local player = Players.LocalPlayer
@@ -39,7 +40,9 @@ local PARK_BACK = 2 -- ...grue juste derrière lui
 local ARRIVE_FROM = 70 -- elle arrive de la place, en marche arrière
 local REPLAY_AFTER = 90 -- la grande cinématique ne revient qu'après ce délai
 local ROPE = 5.5 -- longueur de corde du moulinet (studs, × canal radius)
-local HOOK_SCALE = 1.8 -- le crochet tenu est grossi pour être lisible à l'écran
+local HOOK_SCALE = 1.8 -- le crochet du moulinet est grossi pour être lisible à l'écran
+local HELD_SCALE = 1.15 -- le crochet tenu en main (il ne doit pas toucher le sol)
+local HOOK_LEN = 3.49 -- longueur du crochet à l'échelle 1 (de l'oeil à la pointe)
 
 local rad = math.rad
 local TAU = math.pi * 2
@@ -162,7 +165,9 @@ local function loadTruck(): Truck?
 			table.insert(t.rest, home:ToObjectSpace(d.CFrame))
 			table.insert(t.collide, d.CanCollide)
 			local s = d.Size / TRUCK_SCALE
-			if d:IsA("Part") and d.Shape == Enum.PartType.Cylinder and s.Y > 1.7 and s.Y < 3.5 and math.abs(home:ToObjectSpace(d.CFrame).Y - 1.7 * TRUCK_SCALE) < 0.5 then
+			if d:GetAttribute("Wheel") then
+				t.wheels[#t.parts] = true
+			elseif d:IsA("Part") and d.Shape == Enum.PartType.Cylinder and s.Y > 1.7 and s.Y < 3.5 and math.abs(home:ToObjectSpace(d.CFrame).Y - 1.7 * TRUCK_SCALE) < 0.5 then
 				t.wheels[#t.parts] = true
 			end
 			-- Le câble de la grue : fin et long, il pend sous le bout de la flèche
@@ -171,7 +176,13 @@ local function loadTruck(): Truck?
 			end
 		end
 	end
-	if cable then
+	local kitTip = model:GetAttribute("CraneTip")
+	if typeof(kitTip) == "Vector3" then
+		-- Dépanneuse Blender : le bout de la flèche est donné, et elle n'a pas de crochet décoratif
+		t.tip = kitTip - Vector3.new(0, 0.8, 0)
+		truck = t
+		return t
+	elseif cable then
 		local c = home:ToObjectSpace(cable.CFrame)
 		t.tip = c.Position + Vector3.new(0, cable.Size.Y / 2, 0)
 	end
@@ -288,9 +299,9 @@ local function equippedHook(): string
 	return (data and data.hook) or HookConfig.DEFAULT
 end
 
-local function buildHook(hookId: string): Model
+local function buildHook(hookId: string, scale: number?): Model
 	local m = HookArt.build(hookId)
-	m:ScaleTo(HOOK_SCALE)
+	m:ScaleTo(scale or HOOK_SCALE)
 	for _, d in m:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.CanQuery = false
@@ -309,6 +320,24 @@ local function hookAt(m: Model, pos: Vector3, dir: Vector3)
 	end
 	local up = if math.abs(dir.Y) > 0.98 then Vector3.new(0, 0, 1) else Vector3.new(0, 1, 0)
 	m:PivotTo(CFrame.lookAt(pos, pos + dir, up) * CFrame.Angles(rad(90), 0, 0))
+end
+
+-- Direction du crochet tenu : il pend sous la main si la place le permet ; sinon le joueur le tient
+-- dressé, pointe en l'air, comme une ancre (il ne touche jamais le sol).
+local function heldDir(grip: Vector3, sway: number): Vector3
+	local c = player.Character
+	local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local hum = c and c:FindFirstChildOfClass("Humanoid")
+	local down = Vector3.new(sway, -1, 0).Unit
+	if not root or not hum then
+		return down
+	end
+	local ground = root.Position.Y - hum.HipHeight - root.Size.Y / 2
+	if grip.Y - ground - 0.35 >= HOOK_LEN * HELD_SCALE then
+		return down
+	end
+	local out = (root.CFrame.LookVector * 0.35 + root.CFrame.RightVector * 0.45)
+	return (Vector3.new(sway * 0.5, 1, 0) + out).Unit
 end
 
 local function addTrail(m: Model, color: Color3): Trail?
@@ -351,6 +380,9 @@ local handAtt = anchorAttachment("ThrowHand")
 local craneEndAtt = anchorAttachment("ThrowCraneEnd")
 local craneRope = rope(tipAtt, craneEndAtt, 0.3, Color3.fromRGB(40, 36, 34))
 local swingRope = rope(handAtt, hookAtt, 0.32, Color3.fromRGB(70, 60, 50))
+-- Les traits ne sont plus dessinés : de vraies chaînes suivent leurs deux bouts
+HookRope.follow(craneRope, 34)
+HookRope.follow(swingRope, 12)
 
 local function myCharacter(): (Model?, BasePart?, Humanoid?)
 	local c = player.Character
@@ -436,7 +468,7 @@ end
 -- Pose quand le joueur tient le crochet (bras un peu levé)
 local function readyPose(): Pose
 	local t = os.clock()
-	return { sh = CFrame.Angles(rad(28 + math.sin(t * 2) * 3), 0, rad(8)), el = CFrame.Angles(rad(32), 0, 0), waist = nil }
+	return { sh = CFrame.Angles(rad(62 + math.sin(t * 2) * 3), 0, rad(10)), el = CFrame.Angles(rad(58), 0, 0), waist = nil }
 end
 
 local function startArrival(withCamera: boolean)
@@ -453,7 +485,7 @@ local function startArrival(withCamera: boolean)
 		if held then
 			held:Destroy()
 		end
-		held = buildHook(equippedHook())
+		held = buildHook(equippedHook(), HELD_SCALE)
 		return
 	end
 	driveFrom = if truckState == "hidden" then target * CFrame.new(0, 0, -ARRIVE_FROM) else t.cf
@@ -474,7 +506,7 @@ local function finishArrival()
 		truckState = "parked"
 	end
 	if not held then
-		held = buildHook(equippedHook())
+		held = buildHook(equippedHook(), HELD_SCALE)
 	end
 	giveCamera()
 	setStage("ready")
@@ -533,7 +565,7 @@ RunService.RenderStepped:Connect(function(dt)
 			if held then
 				held:Destroy()
 			end
-			held = buildHook(equippedHook())
+			held = buildHook(equippedHook(), HELD_SCALE)
 		end
 	end
 	if stage == "grabbing" and held and t and grip then
@@ -542,7 +574,7 @@ RunService.RenderStepped:Connect(function(dt)
 		local d = curve(g.d, u)
 		local tip = tipWorld(t)
 		local pos = tip:Lerp(grip.Position, d) + Vector3.new(curve(g.sway, u) * 1.2, 0, 0)
-		hookAt(held, pos, Vector3.new(0, -1, 0))
+		hookAt(held, pos, heldDir(pos, 0))
 		craneEndAtt.Position = pos
 		craneRope.Enabled = true
 		local arm = curve(g.arm, u)
@@ -560,7 +592,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	elseif stage == "ready" and held and grip then
 		local sway = math.sin(now * 2.2) * 0.12
-		hookAt(held, grip.Position, Vector3.new(sway, -1, 0).Unit)
+		hookAt(held, grip.Position, heldDir(grip.Position, sway))
 		craneEndAtt.Position = grip.Position + Vector3.new(0, 0.2, 0)
 		craneRope.Enabled = t ~= nil
 		poses[character] = readyPose

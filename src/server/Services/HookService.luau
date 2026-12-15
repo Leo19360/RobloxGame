@@ -67,6 +67,7 @@ type State = {
 	autoToggle: number, -- dernière bascule demandée (anti-rafale)
 	token: number,
 	flight: Flight?,
+	gaugeLuck: number, -- multiplicateur de la jauge de chance du dernier lancer
 }
 
 local states: { [Player]: State } = {}
@@ -77,7 +78,7 @@ local function getState(player: Player): State
 	if existing then
 		return existing
 	end
-	local s: State = { phase = "idle", lastLaunch = 0, pending = nil, impact = nil, autoDecide = nil, auto = false, autoSince = 0, autoTicket = 0, autoToggle = 0, token = 0, flight = nil }
+	local s: State = { phase = "idle", lastLaunch = 0, pending = nil, impact = nil, autoDecide = nil, auto = false, autoSince = 0, autoTicket = 0, autoToggle = 0, token = 0, flight = nil, gaugeLuck = 1 }
 	states[player] = s
 	return s
 end
@@ -287,7 +288,10 @@ launch = function(player: Player, state: State, gauge: number)
 		return
 	end
 	local range = GameConfig.rangeFor(profile.force)
-	local distance = GameConfig.MIN_RANGE + math.clamp(gauge, 0, 1) * (range - GameConfig.MIN_RANGE)
+	-- La jauge règle la chance du tirage ; la distance vient de la Force (dernière zone ouverte)
+	local tier = GameConfig.gaugeTier(gauge)
+	state.gaugeLuck = GameConfig.gaugeLuck(tier)
+	local distance = GameConfig.throwDistance(profile.force, random:NextNumber())
 	state.phase = "busy"
 	state.lastLaunch = os.clock()
 	state.token += 1
@@ -301,7 +305,7 @@ launch = function(player: Player, state: State, gauge: number)
 	local flight: Flight = { from = from, to = at, startedAt = now, duration = duration, distance = distance, range = range, released = state.auto, boost = nil }
 	state.flight = flight
 	local startZone = ZoneConfig.atDistance(distance) or ZoneConfig.list[1]
-	Remotes.Hook:FireClient(player, { phase = "flying", zone = startZone.index, distance = math.floor(distance), from = from, to = at, duration = duration, startedAt = now, gauge = gauge, canRelease = not state.auto })
+	Remotes.Hook:FireClient(player, { phase = "flying", zone = startZone.index, distance = math.floor(distance), from = from, to = at, duration = duration, startedAt = now, gauge = gauge, tier = tier, luck = state.gaugeLuck, canRelease = not state.auto })
 	Remotes.HookFx:FireAllClients({ phase = "throw", owner = player.UserId, from = from, to = at, duration = duration, startedAt = now })
 	-- Attend la fin du vol ; un Décrochage peut la repousser (flight est alors modifié)
 	while true do
@@ -329,7 +333,7 @@ launch = function(player: Player, state: State, gauge: number)
 	if token ~= state.token or not player.Parent then
 		return
 	end
-	reveal(player, state, zone.index, HookService.luckFor(player), false)
+	reveal(player, state, zone.index, HookService.luckFor(player) * state.gaugeLuck, false)
 end
 
 -- Prise d'élan : le joueur fait tourner le crochet au-dessus de sa tête (vu par tous), puis le
@@ -466,7 +470,7 @@ function HookService.init()
 			end
 			-- La voiture précédente est relâchée (ni gardée ni vendue), nouveau tirage plus chanceux
 			state.pending = nil
-			reveal(player, state, result.zone, HookService.luckFor(player) * GameConfig.REROLL_LUCK, true)
+			reveal(player, state, result.zone, HookService.luckFor(player) * (state.gaugeLuck or 1) * GameConfig.REROLL_LUCK, true)
 		end
 	end)
 end

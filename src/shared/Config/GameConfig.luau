@@ -27,6 +27,10 @@ local GameConfig = {
 	TOKEN_EVERY = Economy.TOKEN_EVERY, -- un jeton offert toutes les N voitures récupérées
 	AUTO_GAUGE_MIN = 0.45, -- en lancer automatique, la jauge est tirée entre ces deux valeurs
 	AUTO_GAUGE_MAX = 0.85,
+	-- Jauge de CHANCE (plus de distance) : palier 0 à 20 selon le curseur au moment du clic.
+	-- Chance = 1 + (palier / 20)^CURVE × (MAX - 1) : la chance monte de plus en plus vite près de 20.
+	-- La distance ne dépend plus que de la Force : le crochet part dans la dernière zone ouverte.
+	LUCK_GAUGE = { TIERS = 20, MAX = 3, CURVE = 1.8 },
 	AUTO_DECIDE_AFTER = 3.5, -- secondes d'affichage de la carte en lancer automatique
 	AUTO_KEEP_FROM = 3, -- en automatique : garde à partir de cette rareté (index), vend le reste
 	AUTO_MAX_TIME = 30 * 60, -- le lancer auto s'arrête après 30 min d'affilée (le joueur doit le relancer)
@@ -65,6 +69,26 @@ local GameConfig = {
 function GameConfig.rangeFor(force: number?): number
 	local zone = ZoneConfig.list[ZoneConfig.unlockedFor(force)]
 	return math.min(GameConfig.MAX_RANGE, zone.to)
+end
+
+-- Palier (0..20) de la jauge de chance pour une position g (0..1) du curseur.
+function GameConfig.gaugeTier(g: number): number
+	local n = GameConfig.LUCK_GAUGE.TIERS
+	return math.clamp(math.floor(math.clamp(g, 0, 1) * (n + 1)), 0, n)
+end
+
+-- Multiplicateur de chance d'un palier.
+function GameConfig.gaugeLuck(tier: number): number
+	local L = GameConfig.LUCK_GAUGE
+	return 1 + (tier / L.TIERS) ^ L.CURVE * (L.MAX - 1)
+end
+
+-- Distance d'un lancer : quelque part dans la dernière zone ouverte par la Force (u = 0..1 au hasard).
+function GameConfig.throwDistance(force: number?, u: number): number
+	local zone = ZoneConfig.list[ZoneConfig.unlockedFor(force)]
+	local from = math.max(GameConfig.MIN_RANGE, zone.from + 4)
+	local to = math.max(from, math.min(GameConfig.MAX_RANGE, zone.to) - 4)
+	return from + (to - from) * u
 end
 
 export type BoostTier = { id: string, name: string, window: number, bonus: number, color: Color3 }

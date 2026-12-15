@@ -36,7 +36,8 @@ local Terra = require(script.Parent.Terra)
 local VoxelProps = require(script.Parent.VoxelProps)
 local VoxelKit = require(script.Parent.VoxelKit)
 local TownData = require(script.Parent.TownData) -- généré par blender/town.py
-local TownKit = require(script.Parent.TownKit) -- pièces Blender de la ville (ServerStorage.TownKit)
+local TownKit = require(script.Parent.TownKit)
+local TowTruck = require(script.Parent.TowTruck) -- pièces Blender de la ville (ServerStorage.TownKit)
 
 local WorldBuilder = {}
 
@@ -708,7 +709,9 @@ local function buildLaunchZone(alley: Instance)
 	end
 	-- La dépanneuse (le héros de la map) et le panneau d'affichage, comme sur la référence
 	-- Cabine tournée vers la place, la grue et le crochet au-dessus de la route
-	local tow = kit(launch, "TowTruck", CFrame.lookAt(V(46, 0, -96), V(46, 0, 0)), 1.4, { collide = true }, C(255, 200, 40))
+	local towCf = CFrame.lookAt(V(46, 0, -96), V(46, 0, 0))
+	-- Dépanneuse Blender (TowTruck, ServerStorage.TowTruckKit) ; sinon l'ancienne en blocs
+	local tow = if TowTruck.available() then TowTruck.build(launch, towCf) else kit(launch, "TowTruck", towCf, 1.4, { collide = true }, C(255, 200, 40))
 	if tow then
 		-- Envoyée entière et jamais retirée par le streaming : chaque client la cache et l'anime
 		-- lui-même (Controllers/ThrowScene, sa dépanneuse n'apparaît que sur la plateforme)
