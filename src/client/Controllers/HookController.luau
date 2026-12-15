@@ -317,7 +317,7 @@ RunService.RenderStepped:Connect(function()
 	local inZone = r ~= nil and WorldLayout.inLaunchZone(r.Position)
 	local auto = player:GetAttribute("AutoLaunch") == true
 	ThrowScene.update(inZone and not auto, phase)
-	local ready = inZone and phase == "idle" and (auto or ThrowScene.isReady())
+	local ready = inZone and phase == "idle" and (auto or ThrowScene.isReady()) and not UI.raceWatching
 	local f = flightInfo
 	if f and not f.released and phase == "flying" then
 		local a = (Workspace:GetServerTimeNow() - f.startedAt) / f.duration
@@ -330,7 +330,7 @@ RunService.RenderStepped:Connect(function()
 		end
 	end
 	local scene = ThrowScene.isCinematic()
-	UI.autoButton.Visible = (inZone or auto) and not scene
+	UI.autoButton.Visible = (inZone or auto) and not scene and not CaptureReel.active() and not UI.raceWatching
 	local canRelease = f ~= nil and not f.released and phase == "flying"
 	UI.launchButton.Visible = (ready and not auto or canRelease) and UserInputService.TouchEnabled
 	UI.launchButton.Text = if canRelease then "DÉCROCHE !" else "LANCER"
@@ -346,9 +346,9 @@ RunService.RenderStepped:Connect(function()
 	else
 		UI.setGauge(false)
 		UI.setCallout("")
-		UI.setHint(if phase == "card" then "Garde-la pour ta base, vends-la ou relance" elseif (phase == "flying" or phase == "impact" or phase == "reveal") and luckText then luckText else "")
+		UI.setHint(if CaptureReel.active() then "" elseif phase == "card" then "Garde-la pour ta base, vends-la ou relance" elseif (phase == "flying" or phase == "impact" or phase == "reveal") and luckText then luckText else "")
 	end
-	if phase == "idle" and r and not scene then
+	if phase == "idle" and r and not scene and not UI.raceWatching then
 		local text, color = locationText(r)
 		UI.setZone(text, color)
 	end

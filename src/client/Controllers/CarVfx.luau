@@ -283,7 +283,7 @@ function CarVfx.attach(model: Model, root: BasePart, info: any): Fx?
 		local l = Instance.new("PointLight")
 		l.Color = th.main
 		l.Range = math.max(W, L) * 0.9
-		l.Brightness = 1.1
+		l.Brightness = if model:GetAttribute("Showroom") then 0.3 else 1.1 -- plateau sombre de la roulette : simple reflet
 		l.Shadows = false
 		l.Enabled = false
 		l.Parent = att(root, "VfxGlow", Vector3.new(0, 0.5, 0))

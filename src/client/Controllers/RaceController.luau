@@ -27,6 +27,7 @@ local StartLights = require(script.Parent.StartLights)
 local CameraController = require(script.Parent.CameraController)
 local RaceFx = require(script.Parent.RaceFx)
 local Cinematics = require(script.Parent.Cinematics)
+local CaptureReel = require(script.Parent.CaptureReel)
 
 local player = Players.LocalPlayer
 local gui = UI.gui :: ScreenGui
@@ -93,6 +94,9 @@ local function stopWatching()
 	if watching then
 		watching = false
 		RunService:UnbindFromRenderStep("GrandPrixCam")
+		UI.raceWatching = false
+		UI.setCinematic(false)
+		UI.setZone("")
 		Workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
 		Workspace.CurrentCamera.FieldOfView = 70
 		Cinematics.setSpeed(0)
@@ -232,6 +236,9 @@ watchButton.Activated:Connect(function()
 		return
 	end
 	watching = true
+	UI.raceWatching = true
+	UI.setCinematic(true)
+	UI.setZone("")
 	watchButton.Text = "ARRÊTER DE REGARDER"
 	local camera = Workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
@@ -282,11 +289,11 @@ watchButton.Activated:Connect(function()
 		else
 			cut = "chase"
 			local v = target.v
-			local back = 16 + v * 0.05
-			goalPos = (pivot * CFrame.new(0, 5.2, back)).Position
+			local back = 11 + v * 0.02
+			goalPos = (pivot * CFrame.new(0, 4.4, back)).Position
 			look = (pivot * CFrame.new(0, 1.6, -12)).Position
 			roll = target.fx.roll * 0.5
-			wantFov = 70 + math.clamp(v - 40, 0, 60) * 0.28
+			wantFov = 68 + math.clamp(v - 40, 0, 60) * 0.12
 			Cinematics.setSpeed(math.clamp((v - 45) / 45, 0, 0.55))
 		end
 		if cut ~= phaseCut or not camPos then
@@ -297,7 +304,16 @@ watchButton.Activated:Connect(function()
 				fov = 82
 			end
 		end
-		local p = (camPos :: Vector3):Lerp(goalPos, 1 - math.exp(-dt * (if cut == "chase" then 7 else 3)))
+		local p: Vector3
+		if cut == "chase" then
+			-- ressort dans le repère de la voiture : la caméra balance dans les virages sans traîner
+			-- derrière à pleine vitesse (un ressort en coordonnées monde la laissait à 40 studs)
+			local localNow = pivot:PointToObjectSpace(camPos :: Vector3)
+			local localGoal = pivot:PointToObjectSpace(goalPos)
+			p = pivot:PointToWorldSpace(localNow:Lerp(localGoal, 1 - math.exp(-dt * 6)))
+		else
+			p = (camPos :: Vector3):Lerp(goalPos, 1 - math.exp(-dt * 3))
+		end
 		camPos = p
 		fov += (wantFov - fov) * math.min(1, dt * 3)
 		camera.FieldOfView = fov
@@ -316,7 +332,7 @@ end)
 RunService.RenderStepped:Connect(function(dt: number)
 	local now = serverNow()
 	if announceAt and not current then
-		banner.Visible = true
+		banner.Visible = not CaptureReel.active()
 		bannerText.Text = "GRAND PRIX dans " .. fmtClock(announceAt - now)
 		if now >= announceAt then
 			announceAt = nil

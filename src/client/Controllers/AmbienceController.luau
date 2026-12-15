@@ -232,12 +232,24 @@ end
 -- l'heure du jour, appliqués à chaque image. Les champs absents gardent la valeur de l'ambiance.
 export type Stage = { [string]: any }
 local stage: Stage? = nil
+local savedEnv: { number }? = nil
 function AmbienceController.setStage(s: Stage?)
+	-- Le ciel éclaire tout en Future (diffus et reflets d'environnement) même dans une boîte fermée :
+	-- on le coupe pendant le plateau, puis on remet les valeurs du monde.
+	if s and not savedEnv then
+		savedEnv = { Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale }
+	elseif not s and savedEnv then
+		Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = savedEnv[1], savedEnv[2]
+		savedEnv = nil
+	end
 	stage = s
 end
 
 local function applyStage(s: Stage)
 	Lighting.Ambient = s.ambient or Lighting.Ambient
+	Lighting.OutdoorAmbient = s.outdoor or Lighting.OutdoorAmbient
+	Lighting.EnvironmentDiffuseScale = s.envDiffuse or Lighting.EnvironmentDiffuseScale
+	Lighting.EnvironmentSpecularScale = s.envSpecular or Lighting.EnvironmentSpecularScale
 	Lighting.Brightness = s.brightness or Lighting.Brightness
 	Lighting.ExposureCompensation = s.exposure or Lighting.ExposureCompensation
 	atmosphere.Density = s.atmoDensity or atmosphere.Density

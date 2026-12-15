@@ -121,7 +121,7 @@ function CarShowcase.show(self: Showcase, carId: string?)
 	local color = if rarity then rarity.color else C(150, 160, 190)
 	self.ring.Color = color
 	self.gradient.Color = ColorSequence.new(C(20, 22, 30), color:Lerp(C(20, 22, 30), 0.55))
-	self.view.Ambient = C(140, 140, 155):Lerp(color, 0.15)
+	self.view.Ambient = C(170, 170, 182):Lerp(color, 0.12)
 	self.age = 0
 	self.spin = -0.9
 	self.pitch, self.pitchV = 0, 0
@@ -162,8 +162,8 @@ function CarShowcase.step(self: Showcase, dt: number)
 	self.disc.CFrame = CFrame.new(x, -0.2, 0) * turn * CFrame.Angles(0, 0, math.rad(90))
 	self.ring.CFrame = CFrame.new(x, -0.32, 0) * CFrame.Angles(0, 0, math.rad(90))
 	-- caméra : respire doucement, un peu plus haute au début
-	local dist = (footprint * 0.42) / math.tan(math.rad(15)) * (1 + 0.03 * math.sin(age * 0.5))
-	local height = dist * (0.3 + 0.08 * (1 - e)) + size.Y * 0.2
+	local dist = (footprint * 0.3) / math.tan(math.rad(15)) * (1 + 0.03 * math.sin(age * 0.5))
+	local height = dist * (0.22 + 0.08 * (1 - e)) + size.Y * 0.2
 	self.camera.CFrame = CFrame.lookAt(Vector3.new(math.sin(age * 0.2) * dist * 0.08, height, dist), Vector3.new(0, size.Y * 0.38, 0))
 	-- lumière qui tourne : le reflet glisse sur la carrosserie
 	local a = age * 0.7

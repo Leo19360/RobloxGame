@@ -43,7 +43,7 @@ local RAINBOW = { C(255, 70, 70), C(255, 170, 40), C(255, 240, 60), C(70, 230, 1
 local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 
 local ORIGIN = CFrame.new(0, 2600, 0) -- centre du plateau, loin de la carte
-local SPACING = 15 -- studs entre deux voitures
+local SPACING = 17 -- studs entre deux voitures
 local CAR_LENGTH = 10.5 -- les voitures sont mises à cette longueur pour se lire pareil
 local INTRO = 0.28 -- instant (s) où l'on coupe sur le plateau, caché par le volet
 local REEL_START = 0.32
@@ -383,6 +383,7 @@ local free: { [string]: { Rig } } = {}
 
 local function makeRig(id: string, parent: Instance): Rig
 	local car = CarFactory.build(id, false, false)
+	car:SetAttribute("Showroom", true) -- pas de fumée d'échappement en défilant
 	local ext = car:GetExtentsSize()
 	local length = math.max(ext.X, ext.Z, 1)
 	car:ScaleTo(math.clamp(CAR_LENGTH / length, 0.55, 1.6))
@@ -390,6 +391,14 @@ local function makeRig(id: string, parent: Instance): Rig
 	for _, d in car:GetDescendants() do
 		if d:IsA("BasePart") then
 			table.insert(parts, d)
+			-- presque blanc (jantes chromées, carrosseries claires) : sous le projecteur du plateau ça brûle
+			-- en halo ; on descend juste ces teintes pour garder le détail
+			if d.Material ~= Enum.Material.Neon and d.Material ~= Enum.Material.Glass then
+				local _, sat, val = d.Color:ToHSV()
+				if val > 0.8 and sat < 0.35 then
+					d.Color = d.Color:Lerp(C(0, 0, 0), 0.4)
+				end
+			end
 		end
 	end
 	local disc = part(parent, { Name = "Disc", Shape = Enum.PartType.Cylinder, Material = Enum.Material.Metal, Color = C(34, 36, 46), Size = Vector3.new(0.5, 13, 13) })
@@ -629,6 +638,16 @@ local TITLE_FONT = Enum.Font.GothamBlack
 
 type Letter = { l: TextLabel, scale: UIScale, x: number, w: number }
 -- Mot écrit lettre par lettre (chaque lettre est animable) centré à la hauteur y (part de l'écran)
+-- string.upper ne touche pas aux lettres accentuées (UTF-8) : « Légendaire » doit donner « LÉGENDAIRE »
+local ACCENTS = { ["é"] = "É", ["è"] = "È", ["ê"] = "Ê", ["ë"] = "Ë", ["à"] = "À", ["â"] = "Â", ["ç"] = "Ç", ["î"] = "Î", ["ï"] = "Ï", ["ô"] = "Ô", ["û"] = "Û", ["ù"] = "Ù" }
+local function upperFr(text: string): string
+	local out = string.upper(text)
+	for lo, up in ACCENTS do
+		out = string.gsub(out, lo, up)
+	end
+	return out
+end
+
 local function letterRow(parent: Instance, text: string, y: number, height: number, color: Color3, stroke: number?): ({ Letter }, Frame)
 	local vp = Workspace.CurrentCamera.ViewportSize
 	local px = math.max(14, math.floor(vp.Y * height))
@@ -844,7 +863,7 @@ local function buildTitle(s: Session)
 	titleLayer:ClearAllChildren()
 	local r = s.rarity
 	local level = s.level
-	local word = string.upper(r.name)
+	local word = upperFr(r.name)
 	local yWord, yName, yOdds = 0.13, 0.215, 0.268
 	local group = Ui.new("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = titleLayer }) :: CanvasGroup
 	-- bandeau sombre derrière le titre (lisibilité sur tous les fonds)
@@ -1070,17 +1089,27 @@ local function onStop(s: Session)
 
 	-- Lumière portée par la voiture
 	st.carLight.Color = color
-	tween(st.carLight, 0.25, { Brightness = 1.5 + level * 0.5 })
+	tween(st.carLight, 0.25, { Brightness = 0.35 + level * 0.1 })
 	if w then
 		CarFactory.addEffect(w.car, r.id)
+		-- les lumières d'effet de la voiture sont réglées pour le monde en plein jour : sur le plateau
+		-- sombre elles délavent la carrosserie, on les garde en simple reflet coloré
+		local car = w.car
+		task.defer(function()
+			for _, d in car:GetDescendants() do
+				if d:IsA("Light") then
+					d.Brightness *= 0.3
+				end
+			end
+		end)
 	end
 
 	-- Rare : halo au sol qui pulse, contre-jours à la couleur, cône de lumière coloré
 	if level >= 3 then
 		floorRing(s, Ui.tint(color, 1.4), 18, 1.2, 0.15)
 		st.rimL.Color, st.rimR.Color = color, color
-		tween(st.rimL, 0.4, { Brightness = 3 })
-		tween(st.rimR, 0.4, { Brightness = 3 })
+		tween(st.rimL, 0.4, { Brightness = 1.8 })
+		tween(st.rimR, 0.4, { Brightness = 1.8 })
 		st.beams[2].Color = ColorSequence.new(Ui.tint(color, 1.5))
 	end
 	-- Épique : traînée de rayons derrière la voiture, colonnes qui s'allument du centre vers les bords,
@@ -1241,9 +1270,9 @@ end
 -- Rend (CFrame, champ de vision) à l'instant `since` après l'arrêt, depuis la position de fin de défilement.
 local function presentShot(s: Session, since: number): (CFrame, number)
 	local level = s.level
-	local aim = at(0, 0.9, 0).Position
+	local aim = at(0, 1.4, 0).Position
 	local function orbit(dist: number, height: number, ang: number): Vector3
-		return at(math.sin(ang) * dist, height, math.cos(ang) * dist).Position
+		return at(math.sin(ang) * dist * 0.75, height * 0.85, math.cos(ang) * dist * 0.75).Position
 	end
 	local e = 1 - (1 - math.min(1, since / 1.2)) ^ 3
 	if level <= 2 then
@@ -1326,13 +1355,14 @@ local function update(s: Session, dt: number)
 		local center = 1 - clamp01(math.abs(x) / SPACING)
 		-- présentation : la plaque tourne, la voiture suit ; légère plongée au freinage, petit
 		-- rebond de suspension pendant la course
-		local yaw = -math.pi / 2 - 0.55 + (spin + k * 0.4) * (1 - speedK) * 0.6
+		-- trois-quarts avant tourné vers la caméra, léger balancement de la plaque en fin de course
+		local yaw = -math.pi / 2 - 0.55 + math.sin(spin + k) * 0.18 * (1 - speedK)
 		local tilt = math.clamp(-accel * 0.0025, -0.06, 0.06) * (1 - (if s.stopped then 1 else 0))
 		local bob = math.sin(t * 9 + k) * 0.03 * speedK
 		if s.stopped and k == dir.slots then
 			local since = t - s.stopTime
 			bob = if since < 0.45 then math.sin(since / 0.45 * math.pi) * (0.6 + level * 0.15) else 0
-			yaw = -math.pi / 2 - 0.55 + since * 0.35
+			yaw = -math.pi / 2 - 0.55 + math.sin(since * 0.55) * 0.55
 		end
 		placeRig(rig, x, yaw, bob, tilt)
 		-- rim de la plaque : s'allume au centre
@@ -1413,9 +1443,10 @@ local function update(s: Session, dt: number)
 
 	-- éclairage
 	local power = smooth(INTRO, 0.9, t)
-	st.spot.Brightness = (5 + tension * 5) * power
+	-- à l'arrêt, la clé baisse : les carrosseries claires ne doivent pas brûler sous le flash et le bloom
+	st.spot.Brightness = (if s.stopped then 2.4 + level * 0.15 else 3.4 + tension * 3) * power
 	st.spot.Color = WHITE:Lerp(Ui.tint(s.rarity.color, 1.5), if s.stopped or level < 5 then 0 else tension)
-	st.fill.Brightness = 0.9 * power * (1 - tension * 0.7)
+	st.fill.Brightness = 0.55 * power * (1 - tension * 0.7)
 	if not s.stopped then
 		st.rimL.Brightness = 1.6 * power * dimK
 		st.rimR.Brightness = 1.6 * power * dimK
@@ -1433,7 +1464,7 @@ local function update(s: Session, dt: number)
 	stageFx.ccBrightness = -0.02 - tension * 0.08
 	stageFx.ccContrast = 0.12 + tension * 0.25
 	stageFx.ccSaturation = 0.08 - (if level >= 6 then tension * 0.5 else 0)
-	stageFx.exposure = 0.15 - tension * 0.25
+	stageFx.exposure = if s.stopped then (if level >= 8 then -0.15 else 0.05) else 0.15 - tension * 0.25
 	if s.dof and not s.stopped then
 		s.dof.FocusDistance = (camera.CFrame.Position - at(0, 2, 0).Position).Magnitude
 		s.dof.InFocusRadius = lerp(22, 10, tension)
@@ -1463,17 +1494,34 @@ local function update(s: Session, dt: number)
 	local fov: number
 	if not s.stopped then
 		local k = smooth(INTRO, 0.95, t)
-		local dist = lerp(31, 27, tension) + (1 - speedK) * -1
-		local height = lerp(6.4, 4.6, tension)
+		local dist = lerp(24, 20.5, tension) - (1 - speedK) * 0.8
+		local height = lerp(4.6, 3.4, tension)
 		local sway = math.sin(t * 0.45) * 1.4 * (1 - tension)
 		local shake = Vector3.new(math.noise(t * 4, 3), math.noise(t * 4, 7), 0) * (0.05 + speedK * 0.12 + (if level >= 5 then tension * 0.18 else 0))
 		local pos = at(sway, height, dist).Position + shake
 		-- entrée : la caméra descend du haut du plateau
 		local from = at(-14, 18, 44).Position
-		camCf = CFrame.lookAt(from:Lerp(pos, 1 - (1 - k) ^ 3), at(0, 2.2 - tension * 0.6, 0).Position)
-		fov = lerp(50, 46, k) - tension * 9 - (1 - speedK) * 2
+		camCf = CFrame.lookAt(from:Lerp(pos, 1 - (1 - k) ^ 3), at(0, 1.9 - tension * 0.4, 0).Position)
+		fov = lerp(50, 44, k) - tension * 7 - (1 - speedK) * 2
 	else
-		camCf, fov = presentShot(s, t - s.stopTime)
+		local since = t - s.stopTime
+		camCf, fov = presentShot(s, since)
+		-- quand la carte de choix arrive : la voiture remonte dans le cadre (entre le titre et la carte),
+		-- le titre du plateau s'efface pour ne pas doubler celui de la carte
+		local c = smooth(dir.present, dir.present + 0.7, since)
+		if c > 0 then
+			camCf *= CFrame.Angles(math.rad(-7) * c, 0, 0)
+			fov += 8 * c
+			-- la carte de choix (HUD) passe devant les voiles et éclairs de l'écran du plateau
+			gui.DisplayOrder = -1
+			for _, ch in titleLayer:GetChildren() do
+				if ch:IsA("CanvasGroup") then
+					ch.GroupTransparency = math.max(ch.GroupTransparency, c)
+				elseif ch:IsA("GuiObject") and c >= 0.99 then
+					ch.Visible = false
+				end
+			end
+		end
 	end
 	if s.firstFrame then
 		s.firstFrame = false
@@ -1599,7 +1647,7 @@ function CaptureReel.play(result: any, startedAt: number, suspense: number): () 
 		fov = camera.FieldOfView,
 		firstFrame = true,
 		reduced = reduced,
-		stageFx = { ambient = C(18, 18, 24), atmoDensity = 0, atmoHaze = 0, atmoGlare = 0, raysIntensity = 0, bloomIntensity = 0.9, bloomSize = 28, bloomThreshold = 1.4, ccTint = WHITE },
+		stageFx = { ambient = C(18, 18, 24), outdoor = C(22, 22, 30), envDiffuse = 0.15, envSpecular = 0.4, atmoDensity = 0, atmoHaze = 0, atmoGlare = 0, raysIntensity = 0, bloomIntensity = 0.9, bloomSize = 28, bloomThreshold = 1.4, ccTint = WHITE },
 		dof = nil,
 		winner = nil,
 		riser = nil,
@@ -1609,6 +1657,7 @@ function CaptureReel.play(result: any, startedAt: number, suspense: number): () 
 	current = s
 
 	gui.Enabled = true
+	gui.DisplayOrder = 56
 	titleLayer:ClearAllChildren()
 	glitchLayer:ClearAllChildren()
 	for _, e in edgeFrames do
@@ -1672,6 +1721,7 @@ function CaptureReel.play(result: any, startedAt: number, suspense: number): () 
 			return
 		end
 		s.closing = true
+		gui.DisplayOrder = 56 -- le volet de sortie couvre tout, HUD compris
 		-- volet de sortie, on rend la main sous le volet
 		local born = os.clock()
 		local conn: RBXScriptConnection

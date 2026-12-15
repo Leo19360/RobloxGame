@@ -458,9 +458,13 @@ do
 	end)
 end
 
+UI.raceWatching = false -- caméra « voir la course » active : HUD de lancer masqué, clic sans effet
+
 function UI.setCinematic(on: boolean)
 	MenuDock.setVisible(not on)
 	stats.Visible = not on
+	lastLabel.Visible = not on
+	toasts.Visible = not on
 	zonePill.Visible = not on and zoneText.Text ~= ""
 end
 

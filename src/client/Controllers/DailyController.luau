@@ -158,6 +158,11 @@ State.observe(function(data)
 	if not opened and data.daily and data.daily.canClaim then
 		opened = true
 		task.delay(3, function()
+			-- jamais par-dessus une roulette de capture en cours
+			local CaptureReel = require(script.Parent.CaptureReel)
+			while CaptureReel.active() do
+				task.wait(0.5)
+			end
 			handle.setOpen(true)
 		end)
 	end

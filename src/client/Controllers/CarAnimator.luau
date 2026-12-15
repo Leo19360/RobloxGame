@@ -418,7 +418,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 		end
 		e.fxOn = fxOn
 		for _, em in e.emits do
-			local want = if not fxOn then 0 elseif em.kind == "exhaust" then (if math.abs(e.speed) > 2 then em.rate else 0) else em.rate
+			local want = if not fxOn then 0 elseif em.kind == "exhaust" then (if math.abs(e.speed) > 2 and not model:GetAttribute("Showroom") then em.rate else 0) else em.rate
 			if em.e.Rate ~= want then
 				em.e.Rate = want
 			end
