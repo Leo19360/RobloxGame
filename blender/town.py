@@ -1056,33 +1056,109 @@ def grid_slots(x, n=6):
 
 
 def tunnel(x0, x1):
-    """Tunnel sur la corniche : murs en blocs, toit-terrasse fleuri, néons au plafond."""
+    """Tunnel de la corniche : portails en pierre à bossages, intérieur carrelé (plinthe, bandeau
+    orange, rampes de lumière), ventilateurs au plafond, signalisation de secours, toit-jardin.
+    N'utilise rnd que pour les arbres du toit (même tirage qu'avant : le reste de la ville ne bouge pas)."""
     z0, z1 = CORNICHE
-    wall = col(214, 206, 190)
-    wall_d = col(186, 176, 160)
-    box(x0, 0, z0 - 2, x1, 11, z0, wall)              # mur côté zone de lancer
-    box(x0, 1.0, z1, x1, 11, z1 + 1.5, wall)          # mur côté parc (sur le trottoir)
-    for x in range(int(x0) + 4, int(x1) - 2, 8):        # piliers et arcades côté lancer
-        box(x - 1, 0, z0 - 2.6, x + 1, 11, z0 - 2, wall_d)
+    zm = (z0 + z1) / 2
+    stone = col(214, 206, 190)
+    stone_d = col(186, 176, 160)
+    stone_l = col(232, 226, 212)
+    tile = col(236, 236, 240)
+    plinth = col(92, 96, 110)
+    orange = col(255, 140, 40)
+    warm = col(255, 236, 190)
+    fan = col(70, 74, 88)
+    fan_d = col(36, 36, 42)
+    green = col(40, 200, 110)
+    sos = col(255, 120, 40)
+    # --- murs extérieurs (pierre en assises alternées) et intérieur carrelé
+    box(x0, 0, z0 - 2, x1, 11, z0, stone)              # mur côté zone de lancer
+    box(x0, 1.0, z1, x1, 11, z1 + 1.5, stone)          # mur côté parc (sur le trottoir)
+    for k, y in enumerate(range(0, 11, 2)):            # assises décalées sur la face côté lancer
+        off = 0 if k % 2 == 0 else 3
+        x = x0 + off
+        j = 0
+        while x < x1:
+            xe = min(x + 6, x1)
+            if j % 2 == 1:
+                box(x, y, z0 - 2.15, xe, min(y + 2, 11), z0 - 2.0, stone_l, NOSHADOW)
+            x = xe
+            j += 1
+    for x in range(int(x0) + 4, int(x1) - 2, 8):       # piliers et arcades vitrées côté lancer
+        box(x - 1, 0, z0 - 2.6, x + 1, 11, z0 - 2, stone_d)
         box(x + 1.5, 3, z0 - 2.2, x + 5.5, 7, z0 - 1.9, col(120, 170, 220), GLASSY)
-    box(x0 - 1, 11, z0 - 3, x1 + 1, 12.4, z1 + 2, wall_d)   # dalle du toit
+        box(x + 1.3, 7, z0 - 2.3, x + 5.7, 7.5, z0 - 1.9, stone_d, NOSHADOW)
+    for zw, d in ((z0, 1), (z1, -1)):                  # parois intérieures
+        box(x0, 0.4, zw, x1, 1.6, zw + d * 0.25, plinth, NOSHADOW)
+        box(x0, 1.6, zw, x1, 10.6, zw + d * 0.12, tile, NOSHADOW)
+        box(x0, 3.4, zw, x1, 4.0, zw + d * 0.2, orange, NOSHADOW)
+        box(x0, 8.6, zw, x1, 8.9, zw + d * 0.25, warm, NEON | NOCOLLIDE | NOSHADOW)   # rampe de lumière
+        kerb_strip(x0 + 0.6, zw + d * 0.85, x1 - 0.6, zw + d * 0.85, y=0.4, h=0.2)
+        for x in range(int(x0) + 8, int(x1) - 4, 16):  # niches SOS et panneaux de sortie
+            box(x - 0.9, 1.6, zw, x + 0.9, 4.4, zw + d * 0.3, sos, NOSHADOW)
+            box(x - 0.6, 3.6, zw, x + 0.6, 4.1, zw + d * 0.34, LINE, NOSHADOW)
+            box(x + 4 - 1.0, 6.2, zw, x + 4 + 1.0, 7.2, zw + d * 0.3, green, NEON | NOCOLLIDE | NOSHADOW)
+            box(x + 4 - 0.3, 6.4, zw, x + 4 + 0.3, 7.0, zw + d * 0.34, LINE, NOCOLLIDE | NOSHADOW)
+    # --- plafond : dalle, lampes, ventilateurs suspendus
+    box(x0 - 1, 11, z0 - 3, x1 + 1, 12.4, z1 + 2, stone_d)   # dalle du toit
+    box(x0, 10.8, z0, x1, 11, z1, col(70, 74, 88), NOSHADOW)  # sous-face sombre
+    for x in range(int(x0) + 3, int(x1), 6):
+        box(x - 1.5, 10.5, zm - 0.4, x + 1.5, 10.8, zm + 0.4, warm, NEON | NOCOLLIDE | NOSHADOW)
+    for x in (x0 + 13, x1 - 13):
+        for zf in (zm - 3.4, zm + 3.4):
+            box(x - 0.2, 9.9, zf - 0.2, x + 0.2, 10.8, zf + 0.2, fan_d, NOCOLLIDE)
+            box(x - 2.2, 8.5, zf - 0.9, x + 2.2, 9.9, zf + 0.9, fan, NOCOLLIDE)
+            for sx in (-1, 1):
+                box(x + sx * 2.2, 8.3, zf - 1.1, x + sx * 2.5, 10.1, zf + 1.1, fan_d, NOCOLLIDE | NOSHADOW)
+    # --- toit-jardin : herbe, jardinières, arbres, bancs, garde-corps
     box(x0, 12.4, z0 - 2, x1, 12.8, z1 + 1, GRASS)
     for x in range(int(x0) + 6, int(x1) - 2, 12):
-        prop("tree", x, 12.8, (z0 + z1) / 2, rnd.uniform(0, 6), 0.8, rnd.choice([None, "pink", "orange"]))
+        prop("tree", x, 12.8, zm, rnd.uniform(0, 6), 0.8, rnd.choice([None, "pink", "orange"]))
     for x in range(int(x0) + 12, int(x1) - 2, 12):
         prop("bench", x, 12.8, z1 - 1.5, math.pi)
-    box(x0 - 1, 12.4, z0 - 3, x1 + 1, 14, z0 - 2.6, wall)    # garde-corps
-    box(x0 - 1, 12.4, z1 + 1.6, x1 + 1, 14, z1 + 2, wall)
-    # façades d'entrée : bandeau rayé et nom
+    for x in range(int(x0) + 3, int(x1) - 2, 6):
+        box(x - 1.2, 12.8, z0 - 1.6, x + 1.2, 13.6, z0 - 0.4, stone_l)
+        box(x - 1.0, 13.6, z0 - 1.4, x + 1.0, 14.0, z0 - 0.6, col(96, 196, 70) if x % 12 else col(240, 112, 132), NOSHADOW)
+    box(x0 - 1, 12.4, z0 - 3, x1 + 1, 14, z0 - 2.6, stone)    # garde-corps
+    box(x0 - 1, 12.4, z1 + 1.6, x1 + 1, 14, z1 + 2, stone)
+    for x in range(int(x0), int(x1) + 1, 5):
+        for zz in (z0 - 2.8, z1 + 1.8):
+            box(x - 0.35, 14, zz - 0.35, x + 0.35, 14.5, zz + 0.35, stone_l, NOSHADOW)
+    # --- portails : piédroits à bossages, linteau, voussoirs, chevrons, nom du tunnel
     for x in (x0, x1):
         sx = -1 if x == x0 else 1
-        box(x + sx * 0.0, 8.5, z0 - 2, x + sx * 1.2, 11, z1 + 1.5, wall_d)
-        for k in range(int((z1 - z0) // 2)):
-            box(x + sx * 1.2, 9.0, z0 + k * 2, x + sx * 1.5, 10.4, z0 + (k + 1) * 2, KERB_R if k % 2 == 0 else KERB_W, NOSHADOW)
-        signs.append(("TUNNEL", x + sx * 1.6, 11.7, (z0 + z1) / 2, 10, 1.2, sx, 0, LINE))
-    # néons au plafond
-    for x in range(int(x0) + 3, int(x1), 6):
-        box(x - 1.5, 10.6, (z0 + z1) / 2 - 0.4, x + 1.5, 11, (z0 + z1) / 2 + 0.4, col(255, 236, 190), NEON | NOCOLLIDE | NOSHADOW)
+        # piédroits (de part et d'autre de la chaussée)
+        for (za, zb) in ((z0 - 3.4, z0 + 0.2), (z1 - 0.2, z1 + 2.4)):
+            box(x - 0.2 * sx, 0, za, x + sx * 1.6, 12.4, zb, stone_d)
+            for k in range(6):
+                y = k * 2.0
+                inset = 0.0 if k % 2 == 0 else 0.35
+                box(x + sx * 1.6, y + 0.1, za + inset, x + sx * 1.9, y + 1.9, zb - inset, stone_l, NOSHADOW)
+            box(x + sx * 1.6, 12.4, za - 0.3, x + sx * 2.1, 13.2, zb + 0.3, stone_d)
+        # linteau au-dessus de l'ouverture et voussoirs alternés
+        box(x - 0.2 * sx, 8.2, z0, x + sx * 1.6, 12.4, z1, stone_d)
+        n = 7
+        for k in range(n):
+            za = z0 + k * (z1 - z0) / n
+            zb = z0 + (k + 1) * (z1 - z0) / n
+            yb = 8.2 if k in (0, n - 1) else (7.6 if k in (1, n - 2) else 7.3)
+            c = stone_l if k % 2 == 0 else stone
+            box(x + sx * 1.6, yb, za + 0.05, x + sx * 1.9, 12.2, zb - 0.05, c, NOSHADOW)
+        box(x + sx * 1.9, 11.0, zm - 1.2, x + sx * 2.15, 12.4, zm + 1.2, col(255, 214, 90), NOSHADOW)  # clé de voûte
+        # bande à chevrons jaune et noir au bord de l'ouverture (gabarit)
+        for k in range(int((z1 - z0) // 1.4)):
+            zc = z0 + k * 1.4
+            box(x + sx * 1.6, 7.0, zc, x + sx * 1.75, 7.3, zc + 1.4, col(255, 214, 90) if k % 2 == 0 else fan_d, NOSHADOW)
+        for zc in (z0 + 0.25, z1 - 0.25):              # bordures rouges et blanches verticales
+            for k in range(4):
+                box(x + sx * 1.6, k * 1.75 + 0.4, zc - 0.25, x + sx * 1.75, (k + 1) * 1.75 + 0.4, zc + 0.25, KERB_R if k % 2 == 0 else KERB_W, NOSHADOW)
+        # lanternes de part et d'autre de l'entrée
+        for zl in (z0 - 1.6, z1 + 1.1):
+            box(x + sx * 1.9, 4.6, zl - 0.6, x + sx * 2.4, 6.8, zl + 0.6, col(255, 214, 90), NOSHADOW)
+            box(x + sx * 2.4, 4.9, zl - 0.45, x + sx * 2.9, 6.5, zl + 0.45, warm, NEON | NOCOLLIDE | NOSHADOW)
+            box(x + sx * 2.4, 6.5, zl - 0.6, x + sx * 3.0, 6.9, zl + 0.6, col(255, 214, 90), NOSHADOW)
+        signs.append(("TUNNEL DE LA CORNICHE", x + sx * 1.95, 9.8, zm, 11, 1.3, sx, 0, LINE))
 
 
 def grandstand(x0, x1, z_front, depth_dir=-1, tiers=7):

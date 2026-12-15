@@ -680,6 +680,10 @@ local function infoBoard(parent: Instance, cf: CFrame, title: string, lines: { s
 		local t = label(g, line, UDim2.fromScale(0.9, 0.18), UDim2.fromScale(0.05, 0.08 + i * 0.22), nil, Enum.Font.GothamBold)
 		t.TextXAlignment = Enum.TextXAlignment.Left
 	end
+	-- Dos du panneau : le nom du jeu plutôt qu'une grande face vide
+	local back = gui(board, Enum.NormalId.Back, Vector2.new(880, 520))
+	label(back, "THROW THE CAR", UDim2.fromScale(0.94, 0.34), UDim2.fromScale(0.03, 0.2), color)
+	label(back, "Lance ton crochet, attrape une voiture !", UDim2.fromScale(0.9, 0.16), UDim2.fromScale(0.05, 0.62), nil, Enum.Font.GothamBold)
 	return board
 end
 
@@ -1214,7 +1218,7 @@ local function buildHub(map: Instance, island: Instance)
 	spawn.Transparency = 1
 	spawn.CanCollide = false
 	spawn.Parent = hub
-	infoBoard(f, CFrame.lookAt(V(35, spawnP.Y - 0.1, -45), V(58, spawnP.Y - 0.1, -45)), "BIENVENUE !", {
+	infoBoard(f, CFrame.lookAt(V(35, spawnP.Y - 0.1, -42), V(58, spawnP.Y - 0.1, -42)), "BIENVENUE !", {
 		"MA BASE : ton circuit",
 		"LANCER : la dépanneuse",
 		"COLLINE : l'entraînement",
@@ -1857,6 +1861,103 @@ local function softenNeon(map: Instance)
 	end
 end
 
+-- Cohérence de la map : un décor (arbre, lampadaire, cactus...) dont la cime ou le corps rentre dans
+-- un bâtiment, un mur ou un autre gros décor est décalé de quelques studs sur le même sol, sinon
+-- réduit sur place ; s'il gêne encore, il est retiré. Tourne une fois, après la construction, map dans le Workspace.
+local MOVABLE = { Tree = true, Pine = true, Palm = true, DeadTree = true, Cactus = true, Lamp = true, Mushroom = true, Lollipop = true, CandyCane = true }
+local FIXED_DECOR = { Cupcake = true, Crystal = true, GoldCrystal = true, GingerHouse = true, Snowman = true, Column = true, RuinArch = true, RuinWall = true, Temple = true }
+local NUDGES = { Vector3.new(4, 0, 0), Vector3.new(-4, 0, 0), Vector3.new(0, 0, 4), Vector3.new(0, 0, -4), Vector3.new(8, 0, 0), Vector3.new(-8, 0, 0), Vector3.new(0, 0, 8), Vector3.new(0, 0, -8) }
+
+local function declutter(map: Folder): (number, number)
+	local movable: { Model } = {}
+	local skip: { [Instance]: boolean } = {}
+	for _, d in map:GetDescendants() do
+		if d:IsA("Model") and MOVABLE[d.Name] and not (d.Parent and MOVABLE[d.Parent.Name]) then
+			table.insert(movable, d)
+			for _, p in d:GetDescendants() do
+				skip[p] = true
+			end
+		end
+	end
+	local solids: { Instance } = {}
+	local island = map:FindFirstChild("Island")
+	local sky = map:FindFirstChild("Sky")
+	for _, p in map:GetDescendants() do
+		if p:IsA("BasePart") and not skip[p] and p.Transparency < 0.9 and p.Name ~= "Road" then
+			local inIsland = (island and p:IsDescendantOf(island)) or (sky and p:IsDescendantOf(sky))
+			local fixedDecor = false
+			local a = p.Parent
+			while a and a ~= map do
+				if FIXED_DECOR[a.Name] then
+					fixedDecor = true
+				end
+				a = a.Parent
+			end
+			if not inIsland and (p.Size.Y > 2.5 or fixedDecor) and not p:FindFirstAncestor("Fence") then
+				table.insert(solids, p)
+			end
+		end
+	end
+	local op = OverlapParams.new()
+	op.FilterType = Enum.RaycastFilterType.Include
+	op.FilterDescendantsInstances = solids
+	local ground = RaycastParams.new()
+	ground.FilterType = Enum.RaycastFilterType.Exclude
+	ground.FilterDescendantsInstances = movable
+	-- Murs de force entre les zones (TrainingService les pose après la construction, même z)
+	local gates: { number } = {}
+	for index = 2, ZoneConfig.count do
+		table.insert(gates, WorldLayout.zoneSpan(index) + 1)
+	end
+	local function blocked(cf: CFrame, size: Vector3): boolean
+		for _, gz in gates do
+			if math.abs(cf.Z - gz) < math.max(size.X, size.Z) * 0.6 + 0.8 then
+				return true
+			end
+		end
+		-- corps et cime : du quart de la hauteur jusqu'en haut, 85 % de la largeur
+		local box = Vector3.new(size.X * 0.85, size.Y * 0.7, size.Z * 0.85)
+		return #workspace:GetPartBoundsInBox(cf * CFrame.new(0, size.Y * 0.12, 0), box, op) > 0
+	end
+	local moved, removed = 0, 0
+	for _, d in movable do
+		local cf, size = d:GetBoundingBox()
+		if blocked(cf, size) then
+			local baseY = cf.Y - size.Y / 2
+			local done = false
+			for _, off in NUDGES do
+				local c2 = cf + off
+				local hit = workspace:Raycast(c2.Position + Vector3.new(0, size.Y, 0), Vector3.new(0, -size.Y * 2, 0), ground)
+				local hitRoad = hit and hit.Instance.Name == "Road"
+				if hit and not hitRoad and math.abs(hit.Position.Y - baseY) < 0.35 and not blocked(c2, size) then
+					d:PivotTo(d:GetPivot() + off)
+					moved += 1
+					done = true
+					break
+				end
+			end
+			-- Pas de place à côté (trottoir étroit contre une façade) : plus petit, au même endroit
+			local scale = d:GetScale()
+			for _, k in { 0.8, 0.65 } do
+				if done then
+					break
+				end
+				d:ScaleTo(scale * k)
+				local c3, s3 = d:GetBoundingBox()
+				if not blocked(c3, s3) then
+					moved += 1
+					done = true
+				end
+			end
+			if not done then
+				d:Destroy()
+				removed += 1
+			end
+		end
+	end
+	return moved, removed
+end
+
 function WorldBuilder.build(): Folder
 	local existing = workspace:FindFirstChild("Map")
 	if existing then
@@ -1889,6 +1990,8 @@ function WorldBuilder.build(): Folder
 	studify(map)
 	softenNeon(map)
 	map.Parent = workspace
+	local moved, removed = declutter(map)
+	print(string.format("[WorldBuilder] décors corrigés : %d déplacés ou réduits, %d retirés", moved, removed))
 	WorldBuilder.map = map
 	return map
 end
