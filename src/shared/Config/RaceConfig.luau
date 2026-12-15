@@ -12,7 +12,13 @@ local RaceConfig = {
 	MAX_CARS = 6, -- une voiture par case de la grille
 	MIN_CARS = 4, -- des pilotes de la ville complètent la grille jusqu'à ce nombre
 	LAPS = 3,
-	COUNTDOWN = 4, -- secondes de feux (3 rouges puis vert)
+	-- Feux de départ façon F1 (StartLights) : apparition du panneau, une colonne rouge toutes les LIGHT_STEP s,
+	-- puis attente tirée au hasard par le serveur entre HOLD_MIN et HOLD_MAX avant que tout passe au vert.
+	LIGHTS = 5,
+	LIGHTS_APPEAR = 1.6,
+	LIGHT_STEP = 1.0,
+	HOLD_MIN = 0.8,
+	HOLD_MAX = 2.6,
 	RESULTS_TIME = 12, -- secondes d'affichage du podium après l'arrivée du dernier
 
 	-- Vitesse moyenne d'une voiture sur un tour (studs/s) : BASE + PER_RARITY × (rang de rareté − 1),

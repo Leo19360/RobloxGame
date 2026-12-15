@@ -85,12 +85,16 @@ local function reward(place: number?, profile: PlayerDataService.Profile): (numb
 	return money, rule.tokens
 end
 
--- Lance un Grand Prix dont le feu vert est à `greenAt` (heure du serveur). Renvoie false s'il n'y a
--- aucun joueur avec une voiture.
-function RaceService.start(greenAt: number): boolean
+-- Lance un Grand Prix dont les feux s'allument à `lightsAt` (heure du serveur) : apparition du panneau,
+-- 5 rouges, attente aléatoire, vert (greenAt). Les voitures ne bougent qu'à partir de greenAt, pour tous
+-- les clients (ils rejouent la course sur l'heure du serveur). Renvoie false s'il n'y a aucun joueur
+-- avec une voiture.
+function RaceService.start(lightsAt: number): boolean
 	if running then
 		return false
 	end
+	local hold = random:NextNumber(RaceConfig.HOLD_MIN, RaceConfig.HOLD_MAX)
+	local greenAt = lightsAt + RaceConfig.LIGHTS_APPEAR + (RaceConfig.LIGHTS - 1) * RaceConfig.LIGHT_STEP + hold
 	local entries: { Race.Entry } = {}
 	for _, player in Players:GetPlayers() do
 		local profile = PlayerDataService.get(player)
@@ -139,9 +143,12 @@ function RaceService.start(greenAt: number): boolean
 
 	running = true
 	local race = {
+		lightsAt = lightsAt,
+		appear = RaceConfig.LIGHTS_APPEAR,
+		lightStep = RaceConfig.LIGHT_STEP,
+		lightCount = RaceConfig.LIGHTS,
 		greenAt = greenAt,
 		laps = RaceConfig.LAPS,
-		countdown = RaceConfig.COUNTDOWN,
 		entries = entries,
 		lanes = {} :: { number },
 		finishes = finishes,
@@ -207,7 +214,7 @@ function RaceService.init(income: (PlayerDataService.Profile) -> number)
 				Remotes.Race:FireAllClients({ phase = "announce", startAt = startAt })
 			end
 			task.wait(math.max(0, startAt - Workspace:GetServerTimeNow()))
-			RaceService.start(startAt + RaceConfig.COUNTDOWN)
+			RaceService.start(startAt)
 			task.wait(1)
 		end
 	end)

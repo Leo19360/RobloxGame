@@ -241,11 +241,11 @@ if RunService:IsStudio() then
 	end
 	debugGrant.Parent = script
 
-	-- Grand Prix : lancer une course tout de suite (feu vert dans RaceConfig.COUNTDOWN secondes)
+	-- Grand Prix : lancer une course tout de suite (les feux s'allument maintenant)
 	local debugRace = Instance.new("BindableFunction")
 	debugRace.Name = "DebugRace"
 	debugRace.OnInvoke = function()
-		local ok = RaceService.start(workspace:GetServerTimeNow() + RaceConfig.COUNTDOWN)
+		local ok = RaceService.start(workspace:GetServerTimeNow())
 		local last = RaceService.last
 		return ok, last and last.race.duration, last and #last.race.entries
 	end

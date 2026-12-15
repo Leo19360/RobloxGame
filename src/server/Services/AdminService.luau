@@ -558,7 +558,7 @@ actions.race = function(admin, _args)
 	if RaceService.isRunning() then
 		return false, "Un Grand Prix est déjà en cours"
 	end
-	local ok = RaceService.start(workspace:GetServerTimeNow() + RaceConfig.COUNTDOWN)
+	local ok = RaceService.start(workspace:GetServerTimeNow())
 	if not ok then
 		return false, "Impossible de lancer le Grand Prix (pas assez de voitures ?)"
 	end

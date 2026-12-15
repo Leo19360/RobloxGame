@@ -23,3 +23,10 @@ Tous issus du catalogue sous licence de Roblox (public, utilisable dans tout jeu
 | choir | 9114791989 | ProSoundEffects | Heavenly Presence Thick Melodic Choir Pad 1 |
 | angels | 1846115906 | APMOfficial | Angel Voices B |
 | zip | 9125648149 | ProSoundEffects | Magic Zoom Up Sharp Tubular Whoosh Fast Hiss |
+
+## Sons des feux de départ (StartLights, 15/12/2026)
+| Rôle | Asset id | Compte | Nom |
+|---|---|---|---|
+| beep, go | 9117060347 | ProSoundEffects | Nasa Transmission Beep 1 (SFX) |
+| roar | 9113003030 | ProSoundEffects | 1992 Pontiac Grand Prix Race Car Pass By 5 (SFX) |
+| whoosh | rbxasset://sounds/swoosh.wav | Roblox (son intégré au moteur) | swoosh |

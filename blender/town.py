@@ -1052,7 +1052,7 @@ def centerline():
 
 
 def gantry(x):
-    """Portique de départ au-dessus du boulevard : poteaux, poutre, feux, bandeau."""
+    """Portique de départ au-dessus du boulevard : poteaux, poutre, boîtiers des feux, bandeau."""
     zA, zB = BLVD[0] - 1.5, BLVD[1] + 1.5
     for z in (zA, zB):
         box(x - 1, 1.0, z - 1, x + 1, 17, z + 1, col(60, 64, 76))
@@ -1061,7 +1061,7 @@ def gantry(x):
     for k in range(5):
         z = BLVD_Z - 6 + k * 3
         box(x - 1.5, 12.8, z - 0.9, x - 1.2, 14.4, z + 0.9, col(30, 30, 36))
-        box(x - 1.7, 13.1, z - 0.6, x - 1.5, 14.1, z + 0.6, col(230, 40, 40), NEON | NOCOLLIDE | NOSHADOW)
+        # les feux eux-mêmes sont animés par le client pendant le Grand Prix (StartLights.luau)
     signs.append(("GRAND PRIX DE LA VILLE", x - 1.25, 16, BLVD_Z, 30, 2.6, -1, 0, col(255, 214, 90)))
     signs.append(("GRAND PRIX DE LA VILLE", x + 1.25, 16, BLVD_Z, 30, 2.6, 1, 0, col(255, 214, 90)))
     # ligne à damier au sol

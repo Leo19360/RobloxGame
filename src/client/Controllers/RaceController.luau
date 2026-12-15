@@ -1,7 +1,8 @@
 --!strict
 -- Grand Prix de la ville (étape 5), côté client : rejoue la course tirée par le serveur (RaceService).
 --   announce : bandeau « GRAND PRIX dans 0:59 »
---   start    : voitures sur la grille, feux de départ (3 rouges puis vert), voitures animées le long du
+--   start    : voitures sur la grille, feux de départ façon F1 (StartLights : 5 rouges, attente aléatoire,
+--              vert ; les moteurs vibrent pendant les rouges, fumée des pneus au vert), voitures animées le long du
 --              tracé (Shared/Race : même calcul que le serveur), classement en direct, bouton pour suivre
 --              sa voiture avec la caméra
 --   results  : podium et récompense du joueur
@@ -22,6 +23,8 @@ local CarConfig = require(Shared.Config.CarConfig)
 local Ui = require(script.Parent.Ui)
 local UI = require(script.Parent.UIController)
 local Sfx = require(script.Parent.Sfx)
+local StartLights = require(script.Parent.StartLights)
+local CameraController = require(script.Parent.CameraController)
 
 local player = Players.LocalPlayer
 local gui = UI.gui :: ScreenGui
@@ -75,8 +78,7 @@ local current: {
 	path: Race.Path,
 	cars: { Car },
 	folder: Folder,
-	lights: { BasePart },
-	lastLight: number,
+	lights: StartLights.Lights,
 }? = nil
 local announceAt: number? = nil
 local watching = false
@@ -97,6 +99,7 @@ end
 local function clear()
 	stopWatching()
 	if current then
+		StartLights.destroy(current.lights)
 		current.folder:Destroy()
 		current = nil
 	end
@@ -104,34 +107,33 @@ local function clear()
 	banner.Visible = false
 end
 
--- Portique des feux au-dessus de la ligne de départ
-local function buildLights(parent: Instance, path: Race.Path): { BasePart }
-	local cf = Race.frameAt(path, 0, 0)
-	local model = Instance.new("Model")
-	model.Name = "StartLights"
-	local function part(size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?): Part
-		local p = Instance.new("Part")
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.Size = size
-		p.CFrame = cf * offset
-		p.Color = color
-		p.Material = material or Enum.Material.SmoothPlastic
-		p.Parent = model
-		return p
-	end
-	local dark = Color3.fromRGB(30, 30, 36)
-	part(Vector3.new(1, 15, 1), CFrame.new(-9, 7.5, 0), dark)
-	part(Vector3.new(1, 15, 1), CFrame.new(9, 7.5, 0), dark)
-	part(Vector3.new(19, 3, 1.2), CFrame.new(0, 14, 0), dark)
-	local lights = {}
-	for i = 1, 4 do
-		lights[i] = part(Vector3.new(2, 2, 0.6), CFrame.new(-4.5 + 3 * (i - 1), 14, -0.6), Color3.fromRGB(60, 20, 20), Enum.Material.SmoothPlastic)
-	end
-	model.Parent = parent
-	return lights
+-- Fumée des pneus au départ, derrière chaque voiture
+local function launchSmoke(model: Model)
+	local cf, size = model:GetBoundingBox()
+	local host = Instance.new("Part")
+	host.Anchored = true
+	host.CanCollide = false
+	host.CanQuery = false
+	host.CanTouch = false
+	host.Transparency = 1
+	host.Size = Vector3.new(size.X, 0.4, 0.4)
+	host.CFrame = cf * CFrame.new(0, -size.Y / 2 + 0.4, size.Z / 2)
+	host.Parent = model.Parent
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Color = ColorSequence.new(Color3.fromRGB(235, 235, 240), Color3.fromRGB(170, 170, 180))
+	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 5) })
+	smoke.Lifetime = NumberRange.new(0.8, 1.4)
+	smoke.Speed = NumberRange.new(4, 9)
+	smoke.SpreadAngle = Vector2.new(35, 20)
+	smoke.EmissionDirection = Enum.NormalId.Back
+	smoke.Drag = 3
+	smoke.Rate = 0
+	smoke.Parent = host
+	smoke:Emit(26)
+	task.delay(2, function()
+		host:Destroy()
+	end)
 end
 
 local function nameTag(model: Model, text: string, mine: boolean): TextLabel
@@ -149,6 +151,7 @@ end
 
 local function onStart(race: any, points: { Vector3 })
 	clear()
+	podium.Visible = false -- résultats de la course précédente
 	announceAt = nil
 	local path = Race.path(points)
 	local folder = Instance.new("Folder")
@@ -171,7 +174,7 @@ local function onStart(race: any, points: { Vector3 })
 		model.Parent = folder
 		table.insert(cars, { entry = entry, knots = knots, model = model, finish = Race.finishTime(knots), label = nameTag(model, entry.name, entry.id == myId) })
 	end
-	current = { race = race, path = path, cars = cars, folder = folder, lights = buildLights(folder, path), lastLight = 0 }
+	current = { race = race, path = path, cars = cars, folder = folder, lights = StartLights.build(folder, Race.frameAt(path, 0, 0), gui) }
 	board.Size = UDim2.fromOffset(270, 44 + 28 * #cars)
 	board.Visible = true
 	for i, row in rows do
@@ -271,32 +274,17 @@ RunService.RenderStepped:Connect(function()
 		return
 	end
 	local t = now - race.race.greenAt
-	-- feux : un rouge par seconde, puis tous verts
-	local countdown = race.race.countdown
-	local lit = math.clamp(math.floor(t + countdown), 0, countdown)
-	if lit ~= race.lastLight then
-		race.lastLight = lit
-		for i, light in race.lights do
-			if t >= 0 then
-				light.Color = Color3.fromRGB(60, 255, 90)
-				light.Material = Enum.Material.Neon
-			elseif i <= lit then
-				light.Color = Color3.fromRGB(255, 40, 40)
-				light.Material = Enum.Material.Neon
-			end
+	-- feux de départ (heure du serveur) : au vert, fumée des pneus et élan de la caméra si on regarde
+	if StartLights.update(race.lights, race.race, now) then
+		for _, c in race.cars do
+			launchSmoke(c.model)
 		end
-		if t >= 0 then
-			Sfx.play("boost_perfect_ping")
-		elseif lit > 0 then
-			Sfx.play("click", 0.7)
+		if watching then
+			CameraController.kickBy(10, 0.8)
+			CameraController.shake(0.6)
 		end
 	end
 	if t < 0 then
-		banner.Visible = true
-		bannerText.Text = "DÉPART DANS " .. math.ceil(-t)
-	elseif t < 1.5 then
-		bannerText.Text = "PARTEZ !"
-	else
 		banner.Visible = false
 	end
 
@@ -304,7 +292,14 @@ RunService.RenderStepped:Connect(function()
 	local order = {}
 	for _, c in race.cars do
 		local s = Race.distanceAt(c.entry, c.knots, math.max(t, 0))
-		c.model:PivotTo(Race.frameAt(race.path, s, race.race.lanes[c.entry.slot] or 0))
+		local frame = Race.frameAt(race.path, s, race.race.lanes[c.entry.slot] or 0)
+		if t < 0 and now >= race.race.lightsAt + race.race.appear then
+			-- moteur qui tourne sur la grille : légère vibration, plus forte quand le départ approche
+			local k = math.clamp(1 + t / 5, 0.2, 1)
+			local phase = now * 38 + c.entry.slot
+			frame *= CFrame.new(0, math.abs(math.sin(phase)) * 0.06 * k, 0) * CFrame.Angles(math.sin(phase * 0.7) * 0.012 * k, 0, math.sin(phase * 1.3) * 0.01 * k)
+		end
+		c.model:PivotTo(frame)
 		table.insert(order, { car = c, s = s, done = t >= c.finish })
 	end
 	table.sort(order, function(a, b)
