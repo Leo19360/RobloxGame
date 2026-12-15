@@ -32,6 +32,7 @@ local DailyService = require(Services.DailyService)
 local LeaderboardService = require(Services.LeaderboardService)
 local AdminService = require(Services.AdminService)
 local AdminCommands = require(Services.AdminCommands)
+local GachaService = require(Services.GachaService)
 
 CarService.loadKit()
 CarService.loadMeshKit()
@@ -52,6 +53,7 @@ LeaderboardService.init()
 AdminService.init()
 AdminCommands.init() -- commandes du jeu dans le panneau Vantage
 GarageService.init()
+GachaService.init(WorldBuilder.bases)
 
 ------------------------------------------------------------------ état envoyé au client
 local dirty: { [Player]: boolean } = {}
@@ -79,6 +81,8 @@ local function sendState(player: Player)
 		gp = profile.gp,
 		autoPlace = profile.autoPlace,
 		baseSlots = GarageService.SLOTS,
+		pilots = profile.pilots,
+		crew = profile.crew,
 	})
 end
 
@@ -182,6 +186,7 @@ local function onPlayerAdded(player: Player)
 	LeaderboardService.onLoaded(player, profile)
 	player:SetAttribute("Loaded", true)
 	BaseService.refresh(player)
+	GachaService.showCrew(player)
 	sendState(player)
 end
 
@@ -196,6 +201,7 @@ Players.PlayerRemoving:Connect(function(player)
 	TrainingService.onLeave(player)
 	HookShopService.onLeave(player)
 	RebirthService.onLeave(player)
+	GachaService.onLeave(player)
 	BaseService.release(player)
 	LeaderboardService.onLeave(player)
 	PlayerDataService.release(player)

@@ -19,6 +19,7 @@
 --   Sky            nuages et îlots aux anneaux dorés
 
 local Lighting = game:GetService("Lighting")
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -29,6 +30,8 @@ local Ambience = require(Shared.Config.Ambience)
 local WorldLayout = require(Shared.WorldLayout)
 local TrainingConfig = require(Shared.Config.TrainingConfig)
 local CarFactory = require(Shared.CarFactory)
+local PilotConfig = require(Shared.Config.PilotConfig)
+local PilotFactory = require(Shared.PilotFactory)
 
 local Env = require(script.Parent.Env)
 local Art = require(Shared.Config.Art)
@@ -1376,6 +1379,97 @@ end
 
 -- Une case de base : entrée côté place (-Z), circuit dans la longueur, tribunes à gauche (-X),
 -- parking à droite (+X), zone d'arrivée dans l'îlot central.
+-- Podium du gacha (dans la base, sur la zone d'arrivée) : estrade ronde aux couleurs de la base, podium à
+-- 3 marches or / argent / bronze où montent les pilotes équipés, 3 socles avec leur œuf, prix et invite
+-- « Ouvrir » (ProximityPrompt, traitée par GachaService), banderole « PILOTES ».
+local function money(n: number): string
+	local digits = tostring(math.floor(n)):reverse():gsub("(%d%d%d)", "%1 "):reverse()
+	return (digits:gsub("^ ", "")) .. " $"
+end
+
+local function gachaPodium(static: Instance, cf: CFrame, color: Color3)
+	local f = folder(static, "Gacha")
+	local arrival = cf * CFrame.new(WorldLayout.ARRIVAL)
+	local ROT = CFrame.Angles(0, 0, math.rad(90))
+	local top = WorldLayout.GACHA_DAIS_TOP
+	local dais = Env.part(f, V(0.6, 22, 22), arrival * CFrame.new(0, 0.3, 0) * ROT, C(236, 236, 244), Enum.Material.Concrete, { Shape = Enum.PartType.Cylinder })
+	dais.Name = "ArrivalPad"
+	Env.deco(f, V(0.64, 22.8, 22.8), arrival * CFrame.new(0, 0.28, 0) * ROT, color, Enum.Material.Neon, Enum.PartType.Cylinder).CastShadow = false
+	Env.part(f, V(top - 0.6, 18.5, 18.5), arrival * CFrame.new(0, 0.6 + (top - 0.6) / 2, 0) * ROT, C(70, 58, 110), Enum.Material.Fabric, { Shape = Enum.PartType.Cylinder })
+	for i = 0, 23 do
+		local a = i / 24 * math.pi * 2
+		Env.deco(f, V(0.5, 0.12, 0.5), arrival * CFrame.new(math.cos(a) * 9.6, top + 0.02, math.sin(a) * 9.6), C(255, 214, 90), Enum.Material.Neon).CastShadow = false
+	end
+
+	-- Podium à 3 marches
+	local stepColors = { C(255, 200, 50), C(210, 216, 228), C(205, 127, 60) }
+	for i, at in WorldLayout.GACHA_STEPS do
+		local h = at.Y - top
+		local step = Env.part(f, V(4.2, h - 0.25, 4), cf * CFrame.new(at.X, top + (h - 0.25) / 2, at.Z), C(245, 245, 250), Enum.Material.SmoothPlastic)
+		step.Name = "Step" .. i
+		Env.part(f, V(4.3, 0.25, 4.1), cf * CFrame.new(at.X, at.Y - 0.125, at.Z), stepColors[i], Enum.Material.Metal)
+		local front = Env.deco(f, V(2.2, math.min(1.6, h - 0.6), 0.05), cf * CFrame.new(at.X, top + (h - 0.25) / 2, at.Z - 2.02), stepColors[i])
+		front.Transparency = 1
+		local g = gui(front, Enum.NormalId.Front, Vector2.new(200, 160))
+		label(g, tostring(i), UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), stepColors[i])
+	end
+
+	-- Banderole derrière le podium
+	local bannerCf = cf * CFrame.new(0, 0, -6.6)
+	for _, x in { -6.8, 6.8 } do
+		Env.part(f, V(0.5, 9.4, 0.5), bannerCf * CFrame.new(x, top + 4.7, 0), C(52, 56, 70), Enum.Material.Metal)
+		Env.nightGlass(f, V(0.9, 0.9, 0.9), bannerCf * CFrame.new(x, top + 9.6, 0), C(255, 230, 150), color)
+	end
+	local banner = Env.part(f, V(13, 2.2, 0.3), bannerCf * CFrame.new(0, top + 8.2, 0), C(70, 58, 110), Enum.Material.SmoothPlastic, { CanCollide = false })
+	banner.Name = "GachaBanner"
+	Env.deco(f, V(13.2, 0.25, 0.4), bannerCf * CFrame.new(0, top + 9.35, 0), C(255, 214, 90), Enum.Material.Metal)
+	Env.deco(f, V(13.2, 0.25, 0.4), bannerCf * CFrame.new(0, top + 7.05, 0), C(255, 214, 90), Enum.Material.Metal)
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local g = gui(banner, face, Vector2.new(780, 132))
+		label(g, "PILOTES", UDim2.fromScale(0.96, 0.62), UDim2.fromScale(0.02, 0.04), C(255, 225, 110))
+		label(g, "Ouvre un œuf, équipe 3 pilotes : + de revenu !", UDim2.fromScale(0.96, 0.3), UDim2.fromScale(0.02, 0.66), C(235, 235, 245), Enum.Font.GothamBold)
+	end
+
+	-- Socles des œufs
+	for _, egg in PilotConfig.EGGS do
+		local at = WorldLayout.GACHA_EGGS[egg.id]
+		local h = at.Y - top
+		local socle = Env.part(f, V(h, 4.2, 4.2), cf * CFrame.new(at.X, top + h / 2, at.Z) * ROT, C(58, 62, 78), Enum.Material.Slate, { Shape = Enum.PartType.Cylinder })
+		socle.Name = "EggStand"
+		socle:SetAttribute("EggId", egg.id)
+		Env.part(f, V(0.3, 4.6, 4.6), cf * CFrame.new(at.X, top + 0.15, at.Z) * ROT, egg.accent, Enum.Material.Metal, { Shape = Enum.PartType.Cylinder })
+		Env.deco(f, V(0.22, 4.4, 4.4), cf * CFrame.new(at.X, at.Y - 0.05, at.Z) * ROT, egg.color, Enum.Material.Neon, Enum.PartType.Cylinder).CastShadow = false
+		local model = PilotFactory.egg(egg.id)
+		model:PivotTo(cf * CFrame.new(at.X, at.Y + 0.3, at.Z) * CFrame.Angles(0, math.pi, 0))
+		model.Parent = f
+		model:SetAttribute("Home", model:GetPivot())
+		CollectionService:AddTag(model, "GachaEgg")
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "OpenEgg"
+		prompt.ActionText = "Ouvrir"
+		prompt.ObjectText = egg.name .. " · " .. money(egg.price)
+		prompt.HoldDuration = 0.25
+		prompt.MaxActivationDistance = 9
+		prompt.RequiresLineOfSight = false
+		prompt.KeyboardKeyCode = Enum.KeyCode.E
+		prompt.UIOffset = Vector2.new(0, -40)
+		prompt.Parent = socle
+		local anchor = Instance.new("Attachment")
+		anchor.Name = "PriceAnchor"
+		anchor.Parent = socle
+		anchor.WorldCFrame = cf * CFrame.new(at.X, at.Y + 6.2, at.Z)
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "EggPrice"
+		bb.Size = UDim2.fromOffset(170, 58)
+		bb.MaxDistance = 70
+		bb.LightInfluence = 0
+		bb.Adornee = anchor
+		bb.Parent = anchor
+		label(bb, egg.name, UDim2.fromScale(1, 0.5), UDim2.fromScale(0, 0), egg.color)
+		label(bb, money(egg.price), UDim2.fromScale(1, 0.48), UDim2.fromScale(0, 0.52), C(120, 255, 140)).Name = "Price"
+	end
+end
+
 local function buildBase(parent: Instance, index: number): Model
 	local cf = WorldLayout.baseCFrame(index)
 	local color = BASE_COLORS[index] or C(255, 255, 255)
@@ -1388,6 +1482,7 @@ local function buildBase(parent: Instance, index: number): Model
 	base.Parent = parent
 	local static = folder(base, "Static")
 	folder(base, "Cars")
+	folder(base, "Pilots") -- pilotes équipés sur le podium (GachaService)
 	local hw, hd = WorldLayout.BASE_W / 2, WorldLayout.BASE_D / 2
 
 	-- Clôture blanche côté place (portail au centre), haies entre les bases
@@ -1411,11 +1506,9 @@ local function buildBase(parent: Instance, index: number): Model
 	end
 	Env.deco(static, V(30, 0.6, 1), cf * CFrame.new(0, 15.8, front), C(255, 214, 90), Enum.Material.Metal)
 
-	-- Zone d'arrivée (dans l'îlot central, côté entrée)
+	-- Zone d'arrivée (dans l'îlot central, côté entrée) : le podium du gacha des pilotes
 	local arrival = cf * CFrame.new(WorldLayout.ARRIVAL)
-	local pad = Env.part(static, V(0.4, 22, 22), arrival * CFrame.new(0, 0.3, 0) * CFrame.Angles(0, 0, math.rad(90)), C(240, 240, 248), Enum.Material.Concrete, { Shape = Enum.PartType.Cylinder })
-	pad.Name = "ArrivalPad"
-	Env.deco(static, V(0.45, 23, 23), arrival * CFrame.new(0, 0.28, 0) * CFrame.Angles(0, 0, math.rad(90)), color, Enum.Material.Neon, Enum.PartType.Cylinder)
+	gachaPodium(static, cf, color)
 	local arrivalSign = Env.sign(static, arrival * CFrame.new(-15, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0), "ARRIVÉE", C(52, 56, 70), 10)
 	arrivalSign.Name = "ArrivalSign"
 

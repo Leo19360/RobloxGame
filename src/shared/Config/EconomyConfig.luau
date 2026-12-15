@@ -88,6 +88,16 @@ Economy.GRAND_PRIX = {
 	OTHERS = { seconds = 60, min = 2500, tokens = 0 },
 }
 
+-- Gacha des pilotes (PilotConfig) : prix des œufs, chance de chaque rareté (en %, partagée entre les
+-- pilotes de cette rareté dans l'œuf), bonus de revenu (%) d'un pilote équipé × multiplicateur de l'œuf.
+Economy.GACHA = {
+	PRICES = { bronze = 5000, silver = 200000, gold = 8000000 },
+	ODDS = { Common = 55, Uncommon = 28, Rare = 11, Epic = 4.5, Legendary = 1.2, Mythic = 0.25, Secret = 0.05 },
+	BONUS = { Common = 5, Uncommon = 10, Rare = 20, Epic = 40, Legendary = 80, Mythic = 150, Secret = 300 },
+	EGG_MULT = { bronze = 1, silver = 2.5, gold = 6 },
+	CREW = 3, -- pilotes équipés au maximum (un par marche du podium)
+}
+
 -- Récompenses ponctuelles
 Economy.SECRET_ISLET = 2500 -- coffre de l'îlot secret (une fois)
 

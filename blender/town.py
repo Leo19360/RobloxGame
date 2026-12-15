@@ -913,7 +913,7 @@ CIRCUIT_CORNERS = [
 ]
 CORNER_NAMES = ["Virage du Boulevard", "Virage des Arcades", "Virage du Marché", "Virage du Port",
                 "Épingle de la Fontaine", "Virage du Portail", "Virage de la Colline", "Virage des Circuits"]
-CHICANE = (-44, -68)  # x de début et de fin de la chicane (rue du milieu, sens -X)
+CHICANE = (-30, -86)  # x de début et de fin de la chicane (rue du milieu, sens -X) : îlots bien écartés
 TUNNEL = (36, 86)      # x du tunnel sur la corniche
 circuit = {}
 

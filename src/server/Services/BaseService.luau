@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CarConfig = require(Shared.Config.CarConfig)
 local GameConfig = require(Shared.Config.GameConfig)
 local RebirthConfig = require(Shared.Config.RebirthConfig)
+local PilotConfig = require(Shared.Config.PilotConfig)
 local WorldLayout = require(Shared.WorldLayout)
 local CarFactory = require(Shared.CarFactory)
 
@@ -73,9 +74,11 @@ function BaseService.release(player: Player)
 	local base = bases[i]
 	base:SetAttribute("Owner", 0)
 	setOwnerText(base, "Base libre")
-	local cars = base:FindFirstChild("Cars")
-	if cars then
-		cars:ClearAllChildren()
+	for _, name in { "Cars", "Pilots" } do
+		local f = base:FindFirstChild(name)
+		if f then
+			f:ClearAllChildren()
+		end
 	end
 end
 
@@ -84,7 +87,7 @@ function BaseService.baseOf(player: Player): Model?
 	return if i then bases[i] else nil
 end
 
--- Revenu passif total d'un joueur (toutes ses voitures).
+-- Revenu passif total d'un joueur (voitures posées sur la base) × renaissances × pilotes équipés.
 function BaseService.incomeOf(profile: PlayerDataService.Profile): number
 	local total = 0
 	for _, owned in profile.cars do
@@ -93,7 +96,7 @@ function BaseService.incomeOf(profile: PlayerDataService.Profile): number
 			total += car.income
 		end
 	end
-	return total * RebirthConfig.multiplier(profile.rebirths)
+	return total * RebirthConfig.multiplier(profile.rebirths) * PilotConfig.multiplier(profile.crew)
 end
 
 function BaseService.payIncome(player: Player)
@@ -177,7 +180,8 @@ function BaseService.playArrival(player: Player, carId: string)
 	end
 	local cf = (base:GetAttribute("Pivot") :: CFrame) * CFrame.new(WorldLayout.ARRIVAL)
 	local car = CarFactory.build(carId, false, true)
-	car:PivotTo(cf * CFrame.new(0, 8, 0))
+	local hover = 9 -- la voiture se pose au-dessus du podium du gacha
+	car:PivotTo(cf * CFrame.new(0, hover + 8, 0))
 	car.Parent = base
 	local column = Instance.new("Part")
 	column.Anchored = true
@@ -196,7 +200,7 @@ function BaseService.playArrival(player: Player, carId: string)
 	task.spawn(function()
 		while car.Parent and os.clock() - t0 < 1.2 do
 			local a = (os.clock() - t0) / 1.2
-			car:PivotTo(cf * CFrame.new(0, 8 * (1 - a) ^ 2, 0) * CFrame.Angles(0, a * math.pi * 2, 0))
+			car:PivotTo(cf * CFrame.new(0, hover + 8 * (1 - a) ^ 2, 0) * CFrame.Angles(0, a * math.pi * 2, 0))
 			task.wait()
 		end
 		task.wait(0.8)

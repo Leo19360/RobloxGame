@@ -154,6 +154,20 @@ end
 -- Zone d'arrivée (local) : dans l'îlot central du circuit, côté entrée.
 WorldLayout.ARRIVAL = Vector3.new(0, 0, -14)
 
+-- Podium du gacha des pilotes (local), sur la zone d'arrivée : estrade ronde, podium à 3 marches
+-- (les pilotes équipés y montent : 1re, 2e, 3e place) et 3 socles d'œufs devant.
+WorldLayout.GACHA_DAIS_TOP = 1.0 -- dessus de l'estrade
+WorldLayout.GACHA_STEPS = { -- dessus de chaque marche (1re au centre, 2e à gauche vue de l'entrée, 3e à droite)
+	Vector3.new(0, 4.0, -10),
+	Vector3.new(4.3, 3.2, -10),
+	Vector3.new(-4.3, 2.5, -10),
+}
+WorldLayout.GACHA_EGGS = { -- dessus de chaque socle
+	bronze = Vector3.new(7, 2.4, -19),
+	silver = Vector3.new(0, 2.4, -19.5),
+	gold = Vector3.new(-7, 2.4, -19),
+}
+
 -- Places de parking (local), en colonne le long du côté droit (+X) de la base.
 function WorldLayout.parkingLocal(slot: number): CFrame
 	local z = -54 + (slot - 1) * (120 / 9)

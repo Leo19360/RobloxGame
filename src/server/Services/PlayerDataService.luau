@@ -25,6 +25,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CarConfig = require(Shared.Config.CarConfig)
 local HookConfig = require(Shared.Config.HookConfig)
 local GameConfig = require(Shared.Config.GameConfig)
+local PilotConfig = require(Shared.Config.PilotConfig)
 
 local STORE_NAME = "HookRNG_Phase1"
 local AUTOSAVE_INTERVAL = 120
@@ -55,6 +56,9 @@ export type Profile = {
 	gp: { races: number, wins: number, podiums: number, points: number }, -- Grand Prix (RaceService)
 	autoPlace: boolean, -- une nouvelle voiture prend la place de la moins chère de la base si elle vaut plus (GarageService)
 	garageReady: boolean, -- faux tant que les voitures n'ont pas été réparties entre base et garage (anciens profils)
+	pilots: { [string]: number }, -- pilotes obtenus au gacha (id -> nombre d'exemplaires) (GachaService)
+	crew: { string }, -- pilotes équipés (3 au plus), sur le podium de la base, bonus de revenu
+	eggs: number, -- œufs ouverts
 }
 
 local PlayerDataService = {}
@@ -99,6 +103,9 @@ local function defaultProfile(): Profile
 		gp = { races = 0, wins = 0, podiums = 0, points = 0 },
 		autoPlace = true,
 		garageReady = false,
+		pilots = {},
+		crew = {},
+		eggs = 0,
 	}
 end
 
@@ -197,6 +204,23 @@ local function reconcile(data: any): Profile
 	if not hooks[data.hook] then
 		data.hook = HookConfig.DEFAULT
 	end
+	-- Pilotes : ids connus seulement ; l'équipe ne garde que des pilotes possédés, sans doublon
+	local pilots = {}
+	for id, n in data.pilots do
+		if type(id) == "string" and PilotConfig.byId[id] and type(n) == "number" and n >= 1 then
+			pilots[id] = math.floor(math.min(n, 1e6))
+		end
+	end
+	data.pilots = pilots
+	local crew, seen = {}, {}
+	for _, id in data.crew do
+		if type(id) == "string" and pilots[id] and not seen[id] and #crew < PilotConfig.MAX_EQUIPPED then
+			seen[id] = true
+			table.insert(crew, id)
+		end
+	end
+	data.crew = crew
+	data.eggs = math.floor(num(data.eggs, 0, 0, 1e9))
 	if type(data.quests.list) ~= "table" then
 		data.quests.list = {}
 	end

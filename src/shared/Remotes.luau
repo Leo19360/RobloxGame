@@ -4,14 +4,15 @@
 --                    Train ("upgrade" : palier suivant du tir à la corde), Hooks ("buy" / "equip", id),
 --                    Rebirth ("rebirth"),
 --                    Daily ("login" | "quest", id | "bonus"), Leaderboard (demande),
---                    Garage ("place" | "unplace" | "lock" | "sell", uid | "best" | "sellGarage" | "auto", bool)
--- Serveur -> client : State (profil), Race (Grand Prix : announce / start / results / clear), Hook (étapes du crochet du joueur), Rebirth (renaissance faite), Leaderboard (classements), HookFx (effets du crochet
+--                    Garage ("place" | "unplace" | "lock" | "sell", uid | "best" | "sellGarage" | "auto", bool),
+--                    Gacha ("open", eggId), Pilots ("equip" | "unequip", pilotId)
+-- Serveur -> client : State (profil), Race (Grand Prix : announce / start / results / clear), Hook (étapes du crochet du joueur), Rebirth (renaissance faite), Leaderboard (classements), Gacha (œuf ouvert : { egg, pilot, count }), HookFx (effets du crochet
 --                     de tous les joueurs), Notify (messages)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local NAMES = { "Launch", "Decide", "Travel", "State", "Hook", "HookFx", "Notify", "Train", "Hooks", "Rebirth", "Race", "Daily", "Leaderboard", "Garage" }
+local NAMES = { "Launch", "Decide", "Travel", "State", "Hook", "HookFx", "Notify", "Train", "Hooks", "Rebirth", "Race", "Daily", "Leaderboard", "Garage", "Gacha", "Pilots" }
 
 local folder: Folder
 if RunService:IsServer() then
