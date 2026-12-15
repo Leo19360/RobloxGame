@@ -318,8 +318,14 @@ launch = function(player: Player, state: State, gauge: number)
 	at = flight.to
 	local zone = ZoneConfig.atDistance(flight.distance) or ZoneConfig.list[1]
 	state.impact = at
-	Remotes.HookFx:FireAllClients({ phase = "impact", owner = player.UserId, at = at, zone = zone.index })
-	task.wait(0.35)
+	local liftTime = GameConfig.LIFT_TIME
+	local test = workspace:GetAttribute("ThrowTestLift") -- Studio seulement : levage ralenti pour les captures
+	if game:GetService("RunService"):IsStudio() and type(test) == "number" then
+		liftTime = test
+	end
+	Remotes.HookFx:FireAllClients({ phase = "impact", owner = player.UserId, at = at, zone = zone.index, lift = liftTime })
+	-- Le crochet a accroché une voiture : il la soulève (scène côté client), puis la révélation
+	task.wait(liftTime)
 	if token ~= state.token or not player.Parent then
 		return
 	end

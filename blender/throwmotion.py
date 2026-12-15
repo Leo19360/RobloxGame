@@ -3,6 +3,7 @@
 Trois séquences, chacune une action Blender sur un Empty (une propriété par canal) :
   arrive : la dépanneuse arrive en marche arrière, freine, la caisse plonge puis se stabilise
   grab   : le crochet descend de la grue jusqu'à la main du joueur (rebonds du câble)
+  lift   : le crochet a accroché une voiture et la soulève (tension, arrachement, balancement)
   windup : le joueur fait tourner le crochet au-dessus de sa tête puis le lance (fin = lâcher)
 Le script échantillonne les courbes et écrit src/shared/Config/ThrowMotion.luau, que le client
 (Controllers/ThrowScene) lit. Toutes les valeurs sont normalisées, les amplitudes sont dans le Luau.
@@ -40,6 +41,17 @@ MOTIONS = {
         "sway": [(0, 0.0, "SINE", "EASE_OUT"), (8, 1.0, "ELASTIC", "EASE_OUT"), (30, 0.0, "LINEAR", "AUTO")],
         # le bras se tend pour l'attraper puis ramène le crochet
         "arm": [(0, 0.0, "BACK", "EASE_OUT"), (12, 1.0, "SINE", "EASE_IN_OUT"), (20, 1.0, "BACK", "EASE_OUT"), (30, 0.35, "LINEAR", "AUTO")],
+    },
+    # 45 images = 1,5 s (GameConfig.LIFT_TIME) : le crochet a accroché une voiture et la soulève
+    "lift": {
+        "frames": 45,
+        # hauteur : le câble se tend (la voiture s'écrase un peu), arrachement, montée, petit rebond en haut
+        "h": [(0, 0.0, "QUAD", "EASE_OUT"), (7, -0.07, "BACK", "EASE_OUT"), (30, 1.0, "SINE", "EASE_IN_OUT"),
+              (38, 0.94, "SINE", "EASE_IN_OUT"), (45, 0.97, "LINEAR", "AUTO")],
+        # balancement au bout du câble
+        "sway": [(0, 0.0, "SINE", "EASE_IN_OUT"), (10, 0.0, "SINE", "EASE_OUT"), (17, 1.0, "ELASTIC", "EASE_OUT"), (45, 0.0, "LINEAR", "AUTO")],
+        # bascule avant/arrière quand elle décolle
+        "tilt": [(0, 0.0, "SINE", "EASE_IN_OUT"), (8, 0.0, "QUAD", "EASE_OUT"), (14, 1.0, "ELASTIC", "EASE_OUT"), (45, 0.12, "LINEAR", "AUTO")],
     },
     # 48 images = 1,6 s (GameConfig.WINDUP) ; la dernière image est le lâcher
     "windup": {

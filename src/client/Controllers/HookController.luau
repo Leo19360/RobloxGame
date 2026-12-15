@@ -22,6 +22,7 @@ local WorldLayout = require(Shared.WorldLayout)
 local Ambience = require(Shared.Config.Ambience)
 local CarFactory = require(Shared.CarFactory)
 local Remotes = require(Shared.Remotes)
+local ThrowMotion = require(Shared.Config.ThrowMotion)
 
 local UI = require(script.Parent.UIController)
 local Sfx = require(script.Parent.Sfx)
@@ -156,8 +157,8 @@ RunService:BindToRenderStep("HookCinematic", Enum.RenderPriority.Camera.Value + 
 	end
 	local at = s.at or Vector3.zero
 	local speed = if s.kind == "impact" then 0.5 else 0.25
-	local radius = if s.kind == "impact" then 38 else 28
-	local height = if s.kind == "impact" then 20 else 12
+	local radius = if s.kind == "impact" then 26 else 28
+	local height = if s.kind == "impact" then 10 else 12
 	s.angle += dt * speed
 	target = CFrame.lookAt(at + Vector3.new(math.sin(s.angle) * radius, height, math.cos(s.angle) * radius), at + Vector3.new(0, 4, 0))
 	camera.CFrame = camera.CFrame:Lerp(target, math.min(1, dt * 4))
@@ -289,7 +290,7 @@ end)
 
 ------------------------------------------------------------------ effets visibles par tous
 type Path = { from: Vector3, to: Vector3, startedAt: number, duration: number }
-type Visual = { hook: Model?, a0: Attachment?, beam: Beam?, conn: RBXScriptConnection?, extras: { Instance }, path: Path? }
+type Visual = { hook: Model?, a0: Attachment?, beam: Beam?, conn: RBXScriptConnection?, extras: { Instance }, path: Path?, target: Model?, targetCF: CFrame?, targetTop: number?, liftY: number? }
 local visuals: { [number]: Visual } = {}
 local fxFolder = Instance.new("Folder")
 fxFolder.Name = "HookVisuals"
@@ -300,7 +301,7 @@ local function getVisual(owner: number): Visual
 	if existing then
 		return existing
 	end
-	local v: Visual = { hook = nil, a0 = nil, beam = nil, conn = nil, extras = {}, path = nil }
+	local v: Visual = { hook = nil, a0 = nil, beam = nil, conn = nil, extras = {}, path = nil, target = nil, targetCF = nil, targetTop = nil, liftY = nil }
 	visuals[owner] = v
 	return v
 end
@@ -314,7 +315,7 @@ local function clear(owner: number)
 	if v.conn then
 		v.conn:Disconnect()
 	end
-	for _, inst in { v.hook :: Instance?, v.a0 :: Instance? } do
+	for _, inst in { v.hook :: Instance?, v.a0 :: Instance?, v.target :: Instance? } do
 		if inst then
 			inst:Destroy()
 		end
@@ -411,8 +412,6 @@ local function impactFx(v: Visual, at: Vector3, mine: boolean)
 	task.delay(0.8, function()
 		ring:Destroy()
 	end)
-	local crater = fxPart({ Shape = Enum.PartType.Cylinder, Material = Enum.Material.Slate, Color = Color3.fromRGB(46, 40, 38), Size = Vector3.new(0.3, 16, 16), CFrame = CFrame.new(at + Vector3.new(0, 0.32, 0)) * CFrame.Angles(0, 0, math.rad(90)) })
-	table.insert(v.extras, crater)
 	local dustHost = fxPart({ Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(at), Transparency = 1 })
 	local dust = Instance.new("ParticleEmitter")
 	dust.Texture = "rbxasset://textures/particles/smoke_main.dds"
@@ -448,6 +447,80 @@ local function impactFx(v: Visual, at: Vector3, mine: boolean)
 	end
 end
 
+------------------------------------------------------------------ voiture accrochée
+-- Le crochet tombe toujours sur une voiture : une silhouette d'une voiture de la zone visée attend au
+-- point d'arrivée pendant le vol ; à l'impact le crochet l'accroche et la soulève (courbes Blender
+-- ThrowMotion.lift), puis la révélation montre la voiture tirée par le serveur.
+local LIFT_HEIGHT = 7 -- studs de levage
+
+local function makeTarget(v: Visual, to: Vector3)
+	if v.target then
+		v.target:Destroy()
+	end
+	local zone = ZoneConfig.atDistance(math.max(0, WorldLayout.distanceOf(to.Z))) or ZoneConfig.list[1]
+	local pool = {}
+	for _, c in CarConfig.list do
+		if c.zone == zone.index then
+			table.insert(pool, c.id)
+		end
+	end
+	local id = if #pool > 0 then pool[math.random(#pool)] else CarConfig.list[1].id
+	local m = CarFactory.build(id, true, false)
+	m.Name = "HookTarget"
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+		end
+	end
+	m.Parent = fxFolder
+	-- Posée sur la route, de travers comme une voiture abandonnée
+	local yaw = math.rad(math.random(-35, 35))
+	m:PivotTo(CFrame.new(to) * CFrame.Angles(0, yaw, 0))
+	local bb, size = m:GetBoundingBox()
+	local up = to.Y - (bb.Position.Y - size.Y / 2)
+	local cf = CFrame.new(to + Vector3.new(0, up, 0)) * CFrame.Angles(0, yaw, 0)
+	m:PivotTo(cf)
+	v.target = m
+	v.targetCF = cf
+	v.targetTop = bb.Position.Y + up + size.Y / 2
+end
+
+local function liftTarget(v: Visual, duration: number)
+	local m, cf0, top = v.target, v.targetCF, v.targetTop
+	if not m or not cf0 or not top then
+		return
+	end
+	local p = Vector3.new(cf0.X, top, cf0.Z)
+	local rel = CFrame.new(p):ToObjectSpace(cf0)
+	local started = os.clock()
+	local L = ThrowMotion.lift
+	local function sample(values: { number }, u: number): number
+		local n = #values
+		local x = math.clamp(u, 0, 1) * (n - 1)
+		local i = math.floor(x)
+		if i >= n - 1 then
+			return values[n]
+		end
+		return values[i + 1] + (values[i + 2] - values[i + 1]) * (x - i)
+	end
+	if v.conn then
+		v.conn:Disconnect()
+	end
+	v.conn = RunService.RenderStepped:Connect(function()
+		local u = (os.clock() - started) / duration
+		local h = sample(L.h, u) * LIFT_HEIGHT
+		local top2 = p + Vector3.new(0, h, 0)
+		local car = CFrame.new(top2) * CFrame.Angles(math.rad(sample(L.tilt, u) * 9), 0, math.rad(sample(L.sway, u) * 11)) * rel
+		m:PivotTo(car)
+		v.liftY = car.Y
+		if v.hook then
+			v.hook:PivotTo(CFrame.new(top2 + Vector3.new(0, 1.3, 0)))
+		end
+	end)
+end
+
 local RAINBOW = { Color3.fromRGB(190, 198, 210), Color3.fromRGB(90, 225, 110), Color3.fromRGB(60, 150, 255), Color3.fromRGB(175, 85, 255), Color3.fromRGB(255, 195, 40), Color3.fromRGB(255, 70, 140) }
 
 local function revealFx(v: Visual, owner: number, carId: string, at: Vector3, suspense: number, startedAt: number)
@@ -459,6 +532,12 @@ local function revealFx(v: Visual, owner: number, carId: string, at: Vector3, su
 		if e.Name == "RevealCar" or e.Name == "RevealBeam" then
 			e:Destroy()
 		end
+	end
+	-- La voiture accrochée laisse place à la silhouette de la voiture tirée, à la même hauteur
+	local startY = if v.liftY then v.liftY - at.Y else -4
+	if v.target then
+		v.target:Destroy()
+		v.target = nil
 	end
 	local car = CarFactory.build(carId, false, false)
 	local mystery = CarFactory.build(carId, true, false)
@@ -479,7 +558,7 @@ local function revealFx(v: Visual, owner: number, carId: string, at: Vector3, su
 		if a < 1 then
 			-- La silhouette sort du cratère en tournant, le rayon change de couleur
 			local lift = 1 - (1 - a) ^ 3
-			mystery:PivotTo(CFrame.new(at + Vector3.new(0, -4 + lift * 7, 0)) * CFrame.Angles(0, t * (2 + a * 6), 0))
+			mystery:PivotTo(CFrame.new(at + Vector3.new(0, startY + lift * (3 - startY), 0)) * CFrame.Angles(0, t * (2 + a * 6), 0))
 			local idx = (math.floor(t * (6 + a * 10)) % #RAINBOW) + 1
 			beam.Color = RAINBOW[idx]
 		elseif not revealed then
@@ -578,6 +657,7 @@ Remotes.HookFx.OnClientEvent:Connect(function(event)
 			v.beam = beam
 		end
 		v.path = { from = event.from, to = event.to, startedAt = event.startedAt, duration = event.duration }
+		makeTarget(v, event.to)
 		v.conn = RunService.RenderStepped:Connect(function()
 			local path = v.path :: Path
 			local a = math.clamp((Workspace:GetServerTimeNow() - path.startedAt) / path.duration, 0, 1)
@@ -595,6 +675,7 @@ Remotes.HookFx.OnClientEvent:Connect(function(event)
 		local v = visuals[owner]
 		if v and v.path then
 			v.path = { from = event.from, to = event.to, startedAt = event.startedAt, duration = event.duration }
+			makeTarget(v, event.to) -- le crochet repart plus loin : une autre voiture l'attend là-bas
 		end
 		if v then
 			boostFx(v, event.quality, event.from, owner == player.UserId)
@@ -606,10 +687,22 @@ Remotes.HookFx.OnClientEvent:Connect(function(event)
 			v.conn = nil
 		end
 		local at = event.at :: Vector3
+		if not v.target then
+			makeTarget(v, at)
+		end
 		if v.hook then
-			v.hook:PivotTo(CFrame.new(at + Vector3.new(0, 1.2, 0)))
+			v.hook:PivotTo(CFrame.new(Vector3.new(at.X, v.targetTop or at.Y + 4, at.Z) + Vector3.new(0, 1.3, 0)))
 		end
 		impactFx(v, at, owner == player.UserId)
+		liftTarget(v, (event.lift :: number?) or 1.5)
+		if owner == player.UserId and phase == "flying" then
+			-- Le lanceur regarde son crochet soulever la voiture
+			phase = "impact"
+			flightInfo = nil
+			UI.hideRelease()
+			UI.showFlight(false)
+			startShot({ kind = "impact", at = at + Vector3.new(0, 4, 0), angle = 0 })
+		end
 	elseif event.phase == "reveal" then
 		local v = getVisual(owner)
 		if v.hook then
