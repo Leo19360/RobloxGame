@@ -66,10 +66,20 @@ task.spawn(function()
 	end
 	bases.ChildAdded:Connect(watchBase)
 	local zones = map:WaitForChild("MainAlley"):WaitForChild("Zones")
+	-- Les voitures des zones peuvent être coupées (GameConfig.ZONE_TRAFFIC) : on suit le dossier s'il arrive
 	local function watchZone(zone: Instance)
-		task.spawn(function()
-			watch(zone:WaitForChild("Traffic"))
-		end)
+		local f = zone:FindFirstChild("Traffic")
+		if f then
+			watch(f)
+		else
+			local conn
+			conn = zone.ChildAdded:Connect(function(c)
+				if c.Name == "Traffic" then
+					conn:Disconnect()
+					watch(c)
+				end
+			end)
+		end
 	end
 	for _, z in zones:GetChildren() do
 		watchZone(z)
