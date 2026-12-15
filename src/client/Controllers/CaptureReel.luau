@@ -384,6 +384,7 @@ local free: { [string]: { Rig } } = {}
 local function makeRig(id: string, parent: Instance): Rig
 	local car = CarFactory.build(id, false, false)
 	car:SetAttribute("Showroom", true) -- pas de fumée d'échappement en défilant
+	car:SetAttribute("Silhouette", true) -- effets de rareté éteints tant qu'elle est en ombre
 	local ext = car:GetExtentsSize()
 	local length = math.max(ext.X, ext.Z, 1)
 	car:ScaleTo(math.clamp(CAR_LENGTH / length, 0.55, 1.6))
@@ -430,6 +431,7 @@ local function releaseRig(r: Rig)
 		r.highlight:Destroy()
 		r.highlight = nil
 	end
+	r.car:SetAttribute("Silhouette", true)
 	r.rim.Color = C(90, 100, 130)
 	local list = free[r.id]
 	if not list then
@@ -446,9 +448,35 @@ local function placeRig(r: Rig, x: number, yaw: number, lift: number, tilt: numb
 	r.car:PivotTo(base * CFrame.new(0, 0.55 + lift, 0) * CFrame.Angles(0, 0, tilt) * CFrame.Angles(0, yaw, 0))
 end
 
+-- Ombre chinoise : pendant le défilement aucune voiture n'est montrée, seulement sa forme noire
+-- et un liseré ; la gagnante est révélée à l'arrêt
+local SHADOW_FILL = C(4, 5, 8)
+local SHADOW_EDGE = C(150, 170, 230)
+local function shade(r: Rig)
+	if r.highlight then
+		return
+	end
+	local hl = Instance.new("Highlight")
+	hl.DepthMode = Enum.HighlightDepthMode.Occluded
+	hl.FillColor = SHADOW_FILL
+	hl.FillTransparency = 0
+	hl.OutlineColor = SHADOW_EDGE
+	hl.OutlineTransparency = 0.55
+	hl.Parent = r.car
+	r.highlight = hl
+end
+
 local function fade(r: Rig, k: number)
+	-- une Highlight ne se dessine pas sur une pièce rendue transparente : une voisine en ombre reste
+	-- opaque et noire (son liseré s'éteint), puis disparaît d'un coup quand elle n'est plus lisible
+	local hl = r.highlight
+	local body = if hl then (if k >= 0.95 then 1 else 0) else k
 	for _, p in r.parts do
-		p.LocalTransparencyModifier = k
+		p.LocalTransparencyModifier = body
+	end
+	if hl then
+		hl.Enabled = k < 0.95
+		hl.OutlineTransparency = math.max(0.55, k)
 	end
 	r.disc.LocalTransparencyModifier = k
 	r.rim.LocalTransparencyModifier = k
@@ -592,6 +620,15 @@ for i, spec in { { UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.2), 90 }, { UDim2
 	edgeFrames[i] = f
 end
 
+-- Bandes cinéma (format large) : entrent avec le plateau, se resserrent avec la tension,
+-- s'affinent à l'arrêt et s'ouvrent quand la carte de choix arrive
+local barTop = Ui.new("Frame", { Size = UDim2.fromScale(1, 0), BackgroundColor3 = BLACK, BorderSizePixel = 0, ZIndex = 5, Parent = vignetteLayer }) :: Frame
+local barBottom = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), BackgroundColor3 = BLACK, BorderSizePixel = 0, ZIndex = 5, Parent = vignetteLayer }) :: Frame
+local function setBars(h: number)
+	barTop.Size = UDim2.fromScale(1, h)
+	barBottom.Size = UDim2.fromScale(1, h)
+end
+
 -- Traînées horizontales (flou de mouvement pendant le défilement rapide)
 type Streak = { f: Frame, y: number, x: number, len: number, speed: number }
 local streaks: { Streak } = {}
@@ -631,6 +668,20 @@ local function flashScreen(color: Color3, strength: number, duration: number)
 	flash.BackgroundColor3 = color
 	flash.BackgroundTransparency = 1 - strength
 	tween(flash, duration, { BackgroundTransparency = 1 })
+end
+
+-- Reflet d'objectif anamorphique : trait horizontal qui traverse l'écran au moment de la révélation
+local function lensFlare(color: Color3, strength: number, duration: number, y: number?)
+	local yy = y or 0.55
+	local soft = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) })
+	local glow = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, yy), Size = UDim2.fromScale(0.3, 0.05), BackgroundColor3 = color, BackgroundTransparency = 1 - strength * 0.45, BorderSizePixel = 0, Parent = glitchLayer }, { Ui.new("UIGradient", { Transparency = soft }) })
+	local core = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, yy), Size = UDim2.fromScale(0.2, 0.006), BackgroundColor3 = WHITE, BackgroundTransparency = 1 - strength, BorderSizePixel = 0, Parent = glitchLayer }, { Ui.new("UIGradient", { Transparency = soft }) })
+	tween(core, duration, { Size = UDim2.fromScale(2.2, 0.002), BackgroundTransparency = 1 }, Enum.EasingStyle.Quart)
+	tween(glow, duration * 1.3, { Size = UDim2.fromScale(1.6, 0.012), BackgroundTransparency = 1 }, Enum.EasingStyle.Quart)
+	task.delay(duration * 1.4, function()
+		glow:Destroy()
+		core:Destroy()
+	end)
 end
 
 ------------------------------------------------------------------ titres
@@ -709,6 +760,8 @@ type Session = {
 	dof: DepthOfFieldEffect?,
 	winner: Rig?,
 	riser: Sound?,
+	breath: boolean,
+	calm: number, -- 0 → 1 quand la carte de choix arrive : les gros effets se retirent
 	closing: boolean,
 	prebuild: { string },
 }
@@ -807,7 +860,10 @@ local function godRays(s: Session, count: number, length: number, colorFn: (numb
 			local ang = r.base + life * speed
 			local len = length * grow * (0.75 + 0.25 * math.sin(life * 2 + i))
 			r.a1.Position = Vector3.new(math.cos(ang) * len, math.sin(ang) * len, -2)
-			r.b.Width1 = width * grow
+			r.b.Width1 = width * grow * (1 - s.calm * 0.6)
+			if s.calm > 0 then
+				r.b.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25 + 0.65 * s.calm), NumberSequenceKeypoint.new(1, 1) })
+			end
 		end
 	end)
 end
@@ -1104,6 +1160,69 @@ local function onStop(s: Session)
 		end)
 	end
 
+	-- Révélation : l'ombre devient blanche, une ligne de lumière remonte le long de la voiture et la
+	-- dévoile de bas en haut ; plus lente et plus marquée pour les grandes raretés
+	if w and w.highlight then
+		local hl = w.highlight
+		local car = w.car
+		local dur = ({ 0.3, 0.35, 0.5, 0.65, 0.85, 1.1, 0.9, 1.4 })[level] or 0.5
+		local hold = if level == 7 then 0.55 else 0
+		hl.FillColor = if level == 7 then C(255, 40, 60) else WHITE
+		hl.FillTransparency = 0
+		hl.OutlineColor = Ui.tint(color, 1.4)
+		hl.OutlineTransparency = 0
+		if level == 7 then
+			-- Secret : l'ombre grésille entre rouge, noir et blanc avant de céder
+			local born = os.clock()
+			table.insert(s.updates, function()
+				local life = os.clock() - born
+				if life < hold and hl.Parent then
+					local roll = math.random()
+					hl.FillColor = if roll < 0.4 then C(255, 40, 60) elseif roll < 0.75 then BLACK else WHITE
+				end
+			end)
+		end
+		task.delay(hold, function()
+			car:SetAttribute("Silhouette", false)
+			if hl.Parent then
+				hl.FillColor = WHITE
+				tween(hl, dur, { FillTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+				task.delay(dur, function()
+					if hl.Parent then
+						tween(hl, 0.9, { OutlineTransparency = 1 })
+					end
+				end)
+			end
+		end)
+		local scan = part(st.fx, { Name = "Scan", Material = Enum.Material.Neon, Color = Ui.tint(color, 1.3), Transparency = 1 })
+		local scanLight = Instance.new("PointLight")
+		scanLight.Color = color
+		scanLight.Range = 12
+		scanLight.Brightness = 0
+		scanLight.Parent = scan
+		local born = os.clock()
+		table.insert(s.updates, function()
+			local k = clamp01((os.clock() - born - hold) / dur)
+			if k <= 0 or not car.Parent then
+				return
+			end
+			local bcf, bsize = car:GetBoundingBox()
+			scan.Size = Vector3.new(bsize.X + 1.2, 0.08, bsize.Z + 1.2)
+			scan.CFrame = bcf * CFrame.new(0, -bsize.Y / 2 + lerp(0.1, bsize.Y + 0.4, k), 0)
+			scan.Transparency = if k >= 1 then 1 else 0.1 + k * 0.7
+			scanLight.Brightness = if k >= 1 then 0 else 5 * (1 - k)
+		end)
+		lensFlare(Ui.tint(color, 1.3), math.min(1, 0.55 + level * 0.06), 0.45 + level * 0.09)
+		if level >= 5 then
+			task.delay(hold + dur, function()
+				if current == s then
+					lensFlare(color, 0.6, 0.7, 0.5)
+					sfx("shimmer", 0.35, 1.2, 1.5)
+				end
+			end)
+		end
+	end
+
 	-- Rare : halo au sol qui pulse, contre-jours à la couleur, cône de lumière coloré
 	if level >= 3 then
 		floorRing(s, Ui.tint(color, 1.4), 18, 1.2, 0.15)
@@ -1184,12 +1303,6 @@ local function onStop(s: Session)
 	end
 	-- Mythique : la silhouette noire se dévoile, rayons arc-en-ciel, hélice de lumière
 	if level >= 6 then
-		if w and w.highlight then
-			local hl = w.highlight
-			hl.FillColor = WHITE
-			hl.OutlineColor = WHITE
-			tween(hl, 1.1, { FillTransparency = 1, OutlineTransparency = 0.2 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		end
 		local helix = {}
 		for i = 1, (if s.reduced then 10 else 22) do
 			table.insert(helix, part(st.fx, { Shape = Enum.PartType.Ball, Material = Enum.Material.Neon, Size = Vector3.one * 0.4, Color = RAINBOW[(i % #RAINBOW) + 1] }))
@@ -1248,7 +1361,7 @@ local function onStop(s: Session)
 	-- Divin : le plateau devient blanc et or, auréole au-dessus de la voiture, pluie d'étoiles
 	if level >= 8 then
 		halo(s, C(255, 236, 170), 9.5, 3.2)
-		tween(st.floor, 1.2, { Color = C(230, 220, 195) })
+		tween(st.floor, 1.2, { Color = C(96, 76, 42) }) -- or sombre : un sol crème délavait toute l'image
 		local stars = emitter(s, at(0, 30, 0), Vector3.new(30, 0.2, 18), {
 			Color = ColorSequence.new(C(255, 240, 190)),
 			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 0.1) }),
@@ -1346,6 +1459,7 @@ local function update(s: Session, dt: number)
 		local rig = s.visible[k]
 		if not rig then
 			rig = takeRig(s.order[k], st.model)
+			shade(rig)
 			s.visible[k] = rig
 			if k == dir.slots then
 				s.winner = rig
@@ -1375,16 +1489,10 @@ local function update(s: Session, dt: number)
 		elseif s.stopped and k ~= dir.slots then
 			fade(rig, math.min(0.85, (t - s.stopTime) * 2))
 		end
-		-- silhouette de la gagnante pendant la fin du ralentissement
-		if dir.silhouette and k == dir.slots and not rig.highlight and u > 0.55 then
-			local hl = Instance.new("Highlight")
-			hl.DepthMode = Enum.HighlightDepthMode.Occluded
-			hl.FillColor = BLACK
-			hl.FillTransparency = 0
-			hl.OutlineColor = s.rarity.color
-			hl.OutlineTransparency = 0.3
-			hl.Parent = rig.car
-			rig.highlight = hl
+		-- grandes raretés : le liseré de la gagnante prend la couleur de sa rareté à la fin du ralentissement
+		if dir.silhouette and k == dir.slots and not s.stopped and u > 0.55 and rig.highlight then
+			rig.highlight.OutlineColor = s.rarity.color
+			rig.highlight.OutlineTransparency = 0.2
 		end
 	end
 
@@ -1464,11 +1572,17 @@ local function update(s: Session, dt: number)
 	stageFx.ccBrightness = -0.02 - tension * 0.08
 	stageFx.ccContrast = 0.12 + tension * 0.25
 	stageFx.ccSaturation = 0.08 - (if level >= 6 then tension * 0.5 else 0)
-	stageFx.exposure = if s.stopped then (if level >= 8 then -0.15 else 0.05) else 0.15 - tension * 0.25
-	if s.dof and not s.stopped then
+	stageFx.exposure = if s.stopped then (if level >= 8 then -0.4 elseif level >= 6 then -0.1 else 0.05) else 0.15 - tension * 0.25
+	if s.dof then
 		s.dof.FocusDistance = (camera.CFrame.Position - at(0, 2, 0).Position).Magnitude
-		s.dof.InFocusRadius = lerp(22, 10, tension)
-		s.dof.FarIntensity = 0.25 + tension * 0.35
+		if s.stopped then
+			-- mise au point serrée sur la gagnante : le décor part dans le flou
+			s.dof.InFocusRadius = 7
+			s.dof.FarIntensity = 0.6
+		else
+			s.dof.InFocusRadius = lerp(22, 10, tension)
+			s.dof.FarIntensity = 0.25 + tension * 0.35
+		end
 	end
 	for _, e in darkEdges do
 		e.BackgroundTransparency = 0.45 - tension * 0.4
@@ -1492,7 +1606,9 @@ local function update(s: Session, dt: number)
 	-- caméra
 	local camCf: CFrame
 	local fov: number
+	local barH: number
 	if not s.stopped then
+		barH = 0.095 * smooth(INTRO, INTRO + 0.5, t) + tension * 0.025
 		local k = smooth(INTRO, 0.95, t)
 		local dist = lerp(24, 20.5, tension) - (1 - speedK) * 0.8
 		local height = lerp(4.6, 3.4, tension)
@@ -1506,6 +1622,7 @@ local function update(s: Session, dt: number)
 	else
 		local since = t - s.stopTime
 		camCf, fov = presentShot(s, since)
+		barH = lerp(0.12, 0.06, smooth(0, 0.6, since)) * (1 - smooth(dir.present, dir.present + 0.5, since))
 		-- quand la carte de choix arrive : la voiture remonte dans le cadre (entre le titre et la carte),
 		-- le titre du plateau s'efface pour ne pas doubler celui de la carte
 		local c = smooth(dir.present, dir.present + 0.7, since)
@@ -1514,6 +1631,12 @@ local function update(s: Session, dt: number)
 			fov += 8 * c
 			-- la carte de choix (HUD) passe devant les voiles et éclairs de l'écran du plateau
 			gui.DisplayOrder = -1
+			s.calm = c
+			-- l'image se pose : voiles colorés des bords éteints, exposition baissée (sinon tout délave)
+			for _, e in edgeFrames do
+				e.BackgroundTransparency = math.max(e.BackgroundTransparency, lerp(0.55, 1, c))
+			end
+			s.stageFx.exposure -= 0.3 * c
 			for _, ch in titleLayer:GetChildren() do
 				if ch:IsA("CanvasGroup") then
 					ch.GroupTransparency = math.max(ch.GroupTransparency, c)
@@ -1529,8 +1652,21 @@ local function update(s: Session, dt: number)
 	end
 	s.camCf = s.camCf:Lerp(camCf, math.min(1, dt * (if s.stopped then 5 else 12)))
 	s.fov += (fov - s.fov) * math.min(1, dt * 6)
-	camera.CFrame = s.camCf
-	camera.FieldOfView = s.fov
+	-- coup de caméra à l'arrêt : petit zoom sec et secousse qui retombent aussitôt
+	local kick = if s.stopped then math.exp(-(t - s.stopTime) * 5) else 0
+	local amp = 0.3 + level * 0.1
+	camera.CFrame = s.camCf * CFrame.Angles(math.noise(t * 22, 11) * 0.03 * amp * kick, math.noise(t * 22, 13) * 0.03 * amp * kick, math.noise(t * 18, 17) * 0.02 * amp * kick)
+	camera.FieldOfView = s.fov - (2 + level * 0.8) * kick
+	setBars(barH)
+
+	-- respiration juste avant l'arrêt (Rare et plus) : la montée se coupe, souffle aspiré, puis le coup
+	if not s.stopped and not s.breath and level >= 3 and t >= s.stopAt - 0.32 then
+		s.breath = true
+		if s.riser then
+			tween(s.riser, 0.12, { Volume = 0 })
+		end
+		sfx("suck", 0.25 + level * 0.04, 1.3, 0.4)
+	end
 
 	-- arrêt
 	if not s.stopped and t >= s.stopAt then
@@ -1569,6 +1705,7 @@ local function teardown(s: Session)
 	end
 	titleLayer:ClearAllChildren()
 	glitchLayer:ClearAllChildren()
+	setBars(0)
 	for _, e in edgeFrames do
 		e.BackgroundTransparency = 1
 	end
@@ -1651,6 +1788,8 @@ function CaptureReel.play(result: any, startedAt: number, suspense: number): () 
 		dof = nil,
 		winner = nil,
 		riser = nil,
+		breath = false,
+		calm = 0,
 		closing = false,
 		prebuild = prebuild,
 	}

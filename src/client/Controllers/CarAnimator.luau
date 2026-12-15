@@ -412,7 +412,8 @@ RunService.RenderStepped:Connect(function(dt: number)
 				e.still = true
 			end
 		end
-		local fxOn = dist < FX_RADIUS and (ranked[model] == true or not inWorld)
+		-- « Silhouette » : voiture en ombre dans la roulette, ses effets trahiraient sa rareté
+		local fxOn = dist < FX_RADIUS and (ranked[model] == true or not inWorld) and not model:GetAttribute("Silhouette")
 		if e.vfx and fxOn ~= e.fxOn then
 			e.vfx.setActive(fxOn)
 		end
