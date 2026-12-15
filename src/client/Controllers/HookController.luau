@@ -555,7 +555,7 @@ local function revealFx(v: Visual, owner: number, carId: string, at: Vector3, su
 	local rarity = if carInfo then RarityConfig.byId[carInfo.rarity] else nil
 	local revealed = false
 	local mine = owner == player.UserId
-	local charge, stopCharge = RevealFx.suspense(v.extras, at, rarity)
+	local charge, stopCharge = RevealFx.suspense(v.extras, at, rarity, suspense)
 	local aura: ((number, CFrame) -> ())? = nil
 	local revealAt = 0
 	v.conn = RunService.RenderStepped:Connect(function()
@@ -580,7 +580,7 @@ local function revealFx(v: Visual, owner: number, carId: string, at: Vector3, su
 			end
 			revealAt = t
 			stopCharge()
-			aura = RevealFx.burst(v.extras, at, rarity, mine, UI, CameraController)
+			aura = RevealFx.burst(v.extras, at, rarity, mine, UI, CameraController, car)
 		end
 		if revealed then
 			-- La voiture jaillit (petit rebond d'échelle par la hauteur) puis flotte en tournant

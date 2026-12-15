@@ -11,12 +11,12 @@ local CUES: { [string]: Cue } = {
 	hook = { id = "rbxasset://sounds/metal.ogg", volume = 0.6, pitch = 1.2 },
 	click = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.4, pitch = 1 },
 	buy = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.5, pitch = 1.4 },
-	reveal_build = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.3, pitch = 0.6 },
+	reveal_build = { id = "rbxassetid://9126073001", volume = 0.12, pitch = 1 }, -- tintement (Pro Sound Effects)
 	reveal_Common = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.5, pitch = 1 },
 	reveal_Uncommon = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.55, pitch = 1.15 },
 	reveal_Rare = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.6, pitch = 1.3 },
-	reveal_Epic = { id = "rbxasset://sounds/victory.wav", volume = 0.6, pitch = 1 },
-	reveal_Legendary = { id = "rbxasset://sounds/victory.wav", volume = 0.8, pitch = 0.9 },
+	reveal_Epic = { id = "rbxassetid://1839901345", volume = 0.6, pitch = 1 }, -- carillon (APM)
+	reveal_Legendary = { id = "rbxassetid://1845411858", volume = 0.7, pitch = 1 }, -- jingle gros lot (APM)
 	reveal_Mythic = { id = "rbxasset://sounds/victory.wav", volume = 1, pitch = 0.75 },
 	reveal_Secret = { id = "rbxasset://sounds/victory.wav", volume = 1, pitch = 0.6 },
 	reveal_Divine = { id = "rbxasset://sounds/victory.wav", volume = 1, pitch = 0.5 },

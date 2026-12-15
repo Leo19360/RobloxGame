@@ -345,7 +345,7 @@ function UI.showSuspense(duration: number, finalRarity: string)
 			local r = RarityConfig.list[(i % RarityConfig.count) + 1]
 			suspense.Text = string.upper(r.name) .. " ?"
 			suspense.TextColor3 = r.color
-			Sfx.play("reveal_build", 0.8 + (i % 7) * 0.08)
+			Sfx.play("reveal_build", 1 + (i % 7) * 0.09)
 			task.wait(step)
 			step = math.min(step * 1.12, 0.35)
 		end
@@ -422,7 +422,6 @@ function UI.showCard(result: any, tokenCount: number)
 	card.Visible = true
 	pop(card)
 	UI.flash(rarity.color, 0.15 + rarity.index * 0.08, 0.4 + rarity.index * 0.2)
-	Sfx.play("reveal_" .. rarity.id)
 	lastLabel.Text = string.format("Dernière : %s (%s, %s)", result.name, rarity.name, Odds.oneIn(result.chance))
 	lastLabel.TextColor3 = rarity.color
 end

@@ -17,6 +17,7 @@
 
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
+local Lighting = game:GetService("Lighting")
 
 local RevealFx = {}
 
@@ -30,6 +31,30 @@ local RAINBOW = {
 	Color3.fromRGB(70, 230, 110),
 	Color3.fromRGB(60, 170, 255),
 	Color3.fromRGB(170, 90, 255),
+}
+
+-- Sons : bibliothèque sous licence de Roblox (Pro Sound Effects, APM Music), jouables dans tout jeu.
+-- Chaque son est coupé (fondu) à sa durée max, pour ne jamais traîner après la carte.
+local SND: { [string]: number } = {
+	riser = 9117297453, -- montée synthé 3 s (suspense court)
+	riserLong = 9125626779, -- aspiration + cymbale inversée 5,5 s (suspense long)
+	suck = 9119707271, -- aspiration inversée (avant l'explosion Secret)
+	low = 9116329674, -- impact grave léger
+	sub = 9126009582, -- impact sub qui gronde
+	boom = 9125404320, -- gros boum profond
+	ding = 9126073001, -- tintement cristal
+	chime = 9116394545, -- grappe de clochettes magiques
+	chimes = 9116395085, -- clochettes magiques longues
+	powered = 1839901345, -- carillon « power up »
+	prize = 1845411858, -- jingle gros lot
+	triumph = 85130118995016, -- fanfare triomphale
+	shimmer = 1841209502, -- miroitement
+	sparkle = 9125986205, -- scintillement continu
+	thunder = 9120016037, -- coup de tonnerre
+	bighit = 9043338036, -- impact cinéma
+	choir = 9114791989, -- chœur céleste
+	angels = 1846115906, -- voix d'anges
+	zip = 9125648149, -- envolée magique (rayons)
 }
 
 local folder: Folder? = nil
@@ -58,6 +83,43 @@ local function part(extras: { Instance }, props: { [string]: any }): Part
 	p.Parent = root()
 	table.insert(extras, p)
 	return p
+end
+
+-- Son 3D posé à l'endroit de la révélation (les autres joueurs l'entendent de loin, moins fort)
+local function sfx(name: string, at: Vector3, volume: number, speed: number?, maxLen: number?, delay: number?)
+	local id = SND[name]
+	if not id then
+		return
+	end
+	task.delay(delay or 0, function()
+		local host = Instance.new("Part")
+		host.Anchored = true
+		host.CanCollide = false
+		host.CanQuery = false
+		host.CanTouch = false
+		host.Transparency = 1
+		host.Size = Vector3.one * 0.2
+		host.CFrame = CFrame.new(at + Vector3.new(0, 3, 0))
+		host.Parent = root()
+		local snd = Instance.new("Sound")
+		snd.SoundId = "rbxassetid://" .. id
+		snd.Volume = volume
+		snd.PlaybackSpeed = speed or 1
+		snd.RollOffMode = Enum.RollOffMode.InverseTapered
+		snd.RollOffMinDistance = 45
+		snd.RollOffMaxDistance = 400
+		snd.Parent = host
+		snd:Play()
+		local len = maxLen or 5
+		task.delay(len, function()
+			if snd.Parent then
+				TweenService:Create(snd, TweenInfo.new(0.45), { Volume = 0 }):Play()
+			end
+		end)
+		task.delay(len + 0.5, function()
+			host:Destroy()
+		end)
+	end)
 end
 
 local function tween(i: Instance, t: number, goal: { [string]: any }, style: Enum.EasingStyle?, dir: Enum.EasingDirection?)
@@ -113,8 +175,30 @@ end
 
 -- Montée en charge pendant le suspense. Rend une fonction (a = 0..1, t en s) à appeler à chaque image.
 -- Le second résultat éteint la charge au moment de l'explosion.
-function RevealFx.suspense(extras: { Instance }, at: Vector3, rarity: any): ((number, number) -> (), () -> ())
+function RevealFx.suspense(extras: { Instance }, at: Vector3, rarity: any, duration: number?): ((number, number) -> (), () -> ())
 	local index = if rarity then rarity.index else 1
+	local d = math.max(0.5, duration or 1)
+	-- Son de montée calé sur la durée du suspense
+	if d < 2.4 then
+		sfx("riser", at, 0.45 + index * 0.04, math.clamp(3.16 / d, 1, 2.2), d + 0.1)
+	else
+		sfx("riserLong", at, 0.5 + index * 0.05, math.clamp(5.54 / d, 0.75, 1.4), d + 0.1)
+	end
+	if index >= 7 then
+		sfx("suck", at, 0.9, 0.8, 1.2, math.max(0, d - 1.1))
+	end
+	-- L'énergie est aspirée vers le centre : particules venues d'une grande sphère
+	local inward = emitter(extras, at + Vector3.new(0, 3, 0), {
+		Color = ColorSequence.new(if index >= 7 then Color3.fromRGB(255, 40, 60) else Color3.new(1, 1, 1)),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.6), NumberSequenceKeypoint.new(1, 0.1) }),
+		Lifetime = NumberRange.new(0.55, 0.7),
+		Speed = NumberRange.new(22, 28),
+		Transparency = NumberSequence.new(0.2, 0),
+		Shape = Enum.ParticleEmitterShape.Sphere,
+		ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward,
+		ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface,
+	});
+	(inward.Parent :: BasePart).Size = Vector3.one * 30
 	local swirl = emitter(extras, at + Vector3.new(0, 1, 0), {
 		Color = ColorSequence.new(Color3.new(1, 1, 1)),
 		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 0) }),
@@ -130,10 +214,12 @@ function RevealFx.suspense(extras: { Instance }, at: Vector3, rarity: any): ((nu
 	local dark = index >= 7
 	local function stop()
 		swirl.Rate = 0
+		inward.Rate = 0
 		tween(orb, 0.15, { Size = Vector3.one * 0.1, Transparency = 1 })
 	end
 	return function(a: number, t: number)
 		swirl.Rate = (10 + index * 12) * a
+		inward.Rate = (8 + index * 10) * a * a
 		local k = 0.5 + a * (2 + index * 0.6) + math.sin(t * (8 + a * 20)) * 0.25 * a
 		orb.Size = Vector3.one * k
 		orb.Color = if dark then Color3.new(0.05, 0.02, 0.05):Lerp(Color3.fromRGB(255, 40, 60), (math.sin(t * 14) + 1) / 2 * a) else RAINBOW[(math.floor(t * (5 + a * 12)) % #RAINBOW) + 1]
@@ -141,13 +227,125 @@ function RevealFx.suspense(extras: { Instance }, at: Vector3, rarity: any): ((nu
 	end, stop
 end
 
+-- Éclair : ligne brisée de néon du ciel jusqu'au point visé, qui s'éteint vite
+local function bolt(extras: { Instance }, from: Vector3, to: Vector3, color: Color3, width: number)
+	local steps = 7
+	local prev = from
+	for i = 1, steps do
+		local k = i / steps
+		local p = from:Lerp(to, k)
+		if i < steps then
+			p += Vector3.new(math.random() * 5 - 2.5, 0, math.random() * 5 - 2.5)
+		end
+		local len = (p - prev).Magnitude
+		local seg = part(extras, { Color = color, Transparency = 0, Size = Vector3.new(width, width, len), CFrame = CFrame.lookAt((prev + p) / 2, p) })
+		tween(seg, 0.3, { Transparency = 1, Size = Vector3.new(width * 0.3, width * 0.3, len) })
+		task.delay(0.32, function()
+			seg:Destroy()
+		end)
+		prev = p
+	end
+end
+
+-- Coup de couleur à l'écran du lanceur (contraste, saturation, teinte), qui revient en douceur
+local function colorPunch(color: Color3, index: number)
+	local cc = Lighting:FindFirstChild("RevealPunch") :: ColorCorrectionEffect?
+	if not cc then
+		local c = Instance.new("ColorCorrectionEffect")
+		c.Name = "RevealPunch"
+		c.Parent = Lighting
+		cc = c
+	end
+	assert(cc)
+	local k = math.min(1, 0.25 + index * 0.1)
+	cc.TintColor = Color3.new(1, 1, 1):Lerp(color, 0.35 * k)
+	cc.Brightness = 0.12 * k
+	cc.Contrast = 0.35 * k
+	cc.Saturation = 0.6 * k
+	TweenService:Create(cc, TweenInfo.new(0.9 + index * 0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TintColor = Color3.new(1, 1, 1), Brightness = 0, Contrast = 0, Saturation = 0 }):Play()
+end
+
 -- Explosion de la révélation. Rend la fonction d'aura (t en s depuis l'apparition, cf de la voiture).
-function RevealFx.burst(extras: { Instance }, at: Vector3, rarity: any, mine: boolean, ui: any, camera: any): (number, CFrame) -> ()
+function RevealFx.burst(extras: { Instance }, at: Vector3, rarity: any, mine: boolean, ui: any, camera: any, car: Model?): (number, CFrame) -> ()
 	local index = if rarity then rarity.index else 1
 	local color = rarityColor(rarity)
 	local rainbow = index >= 6 and index ~= 7
 	local colorOf = function(i: number): Color3
 		return if rainbow then RAINBOW[(i % #RAINBOW) + 1] elseif index == 7 then (if i % 2 == 0 then Color3.fromRGB(255, 30, 50) else Color3.fromRGB(30, 0, 20)) else color
+	end
+
+	-- Sons de l'explosion, empilés par rareté
+	sfx(if index >= 5 then "boom" elseif index >= 3 then "sub" else "low", at, 0.7 + index * 0.06, if index >= 7 then 0.8 else 1, 2.5)
+	local layer = ({ "ding", "chime", "chimes", "powered", "prize", "triumph", "bighit", "choir" })[index] or "ding"
+	sfx(layer, at, 0.55 + index * 0.05, 1, ({ 1.2, 1.4, 2.6, 3.5, 4.8, 5.5, 1.8, 5.5 })[index] or 2)
+	if index >= 4 then
+		sfx("zip", at, 0.6, 1, 0.8)
+	end
+	if index >= 5 then
+		sfx("sparkle", at, 0.25 + (index - 5) * 0.08, 1, 3.5, 0.3)
+	end
+	if index == 6 then
+		sfx("shimmer", at, 0.5, 1, 4, 0.2)
+	elseif index == 7 then
+		sfx("thunder", at, 0.85, 1, 4.5, 0.05)
+	elseif index >= 8 then
+		sfx("angels", at, 0.6, 1, 5.5, 0.25)
+		sfx("boom", at, 0.9, 0.8, 2.5)
+	end
+
+	-- La voiture s'illumine à la couleur de la rareté puis garde un liseré (Épique et plus)
+	if car then
+		local hl = Instance.new("Highlight")
+		hl.DepthMode = Enum.HighlightDepthMode.Occluded
+		hl.FillColor = Color3.new(1, 1, 1):Lerp(color, 0.4)
+		hl.FillTransparency = 0
+		hl.OutlineColor = color
+		hl.OutlineTransparency = 0
+		hl.Parent = car
+		tween(hl, 0.7, { FillTransparency = 1, OutlineTransparency = if index >= 4 then 0.15 else 1 })
+	end
+
+	-- Poussière soulevée au sol
+	local dust = emitter(extras, at + Vector3.new(0, 0.6, 0), {
+		Texture = "rbxasset://textures/particles/smoke_main.dds",
+		LightEmission = 0.1,
+		Color = ColorSequence.new(Color3.fromRGB(235, 225, 210)),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 6 + index * 0.5) }),
+		Lifetime = NumberRange.new(0.8, 1.4),
+		Speed = NumberRange.new(16 + index * 2, 26 + index * 3),
+		SpreadAngle = Vector2.new(90, 5),
+		Drag = 4,
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) }),
+		RotSpeed = NumberRange.new(-60, 60),
+		EmissionDirection = Enum.NormalId.Right,
+	})
+	local dustHost = dust.Parent :: BasePart
+	for i = 0, 7 do
+		dustHost.CFrame = CFrame.new(at + Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, i * math.pi / 4, 0)
+		dust:Emit(3)
+	end
+
+	-- Éclairs (Secret) et pluie d'étoiles (Divin)
+	if index == 7 then
+		for i = 0, 3 do
+			task.delay(0.25 + i * 0.12, function()
+				local sky = at + Vector3.new(math.random(-14, 14), 60, math.random(-14, 14))
+				bolt(extras, sky, at + Vector3.new(0, 2, 0), if i % 2 == 0 then Color3.fromRGB(255, 40, 60) else Color3.fromRGB(255, 220, 230), 0.7)
+			end)
+		end
+	end
+	if index >= 8 then
+		local stars = emitter(extras, at + Vector3.new(0, 40, 0), {
+			Color = ColorSequence.new(Color3.fromRGB(255, 240, 190)),
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 0.2) }),
+			Lifetime = NumberRange.new(1.5, 2.2),
+			Speed = NumberRange.new(14, 22),
+			Transparency = NumberSequence.new(0, 0.6),
+			EmissionDirection = Enum.NormalId.Bottom,
+			Shape = Enum.ParticleEmitterShape.Disc,
+			Rate = 45,
+		});
+		(stars.Parent :: BasePart).Size = Vector3.new(26, 0.2, 26)
 	end
 
 	-- Secret : implosion noire avant l'explosion
@@ -263,8 +461,18 @@ function RevealFx.burst(extras: { Instance }, at: Vector3, rarity: any, mine: bo
 		ring(16, 3.2, 0.5, Color3.fromRGB(255, 240, 190), 0, 0.8, 8)
 	end
 
+	-- Spirale de lumière qui monte autour de la voiture (Épique et plus)
+	local helix: { Part } = {}
+	if index >= 4 then
+		for i = 1, 10 + index * 2 do
+			table.insert(helix, part(extras, { Shape = Enum.PartType.Ball, Color = colorOf(i), Transparency = 0.1, Size = Vector3.one * 0.45, CFrame = CFrame.new(at) }))
+		end
+	end
+	local nextBolt = 1.4
+
 	-- Le lanceur : flash, secousse, zoom
 	if mine then
+		colorPunch(colorOf(1), index)
 		if index >= 3 then
 			ui.flash(if index == 7 then Color3.fromRGB(255, 30, 50) elseif index >= 8 then Color3.new(1, 1, 1) else color, math.min(0.85, 0.2 + index * 0.08), 0.5 + index * 0.05)
 		end
@@ -288,6 +496,19 @@ function RevealFx.burst(extras: { Instance }, at: Vector3, rarity: any, mine: bo
 					bead.Color = RAINBOW[((bi + math.floor(t * 8)) % #RAINBOW) + 1]
 				end
 			end
+		end
+		local nh = #helix
+		for i, bead in helix do
+			local k = ((i / nh) + t * 0.35) % 1
+			local ang = k * math.pi * 6 + t * 2
+			local r = 5.5 - k * 2.5
+			bead.CFrame = CFrame.new(center + Vector3.new(math.cos(ang) * r, -2.5 + k * 11, math.sin(ang) * r))
+			bead.Transparency = 0.1 + k * 0.85
+		end
+		if index == 7 and t > nextBolt then
+			nextBolt = t + 1.1 + math.random() * 0.8
+			bolt(extras, at + Vector3.new(math.random(-12, 12), 55, math.random(-12, 12)), center, Color3.fromRGB(255, 40, 60), 0.5)
+			sfx("thunder", at, 0.35, 1.1, 1.5)
 		end
 		if index >= 8 and #rings > 0 then
 			rays8 += 1
