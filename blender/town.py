@@ -247,11 +247,12 @@ def awning(F, x0, x1, c, y=8.0):
         a = x0 + i * w
         cc = c if i % 2 == 0 else WHITE
         with replaced():
-            F.box(a, y + 0.6, -2.2, a + w, y + 1.2, 0.0, cc)
-            F.box(a, y, -4.2, a + w, y + 0.6, -2.2, cc)
-            F.box(a, y - 0.8, -4.4, a + w, y, -3.9, cc)
-        # Auvent bombé à lambrequin festonné, une bande par couleur
-        F.kit("Awning", a + w / 2, y - 1.4, 0.0, cc, (w / m["size"][0], 1, 1), flags=NOCOLLIDE)
+            F.box(a, y + 0.6, -1.3, a + w, y + 1.2, 0.0, cc)
+            F.box(a, y, -2.5, a + w, y + 0.6, -1.3, cc)
+            F.box(a, y - 0.8, -2.6, a + w, y, -2.2, cc)
+        # Auvent bombé à lambrequin festonné, une bande par couleur ; 2.4 de profondeur (sur un
+        # trottoir de 5) : la bande le long de la bordure reste libre pour les lampadaires et les bacs
+        F.kit("Awning", a + w / 2, y - 1.4, 0.0, cc, (w / m["size"][0], 1, 0.6), flags=NOCOLLIDE)
 
 
 def roof_stuff(F, W, D, H, trim, kind):
@@ -565,20 +566,46 @@ def lot(x0, z0, x1, z1, top=SIDEWALK):
         kit("Curb", x + 0.1 * sa, 0.0, z + 0.1 * ca, rot, (length / L, 1, 1), CURB)
 
 
-def street_furniture(x0, z0, x1, z1, sides):
-    """Lampadaires, arbres en fosse, bancs, poubelles, bouches d'incendie sur les trottoirs.
-    sides : côtés bordés par une rue ('-z', '+z', '-x', '+x')."""
+def planter(x, z, k):
+    """Jardinière longue le long de la bordure : rebord en pierre, terre, deux buissons taillés et
+    des fleurs (sans rnd ni krnd en plus : le tirage du reste de la ville ne change pas)."""
+    box(x - 2.0, 1.0, z - 0.85, x + 2.0, 1.7, z + 0.85, col(232, 226, 212))
+    box(x - 1.75, 1.7, z - 0.6, x + 1.75, 1.78, z + 0.6, DIRT, NOCOLLIDE | NOSHADOW)
+    for i, dx in enumerate((-0.95, 0.95)):
+        kit("BushB", x + dx, 1.7, z, (k * 1.7 + i * 2.1) % 6.28, (0.5, 0.75, 0.38), BUSH_GREENS[(k + i) % len(BUSH_GREENS)], NOCOLLIDE)
+    for i, dx in enumerate((-1.5, 0.0, 1.5)):
+        fc = FLOWER_COLORS[(k + i * 2) % len(FLOWER_COLORS)]
+        kit("FlowerHeads", x + dx, 1.6, z + (0.35 if i % 2 else -0.35), 0.0, (0.3, 0.7, 0.28), fc, NOCOLLIDE | NOSHADOW)
+
+
+def street_furniture(x0, z0, x1, z1, sides, shops=False, skip=None):
+    """Lampadaires, arbres en fosse (ou bacs à fleurs), bancs, poubelles, bouches d'incendie.
+    sides : côtés bordés par une rue ('-z', '+z', '-x', '+x'). shops : le trottoir longe des
+    boutiques à auvent ; pas d'arbre dessous, lampadaires et bacs contre la bordure.
+    skip : (xa, xb) sans mobilier (les tirages aléatoires sont faits quand même)."""
     for sd in sides:
         if sd in ("-z", "+z"):
-            z = z0 + 2.2 if sd == "-z" else z1 - 2.2
+            edge = 1.0 if shops else 2.2
+            z = z0 + edge if sd == "-z" else z1 - edge
+            zp = z0 + 1.3 if sd == "-z" else z1 - 1.3
             rot = -math.pi / 2 if sd == "-z" else math.pi / 2
             x = x0 + 8
             k = 0
             while x < x1 - 6:
-                if k % 2 == 0:
+                if skip and skip[0] < x < skip[1]:
+                    if k % 2 == 1:
+                        for _ in range(3):
+                            krnd.uniform(0, 6)
+                        rnd.uniform(0, 6), rnd.choice([None, None, "orange", "pink"])
+                elif k % 2 == 0:
                     prop("lamp", x, 1.0, z, rot)
                     # grille d'évacuation dans le caniveau, au pied du lampadaire
                     kit("Drain", x + 3, 0.4, (z0 - 0.75) if sd == "-z" else (z1 + 0.75), 0.0, (1, 1, 1), col(80, 82, 92), NOCOLLIDE | NOSHADOW)
+                elif shops:
+                    for a in (0.6, 2.4, 4.3):  # mêmes tirages krnd qu'avant (touffes au pied du bac)
+                        kit("GrassTuft", x + 2.2 * math.cos(a), 1.0, zp + 0.5 * math.sin(a), krnd.uniform(0, 6), (0.6, 0.7, 0.6), GRASS, NOCOLLIDE | NOSHADOW)
+                    rnd.uniform(0, 6), rnd.choice([None, None, "orange", "pink"])  # tirages de l'ancien arbre
+                    planter(x, zp, int(abs(x) + abs(z)))
                 else:
                     box(x - 1.6, 1.0, z - 1.6, x + 1.6, 1.25, z + 1.6, DIRT, NOCOLLIDE)
                     # fosse d'arbre : touffes d'herbe autour du tronc
@@ -594,7 +621,8 @@ def street_furniture(x0, z0, x1, z1, sides):
                     box(hx - 0.8, 1.9, z - 0.2, hx + 0.8, 2.2, z + 0.2, RED)
                 kit("Hydrant", hx, 1.0, z, rot, (1, 1, 1), RED)
         else:
-            x = x0 + 2.2 if sd == "-x" else x1 - 2.2
+            edge = 1.0 if shops else 2.2
+            x = x0 + edge if sd == "-x" else x1 - edge
             rot = 0.0 if sd == "-x" else math.pi
             z = z0 + 8
             k = 0
@@ -832,12 +860,13 @@ def build_town():
             fill_row(x0 + 4, x0 + 4 + side_w, a0 + 5, "-z", 22, pal, names, corners=True)
             fill_row(x1 - 4 - side_w, x1 - 4, a0 + 5, "-z", 22, pal + 3, names, corners=True)
             forecourt(x0 + 4 + side_w, a0 + 1, x1 - 4 - side_w, a1 - 1)
-            street_furniture(x0, a0, x0 + 4 + side_w, a1, ["-z"])
-            street_furniture(x1 - 4 - side_w, a0, x1, a1, ["-z"])
-            street_furniture(x0, a0, x1, a1, ["+z"])
+            street_furniture(x0, a0, x0 + 4 + side_w, a1, ["-z"], shops=True)
+            street_furniture(x1 - 4 - side_w, a0, x1, a1, ["-z"], shops=True)
+            # côté boulevard : pas de mobilier devant le bâtiment de jeu (il déborde sur le trottoir)
+            street_furniture(x0, a0, x1, a1, ["+z"], skip=(x0 + 4 + side_w, x1 - 4 - side_w))
             pal += 2
         else:
-            street_furniture(x0, a0, x1, a1, ["-z", "+z"])
+            street_furniture(x0, a0, x1, a1, ["-z", "+z"], shops=True)
             fill_row(x0 + 5, x1 - 5, a0 + 5, "-z", 20, pal, names)
             fill_row(x0 + 5, x1 - 5, a1 - 5, "+z", 20, pal + 5, names)
             pal += 3
@@ -853,7 +882,7 @@ def build_town():
             park(x0, b0, x1, b1)
             continue
         lot(x0, b0, x1, b1)
-        street_furniture(x0, b0, x1, b1, ["+z", "-z"])
+        street_furniture(x0, b0, x1, b1, ["+z", "-z"], shops=True)
         fill_row(x0 + 5, x1 - 5, b1 - 5, "+z", 20, pal, names)
         fill_row(x0 + 5, x1 - 5, b0 + 5, "-z", 18, pal + 4, names)
         courtyard(x0 + 6, b0 + 5 + 18 + 1, x1 - 6, b1 - 5 - 20 - 1)
