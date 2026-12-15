@@ -18,6 +18,8 @@ local HookConfig = require(Shared.Config.HookConfig)
 local RebirthConfig = require(Shared.Config.RebirthConfig)
 local RaceConfig = require(Shared.Config.RaceConfig)
 local CarFactory = require(Shared.CarFactory)
+local ZoneConfig = require(Shared.Config.ZoneConfig)
+local WorldLayout = require(Shared.WorldLayout)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local BaseService = require(script.Parent.BaseService)
@@ -35,7 +37,6 @@ local calls: { [Player]: { at: number, n: number } } = {}
 local lastAnnounce: { [Player]: number } = {}
 local log: { { t: number, who: string, text: string } } = {}
 local startedAt = os.time()
-local luckTicket = 0
 
 ------------------------------------------------------------------ droits
 local function computeAdmin(player: Player): boolean
@@ -72,6 +73,17 @@ local function num(v: any, lo: number, hi: number): number?
 		return nil
 	end
 	return math.clamp(v, lo, hi)
+end
+
+local SUFFIX = { "", "K", "M", "B", "T", "Qa" }
+local function shortNum(n: number): string
+	local a, i = math.abs(n), 1
+	while a >= 1000 and i < #SUFFIX do
+		a /= 1000
+		i += 1
+	end
+	local txt = if i == 1 then tostring(math.floor(a)) else (string.gsub(string.format("%.1f", a), "%.0$", "")) .. SUFFIX[i]
+	return (if n < 0 then "-" else "") .. txt
 end
 
 local function targetOf(args: any): Player?
@@ -117,26 +129,60 @@ local function playerRow(p: Player): any
 	}
 end
 
-local function setLuck(mult: number, minutes: number)
-	luckTicket += 1
-	local ticket = luckTicket
+-- Boosts du serveur : attribut du Workspace (multiplicateur) + attribut « …Ends » (heure de fin, os.time).
+-- luck : chance du crochet (HookService), money : revenus des bases (BaseService), force : gains de Force
+-- (TrainingService). Les clients affichent les boosts actifs (ServerBoostHud).
+local BOOSTS: { [string]: { attr: string, label: string } } = {
+	luck = { attr = "ServerLuck", label = "Chance" },
+	money = { attr = "ServerMoneyBoost", label = "Argent" },
+	force = { attr = "ServerForceBoost", label = "Force" },
+}
+local boostTicket: { [string]: number } = { luck = 0, money = 0, force = 0 }
+
+local function setBoost(kind: string, mult: number, minutes: number)
+	local b = BOOSTS[kind]
+	boostTicket[kind] += 1
+	local ticket = boostTicket[kind]
 	if mult <= 1 then
-		workspace:SetAttribute("ServerLuck", nil)
-		workspace:SetAttribute("ServerLuckEnds", nil)
+		workspace:SetAttribute(b.attr, nil)
+		workspace:SetAttribute(b.attr .. "Ends", nil)
 		return
 	end
-	local ends = os.time() + minutes * 60
-	workspace:SetAttribute("ServerLuck", mult)
-	workspace:SetAttribute("ServerLuckEnds", ends)
+	workspace:SetAttribute(b.attr, mult)
+	workspace:SetAttribute(b.attr .. "Ends", os.time() + math.floor(minutes * 60))
 	task.delay(minutes * 60, function()
-		if ticket == luckTicket then
-			workspace:SetAttribute("ServerLuck", nil)
-			workspace:SetAttribute("ServerLuckEnds", nil)
+		if ticket == boostTicket[kind] then
+			workspace:SetAttribute(b.attr, nil)
+			workspace:SetAttribute(b.attr .. "Ends", nil)
 			for _, p in Players:GetPlayers() do
-				Remotes.Notify:FireClient(p, "Le bonus de chance est terminé", GOLD)
+				Remotes.Notify:FireClient(p, "Le boost " .. b.label .. " est terminé", GOLD)
 			end
 		end
 	end)
+end
+
+local function boostsState(): any
+	local out = {}
+	for kind, b in BOOSTS do
+		out[kind] = { mult = workspace:GetAttribute(b.attr) or 1, ends = workspace:GetAttribute(b.attr .. "Ends") }
+	end
+	return out
+end
+
+-- Cibles d'une commande : un joueur (args.target = UserId) ou tout le serveur (args.all = true)
+local function targetsOf(args: any): { Player }
+	if type(args) == "table" and args.all == true then
+		return Players:GetPlayers()
+	end
+	local t = targetOf(args)
+	return if t then { t } else {}
+end
+
+local function whoText(args: any, list: { Player }): string
+	if type(args) == "table" and args.all == true then
+		return "tout le serveur"
+	end
+	return if list[1] then list[1].Name else "?"
 end
 
 ------------------------------------------------------------------ commandes
@@ -164,8 +210,8 @@ actions.snapshot = function(_admin, _args)
 			uptime = os.time() - startedAt,
 			fps = math.floor(workspace:GetRealPhysicsFPS()),
 			memory = math.floor(Stats:GetTotalMemoryUsageMb()),
-			luck = workspace:GetAttribute("ServerLuck") or 1,
-			luckEnds = workspace:GetAttribute("ServerLuckEnds"),
+			boosts = boostsState(),
+			now = os.time(),
 			raceRunning = RaceService.isRunning(),
 			placeVersion = game.PlaceVersion,
 			jobId = string.sub(game.JobId, 1, 8),
@@ -214,21 +260,36 @@ end
 -- Argent / Force / jetons : ajouter (valeur négative pour retirer) ou fixer
 local function statAction(field: string, maxValue: number, label: string)
 	return function(admin: Player, args: any): (boolean, string, any?)
-		local target = targetOf(args)
-		local profile = target and PlayerDataService.get(target) :: any
+		local list = targetsOf(args)
 		local value = num(args and args.value, -maxValue, maxValue)
-		if not target or not profile or not value then
+		if #list == 0 or not value then
 			return false, "Valeurs invalides"
 		end
 		value = math.floor(value)
-		if args.mode == "set" then
-			profile[field] = math.clamp(value, 0, maxValue)
-		else
-			profile[field] = math.clamp(profile[field] + value, 0, maxValue)
+		local n = 0
+		local last = 0
+		for _, target in list do
+			local profile = PlayerDataService.get(target) :: any
+			if profile then
+				if args.mode == "set" then
+					profile[field] = math.clamp(value, 0, maxValue)
+				else
+					profile[field] = math.clamp(profile[field] + value, 0, maxValue)
+				end
+				last = profile[field]
+				refresh(target, profile)
+				n += 1
+				if target ~= admin and args.mode ~= "set" and value > 0 then
+					Remotes.Notify:FireClient(target, string.format("Un admin t'a donné %s %s", shortNum(value), label), GOLD)
+				end
+			end
 		end
-		refresh(target :: Player, profile)
-		record(admin, string.format("%s de %s : %s (%s %d)", label, (target :: Player).Name, tostring(profile[field]), args.mode == "set" and "fixé à" or "ajout", value))
-		return true, string.format("%s de %s : %s", label, (target :: Player).Name, tostring(profile[field]))
+		if n == 0 then
+			return false, "Joueur pas encore chargé"
+		end
+		local who = whoText(args, list)
+		record(admin, string.format("%s de %s : %s %d", label, who, if args.mode == "set" then "fixé à" else "ajout", value))
+		return true, if n == 1 and not args.all then string.format("%s de %s : %s", label, who, shortNum(last)) else string.format("%s : %s pour %d joueurs", label, shortNum(value), n)
 	end
 end
 actions.money = statAction("money", AdminConfig.MAX_MONEY, "Argent")
@@ -262,23 +323,53 @@ actions.rebirths = function(admin, args)
 end
 
 actions.giveCar = function(admin, args)
-	local target = targetOf(args)
-	local profile = target and PlayerDataService.get(target) :: any
+	local list = targetsOf(args)
 	local carId = args and args.carId
 	local count = num(args and args.count or 1, 1, AdminConfig.MAX_CARS_GRANT)
-	if not target or not profile or type(carId) ~= "string" or not CarConfig.byId[carId] or not count then
+	if #list == 0 or type(carId) ~= "string" or not CarConfig.byId[carId] or not count then
 		return false, "Voiture ou joueur invalide"
 	end
-	for _ = 1, math.floor(count) do
-		profile.serial += 1
-		GarageService.add(profile, profile.serial, carId)
-		profile.index[carId] = (profile.index[carId] or 0) + 1
+	local name = CarConfig.byId[carId].name
+	local n = 0
+	for _, target in list do
+		local profile = PlayerDataService.get(target) :: any
+		if profile then
+			for _ = 1, math.floor(count) do
+				profile.serial += 1
+				GarageService.add(profile, profile.serial, carId)
+				profile.index[carId] = (profile.index[carId] or 0) + 1
+			end
+			refresh(target, profile)
+			Remotes.Notify:FireClient(target, "Un admin t'a donné : " .. name, GOLD)
+			n += 1
+		end
+	end
+	if n == 0 then
+		return false, "Joueur pas encore chargé"
+	end
+	record(admin, string.format("donne %d × %s à %s", math.floor(count), name, whoText(args, list)))
+	return true, string.format("%s donnée à %s", name, if n == 1 then whoText(args, list) else n .. " joueurs")
+end
+
+-- Une voiture de chaque modèle de la collection (zones 1 à 8)
+actions.giveCollection = function(admin, args)
+	local target = targetOf(args)
+	local profile = target and PlayerDataService.get(target) :: any
+	if not target or not profile then
+		return false, "Joueur introuvable"
+	end
+	local n = 0
+	for _, car in CarConfig.list do
+		if car.zone > 0 then
+			profile.serial += 1
+			GarageService.add(profile, profile.serial, car.id)
+			profile.index[car.id] = (profile.index[car.id] or 0) + 1
+			n += 1
+		end
 	end
 	refresh(target, profile)
-	local name = CarConfig.byId[carId].name
-	record(admin, string.format("donne %d × %s à %s", math.floor(count), name, target.Name))
-	Remotes.Notify:FireClient(target, "Un admin t'a donné : " .. name, GOLD)
-	return true, string.format("%s donnée à %s", name, target.Name)
+	record(admin, string.format("donne toute la collection (%d voitures) à %s", n, target.Name))
+	return true, n .. " voitures données"
 end
 
 actions.removeCar = function(admin, args)
@@ -536,22 +627,55 @@ actions.announce = function(admin, args)
 	return true, "Annonce envoyée"
 end
 
-actions.luck = function(admin, args)
+actions.boost = function(admin, args)
+	local kind = type(args) == "table" and args.kind
+	local b = type(kind) == "string" and BOOSTS[kind]
 	local mult = num(args and args.mult, 1, 10)
 	local minutes = num(args and args.minutes, 1, 240)
-	if not mult or not minutes then
+	if not b or not mult or not minutes then
 		return false, "Valeurs invalides"
 	end
-	setLuck(mult, minutes)
+	setBoost(kind, mult, minutes)
 	if mult > 1 then
 		for _, p in Players:GetPlayers() do
-			Remotes.Notify:FireClient(p, string.format("Chance ×%s pour tout le serveur pendant %d min !", tostring(mult), minutes), GOLD)
+			Remotes.Notify:FireClient(p, string.format("BOOST SERVEUR : %s ×%s pendant %d min !", b.label, tostring(mult), minutes), GOLD)
 		end
-		record(admin, string.format("chance ×%s pendant %d min", tostring(mult), minutes))
-		return true, "Bonus de chance lancé"
+		record(admin, string.format("boost %s ×%s pendant %d min", b.label, tostring(mult), minutes))
+		return true, "Boost " .. b.label .. " lancé"
 	end
-	record(admin, "arrête le bonus de chance")
-	return true, "Bonus de chance arrêté"
+	record(admin, "arrête le boost " .. b.label)
+	return true, "Boost " .. b.label .. " arrêté"
+end
+
+actions.luck = function(admin, args)
+	return actions.boost(admin, { kind = "luck", mult = args and args.mult, minutes = args and args.minutes })
+end
+
+-- Téléportations de l'admin : début d'une zone, ou base d'un joueur
+actions.tpZone = function(admin, args)
+	local index = num(args and args.zone, 1, ZoneConfig.count)
+	if not index or not rootOf(admin) then
+		return false, "Zone ou personnage introuvable"
+	end
+	local zone = ZoneConfig.list[math.floor(index)]
+	local z = WorldLayout.zOfDistance(zone.from + 30);
+	(admin.Character :: Model):PivotTo(CFrame.new(0, 12, z) * CFrame.Angles(0, math.pi, 0))
+	return true, "Zone " .. zone.index .. " : " .. zone.name
+end
+
+actions.tpBase = function(admin, args)
+	local target = targetOf(args) or admin
+	local index = target:GetAttribute("BaseIndex")
+	if type(index) ~= "number" or not rootOf(admin) then
+		return false, "Base introuvable"
+	end
+	(admin.Character :: Model):PivotTo(WorldLayout.baseCFrame(index) * CFrame.new(0, 6, 0))
+	return true, "Base de " .. target.Name
+end
+
+actions.tpSpawn = function(admin, _args)
+	admin:LoadCharacter()
+	return true, "Retour au départ"
 end
 
 actions.race = function(admin, _args)
@@ -677,7 +801,7 @@ end
 
 AdminService._actions = actions -- tests Studio
 
--- Appel direct côté serveur (commandes Vantage, voir AdminCommands) : mêmes actions, même journal.
+-- Appel direct côté serveur (tests Studio) : mêmes actions, même journal.
 function AdminService.call(admin: Player, action: string, args: any): (boolean, string)
 	local fn = actions[action]
 	if not fn then

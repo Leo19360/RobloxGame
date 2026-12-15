@@ -104,7 +104,9 @@ function BaseService.payIncome(player: Player)
 	if not profile then
 		return
 	end
-	local income = BaseService.incomeOf(profile) * GameConfig.INCOME_INTERVAL
+	-- boost d'argent du serveur lancé depuis le panneau admin (AdminService, attribut ServerMoneyBoost)
+	local boost = workspace:GetAttribute("ServerMoneyBoost")
+	local income = BaseService.incomeOf(profile) * GameConfig.INCOME_INTERVAL * (if type(boost) == "number" and boost > 1 then boost else 1)
 	if income > 0 then
 		profile.money += income
 		profile.stats.earned += income

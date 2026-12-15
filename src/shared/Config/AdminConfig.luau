@@ -19,9 +19,19 @@ return {
 	MAX_WALKSPEED = 200,
 	MAX_JUMP = 300,
 
-	-- Bonus de chance du serveur (multiplie la chance du crochet de tout le monde)
-	LUCK_CHOICES = { 1, 2, 3, 5, 10 } :: { number },
-	LUCK_MINUTES = { 5, 15, 30, 60 } :: { number },
+	-- Boosts du serveur (chance du crochet, revenus des bases, gains de Force) : multiplicateurs et durées proposés
+	BOOST_MULTS = { 2, 3, 5, 10 } :: { number },
+	BOOST_MINUTES = { 5, 15, 30, 60 } :: { number },
+
+	-- Montants proposés en un clic dans la fiche d'un joueur
+	GIVE_PRESETS = {
+		money = { 1e3, 1e6, 1e9, 1e12 },
+		force = { 100, 1e4, 1e6, 1e8 },
+		tokens = { 10, 100, 1000 },
+	} :: { [string]: { number } },
+	-- Vitesse et saut proposés pour son propre personnage
+	SPEED_CHOICES = { 16, 32, 64, 120 } :: { number },
+	JUMP_CHOICES = { 50, 100, 200 } :: { number },
 
 	-- Bannissement (Players:BanAsync) : durées proposées en heures, 0 = définitif
 	BAN_HOURS = { 1, 24, 168, 0 } :: { number },

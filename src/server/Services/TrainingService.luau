@@ -70,7 +70,9 @@ end
 
 local function addForce(player: Player, profile: PlayerDataService.Profile, amount: number)
 	local before = ZoneConfig.unlockedFor(profile.force)
-	profile.force += amount * RebirthConfig.multiplier(profile.rebirths)
+	-- boost de Force du serveur lancé depuis le panneau admin (AdminService, attribut ServerForceBoost)
+	local boost = workspace:GetAttribute("ServerForceBoost")
+	profile.force += amount * RebirthConfig.multiplier(profile.rebirths) * (if type(boost) == "number" and boost > 1 then boost else 1)
 	player:SetAttribute("Force", profile.force)
 	local after = ZoneConfig.unlockedFor(profile.force)
 	for i = before + 1, after do
