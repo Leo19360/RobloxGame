@@ -13,6 +13,7 @@ local GameConfig = {
 	MIN_PULL_TIME = 2.5,
 	MAX_PULL_TIME = 7,
 	COOLDOWN = 1,
+	ZONE_TRAFFIC = false, -- voitures qui roulent en boucle dans les zones de l'allée (coupé : ça montrait les voitures à gagner)
 	LIFT_TIME = 1.5, -- secondes où le crochet soulève la voiture accrochée avant la révélation
 	WINDUP = 1.6, -- secondes de prise d'élan (le joueur fait tourner le crochet) entre le clic et le départ
 	AUTO_KEEP_AFTER = 25, -- secondes avant de garder automatiquement la voiture récupérée

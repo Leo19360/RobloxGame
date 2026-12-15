@@ -13,6 +13,7 @@ local Remotes = require(Shared.Remotes)
 local WorldLayout = require(Shared.WorldLayout)
 local CarConfig = require(Shared.Config.CarConfig)
 local RaceConfig = require(Shared.Config.RaceConfig)
+local GameConfig = require(Shared.Config.GameConfig)
 
 local Services = script:WaitForChild("Services")
 local PlayerDataService = require(Services.PlayerDataService)
@@ -36,7 +37,9 @@ CarService.loadKit()
 CarService.loadMeshKit()
 WorldBuilder.build()
 WorldBuilder.keepSmooth(workspace)
-ZoneService.init(WorldBuilder.alley)
+if GameConfig.ZONE_TRAFFIC then
+	ZoneService.init(WorldBuilder.alley) -- voitures qui tournent dans les zones (coupé : ça spoile les tirages)
+end
 BaseService.init(WorldBuilder.bases)
 HookService.init()
 SecretService.init(WorldBuilder.map)
