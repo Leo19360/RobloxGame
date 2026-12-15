@@ -1,7 +1,8 @@
 --!strict
 -- Mise en scène du lancer du crochet (côté client, purement visuel ; le serveur décide de tout).
 --   1. Le joueur entre sur la plateforme : petite cinématique, la dépanneuse arrive en marche arrière
---      et se gare à côté de lui (bandes noires, caméra basse qui la suit).
+--      et se gare à côté de lui (bandes noires, caméra basse qui la suit). Elle disparaît quand il sort ;
+--      chaque joueur ne voit que la sienne.
 --   2. Le crochet descend de la grue jusqu'à sa main : il le tient, la barre de puissance apparaît.
 --   3. Il clique : le serveur envoie "windup".
 --   4. Le joueur fait tourner le crochet au-dessus de sa tête puis le lance (vu par tous ; caméra
@@ -36,7 +37,6 @@ local TRUCK_SCALE = 1.4 -- échelle de la dépanneuse posée par WorldBuilder
 local PARK_SIDE = 16 -- la dépanneuse se gare à droite du joueur...
 local PARK_BACK = 2 -- ...grue juste derrière lui
 local ARRIVE_FROM = 70 -- elle arrive de la place, en marche arrière
-local RETURN_AFTER = 25 -- secondes hors de la plateforme avant qu'elle reparte à sa place
 local REPLAY_AFTER = 90 -- la grande cinématique ne revient qu'après ce délai
 local ROPE = 5.5 -- longueur de corde du moulinet (studs, × canal radius)
 local HOOK_SCALE = 1.8 -- le crochet tenu est grossi pour être lisible à l'écran
@@ -179,7 +179,6 @@ local function loadTruck(): Truck?
 	for i, p in t.parts do
 		local r = t.rest[i].Position
 		if math.abs(r.X) < 1.5 and math.abs(r.Z - t.tip.Z) < 2.5 and r.Y < t.tip.Y + 0.1 and r.Y > t.tip.Y - 12 then
-			p.LocalTransparencyModifier = 1
 			p:SetAttribute("HiddenByThrowScene", true)
 		end
 	end
@@ -202,9 +201,13 @@ local function poseTruck(t: Truck, cf: CFrame, pitch: number, roll: number)
 	Workspace:BulkMoveTo(t.parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
-local function setTruckCollide(t: Truck, home: boolean)
-	for i, p in t.parts do
-		p.CanCollide = if home then t.collide[i] else false
+-- Chaque joueur ne voit que SA dépanneuse : celle de la map est cachée chez lui tant qu'il n'est
+-- pas sur la plateforme (les autres joueurs ne la voient jamais garée à côté de lui).
+local function setTruckVisible(t: Truck, on: boolean)
+	for _, p in t.parts do
+		p.LocalTransparencyModifier = if on and not p:GetAttribute("HiddenByThrowScene") then 0 else 1
+		p.CanCollide = false
+		p.CastShadow = on
 	end
 end
 
@@ -336,10 +339,9 @@ end
 -- away | arriving | grabbing | ready | windup | thrown
 local stage = "away"
 local stageT = 0
-local truckState = "home" -- home | driving | parked | returning
+local truckState = "hidden" -- hidden | driving | parked
 local driveFrom: CFrame = CFrame.identity
 local driveTo: CFrame = CFrame.identity
-local awaySince = 0
 local lastCinematic = -math.huge
 
 local held: Model? = nil
@@ -454,10 +456,10 @@ local function startArrival(withCamera: boolean)
 		held = buildHook(equippedHook())
 		return
 	end
-	driveFrom = if truckState == "home" then target * CFrame.new(0, 0, -ARRIVE_FROM) else t.cf
+	driveFrom = if truckState == "hidden" then target * CFrame.new(0, 0, -ARRIVE_FROM) else t.cf
 	driveTo = target
 	truckState = "driving"
-	setTruckCollide(t, false)
+	setTruckVisible(t, true)
 	setStage("arriving")
 	if withCamera then
 		lastCinematic = os.clock()
@@ -481,13 +483,18 @@ end
 ------------------------------------------------------------------ boucle
 RunService.RenderStepped:Connect(function(dt)
 	local now = os.clock()
+	-- La map est construite par le serveur : dès qu'elle est là, la dépanneuse est cachée chez nous
+	if not truck then
+		local loaded = loadTruck()
+		if loaded then
+			setTruckVisible(loaded, false)
+		end
+	end
 	local t = truck
 	-- Dépanneuse
-	if t and (truckState == "driving" or truckState == "returning") then
+	if t and truckState == "driving" then
 		local u = (now - stageT) / ARRIVE_TIME
-		if truckState == "returning" then
-			u = (now - awaySince - RETURN_AFTER) / ARRIVE_TIME
-		elseif stage == "arriving" then
+		if stage == "arriving" then
 			u = testU(u)
 		end
 		local m = Motion.arrive
@@ -497,16 +504,10 @@ RunService.RenderStepped:Connect(function(dt)
 		wheelSpin += (cf.Position - before).Magnitude / (2.38) * (if p < 1 then 1 else -1)
 		poseTruck(t, cf, curve(m.pitch, u) * 2.6, curve(m.roll, u) * 1.2)
 		if u >= 1 then
-			if truckState == "returning" then
-				truckState = "home"
-				poseTruck(t, t.home, 0, 0)
-				setTruckCollide(t, true)
-			else
-				truckState = "parked"
-			end
+			truckState = "parked"
 		end
 	end
-	if t and truckState ~= "home" then
+	if t and truckState ~= "hidden" then
 		tipAtt.Position = tipWorld(t)
 	end
 
@@ -675,12 +676,8 @@ end
 function ThrowScene.update(canAim: boolean, phase: string)
 	if canAim and phase == "idle" then
 		if stage == "away" or stage == "thrown" then
-			awaySince = 0
-			local first = truckState == "home" and os.clock() - lastCinematic > REPLAY_AFTER
+			local first = truckState == "hidden" and os.clock() - lastCinematic > REPLAY_AFTER
 			startArrival(first)
-		end
-		if truckState == "returning" then
-			truckState = "parked"
 		end
 	elseif not canAim and phase == "idle" then
 		if stage ~= "away" then
@@ -690,13 +687,11 @@ function ThrowScene.update(canAim: boolean, phase: string)
 			dropHeld()
 			giveCamera()
 			setStage("away")
-			awaySince = os.clock()
 		end
-		-- Longtemps loin de la plateforme : la dépanneuse retourne à sa place
-		if truckState == "parked" and awaySince > 0 and os.clock() - awaySince > RETURN_AFTER and truck then
-			driveFrom = truck.cf
-			driveTo = truck.home
-			truckState = "returning"
+		-- Hors de la plateforme : la dépanneuse disparaît
+		if truckState ~= "hidden" and truck then
+			setTruckVisible(truck, false)
+			truckState = "hidden"
 		end
 	end
 end

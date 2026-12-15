@@ -708,7 +708,12 @@ local function buildLaunchZone(alley: Instance)
 	end
 	-- La dépanneuse (le héros de la map) et le panneau d'affichage, comme sur la référence
 	-- Cabine tournée vers la place, la grue et le crochet au-dessus de la route
-	kit(launch, "TowTruck", CFrame.lookAt(V(46, 0, -96), V(46, 0, 0)), 1.4, { collide = true }, C(255, 200, 40))
+	local tow = kit(launch, "TowTruck", CFrame.lookAt(V(46, 0, -96), V(46, 0, 0)), 1.4, { collide = true }, C(255, 200, 40))
+	if tow then
+		-- Envoyée entière et jamais retirée par le streaming : chaque client la cache et l'anime
+		-- lui-même (Controllers/ThrowScene, sa dépanneuse n'apparaît que sur la plateforme)
+		tow.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	end
 	local s = 1.5
 	local bb = CFrame.lookAt(V(-50, 0, -100), V(-50, 0, 0))
 	kit(launch, "Billboard", bb, s, { collide = true })
