@@ -23,6 +23,7 @@ local HookConfig = require(Shared.Config.HookConfig)
 local RebirthConfig = require(Shared.Config.RebirthConfig)
 local WorldLayout = require(Shared.WorldLayout)
 local Odds = require(Shared.Odds)
+local CarConfig = require(Shared.Config.CarConfig)
 local Remotes = require(Shared.Remotes)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -229,6 +230,11 @@ local function reveal(player: Player, state: State, zoneIndex: number, luck: num
 		return
 	end
 	local car = Odds.roll(random, zoneIndex, luck)
+	-- Studio seulement : Workspace.ThrowTestCar (id de voiture) force le tirage pour tester les effets
+	local forced = workspace:GetAttribute("ThrowTestCar")
+	if game:GetService("RunService"):IsStudio() and type(forced) == "string" and CarConfig.byId[forced] then
+		car = CarConfig.byId[forced]
+	end
 	local chance = Odds.chanceOf(car.id, zoneIndex, 1)
 	profile.serial += 1
 	local result: Result = {

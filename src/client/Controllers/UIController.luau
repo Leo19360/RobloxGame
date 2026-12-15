@@ -148,43 +148,41 @@ Remotes.Notify.OnClientEvent:Connect(function(text: string, color: Color3?)
 end)
 
 ------------------------------------------------------------------ jauge de chance verticale (droite)
--- 21 paliers, de 0 (en bas) à 20 (en haut) : plus le curseur est haut au moment du clic, plus la
--- chance du tirage est grande (GameConfig.gaugeLuck). Les couleurs montent comme les raretés.
-local GAUGE_H = 400
+-- Barre dégradée (rouge en bas -> vert en haut, bouchon doré au sommet) au gros contour sombre,
+-- graduations, rail clair à gauche, curseur blanc plus large que la barre et palier « +N » à côté.
+-- Palier 0 en bas, 20 en haut : plus le curseur est haut au clic, plus la chance du tirage est grande.
+local GAUGE_H = 420
+local GAUGE_W = 64
 local TIERS = GameConfig.LUCK_GAUGE.TIERS
-local TIER_COLORS = {
-	{ 0, Color3.fromRGB(150, 160, 170) },
-	{ 6, Color3.fromRGB(90, 220, 120) },
-	{ 11, Color3.fromRGB(70, 170, 255) },
-	{ 15, Color3.fromRGB(180, 90, 255) },
-	{ 18, Color3.fromRGB(255, 150, 40) },
-	{ 20, Color3.fromRGB(255, 215, 60) },
-}
-local function tierColor(t: number): Color3
-	local c = TIER_COLORS[1][2]
-	for _, e in TIER_COLORS do
-		if t >= e[1] then
-			c = e[2]
-		end
-	end
-	return c
+local BORDER = Color3.fromRGB(24, 34, 30)
+local gaugeFrame = Ui.new("Frame", { Name = "LuckGauge", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -96, 0.5, 0), Size = UDim2.fromOffset(GAUGE_W, GAUGE_H), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Visible = false, Parent = gui }, {
+	Ui.corner(3),
+	Ui.new("UIStroke", { Color = BORDER, Thickness = 7, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+	Ui.new("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(40, 245, 100)),
+			ColorSequenceKeypoint.new(0.3, Color3.fromRGB(170, 255, 40)),
+			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(255, 236, 30)),
+			ColorSequenceKeypoint.new(0.8, Color3.fromRGB(255, 140, 30)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 40, 100)),
+		}),
+	}),
+})
+-- Bouchon doré au sommet (le palier 20)
+Ui.new("Frame", { Name = "Cap", Size = UDim2.new(1, 0, 0, 24), BackgroundColor3 = Color3.fromRGB(255, 205, 20), BorderSizePixel = 0, ZIndex = 2, Parent = gaugeFrame })
+-- Graduations (tous les 4 paliers)
+for i = 1, 4 do
+	Ui.new("Frame", { Name = "Tick", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.12, 0, 1 - i / 5, 0), Size = UDim2.new(0.76, 0, 0, 4), BackgroundColor3 = BORDER, BorderSizePixel = 0, ZIndex = 2, Parent = gaugeFrame })
 end
-
-local gaugeFrame = Ui.panel({ Name = "LuckGauge", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -40, 0.5, 0), Size = UDim2.fromOffset(86, GAUGE_H + 70), BackgroundColor3 = Ui.DARK, Visible = false, Parent = gui })
-Ui.label({ Size = UDim2.new(1, -8, 0, 24), Position = UDim2.fromOffset(4, 6), Text = "CHANCE", Parent = gaugeFrame })
-local bands = Ui.new("Frame", { Name = "Tiers", BackgroundTransparency = 1, Size = UDim2.fromOffset(50, GAUGE_H), Position = UDim2.new(0.5, -25, 0, 36), Parent = gaugeFrame })
-local segH = GAUGE_H / (TIERS + 1)
-local segs: { Frame } = {}
-for t = 0, TIERS do
-	local seg = Ui.new("Frame", { Name = "T" .. t, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.new(0.55 + 0.45 * t / TIERS, 0, 0, segH - 3), Position = UDim2.new(0.5, 0, 0, (TIERS - t) * segH + 1), BackgroundColor3 = tierColor(t), BackgroundTransparency = 0.35, Parent = bands }, { Ui.corner(4) })
-	if t % 5 == 0 then
-		Ui.label({ Size = UDim2.fromScale(1, 1), Text = tostring(t), TextSize = 13, Parent = seg })
-	end
-	segs[t] = seg
-end
-local needle = Ui.new("Frame", { Name = "Needle", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(78, 10), Position = UDim2.new(0.5, 0, 0, 36 + GAUGE_H), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3, Parent = gaugeFrame }, { Ui.corner(5), Ui.stroke(Color3.new(0, 0, 0), 2.5) })
-local needleText = Ui.label({ AnchorPoint = Vector2.new(1, 0.5), Size = UDim2.fromOffset(170, 34), Position = UDim2.new(0, -10, 0.5, 0), Text = "", TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 3, Parent = needle })
-local lit = -1
+-- Rail clair à gauche
+Ui.new("Frame", { Name = "Rail", Position = UDim2.new(0, 12, 0, 32), Size = UDim2.new(0, 14, 1, -48), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 2, Parent = gaugeFrame }, { Ui.new("UIStroke", { Color = Color3.fromRGB(150, 150, 150), Thickness = 1.5, Transparency = 0.2 }) })
+-- Curseur : rectangle blanc qui déborde de la barre, et le palier à droite
+local needle = Ui.new("Frame", { Name = "Needle", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.new(1, 28, 0, 40), Position = UDim2.new(0.5, -6, 1, 0), BackgroundTransparency = 1, ZIndex = 4, Parent = gaugeFrame })
+Ui.new("Frame", { Name = "Glass", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 4, Parent = needle }, { Ui.new("UIStroke", { Color = Color3.fromRGB(120, 120, 120), Thickness = 1.5, Transparency = 0.3 }) })
+Ui.new("Frame", { Name = "Bar", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -10, 0, 28), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 5, Parent = needle }, { Ui.corner(3), Ui.new("UIStroke", { Color = BORDER, Thickness = 2.5 }) })
+local needleText = Ui.heavy({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, 4, 0.5, 0), Size = UDim2.fromOffset(110, 52), Text = "+0", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5, Parent = needle }, 4)
+local lastTier = -1
 
 local function refreshForce()
 	local force = (player:GetAttribute("Force") :: number?) or 0
@@ -197,20 +195,20 @@ end
 player:GetAttributeChangedSignal("Force"):Connect(refreshForce)
 refreshForce()
 
--- g = position du curseur (0..1) ; le libellé montre le palier et le multiplicateur de chance
+-- g = position du curseur (0..1) ; à côté, le palier « +N » (couleur de la zone de la barre)
 function UI.setGauge(visible: boolean, g: number?)
 	gaugeFrame.Visible = visible
 	if g then
 		local tier = GameConfig.gaugeTier(g)
-		needle.Position = UDim2.new(0.5, 0, 0, 36 + (TIERS - tier + 0.5) * segH)
-		needleText.Text = string.format("%d · x%.1f", tier, GameConfig.gaugeLuck(tier))
-		needleText.TextColor3 = tierColor(tier)
-		if tier ~= lit then
-			if segs[lit] then
-				segs[lit].BackgroundTransparency = 0.35
+		needle.Position = UDim2.new(0.5, -6, 1 - math.clamp(g, 0, 1), 0)
+		if tier ~= lastTier then
+			lastTier = tier
+			needleText.Text = "+" .. tier
+			needleText.TextColor3 = if tier >= TIERS then Color3.fromRGB(255, 215, 40) else Color3.new(1, 1, 1)
+			local outline = needleText:FindFirstChild("TextOutline") :: UIStroke?
+			if outline then
+				outline.Color = if tier >= TIERS - 2 then Color3.fromRGB(120, 60, 0) else Color3.new(0, 0, 0)
 			end
-			segs[tier].BackgroundTransparency = 0
-			lit = tier
 		end
 	end
 end

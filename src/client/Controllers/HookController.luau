@@ -29,6 +29,7 @@ local Sfx = require(script.Parent.Sfx)
 local CameraController = require(script.Parent.CameraController)
 local ThrowScene = require(script.Parent.ThrowScene)
 local HookRope = require(script.Parent.HookRope)
+local RevealFx = require(script.Parent.RevealFx)
 
 local luckText: string? = nil -- chance du lancer en cours (jauge), affichée pendant le vol et la révélation
 
@@ -157,9 +158,11 @@ RunService:BindToRenderStep("HookCinematic", Enum.RenderPriority.Camera.Value + 
 	local at = s.at or Vector3.zero
 	local speed = if s.kind == "impact" then 0.5 else 0.25
 	local radius = if s.kind == "impact" then 26 else 28
-	local height = if s.kind == "impact" then 10 else 12
+	local height = if s.kind == "impact" then 10 else 9
 	s.angle += dt * speed
-	target = CFrame.lookAt(at + Vector3.new(math.sin(s.angle) * radius, height, math.cos(s.angle) * radius), at + Vector3.new(0, 4, 0))
+	-- Pendant la révélation on vise sous la voiture : elle reste au-dessus de la carte
+	local aim = if s.kind == "reveal" then at + Vector3.new(0, -2, 0) else at + Vector3.new(0, 4, 0)
+	target = CFrame.lookAt(at + Vector3.new(math.sin(s.angle) * radius, height, math.cos(s.angle) * radius), aim)
 	camera.CFrame = camera.CFrame:Lerp(target, math.min(1, dt * 4))
 end)
 
@@ -546,12 +549,15 @@ local function revealFx(v: Visual, owner: number, carId: string, at: Vector3, su
 	mystery.Parent = fxFolder
 	table.insert(v.extras, mystery)
 	table.insert(v.extras, car)
-	local beam = fxPart({ Name = "RevealBeam", Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Color = Color3.new(1, 1, 1), Size = Vector3.new(160, 14, 14), CFrame = CFrame.new(at + Vector3.new(0, 80, 0)) * CFrame.Angles(0, 0, math.rad(90)), Transparency = 0.55 })
+	local beam = fxPart({ Name = "RevealBeam", Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Color = Color3.new(1, 1, 1), Size = Vector3.new(160, 6, 6), CFrame = CFrame.new(at + Vector3.new(0, 89, 0)) * CFrame.Angles(0, 0, math.rad(90)), Transparency = 0.55 })
 	table.insert(v.extras, beam)
 	local carInfo = CarConfig.byId[carId]
 	local rarity = if carInfo then RarityConfig.byId[carInfo.rarity] else nil
 	local revealed = false
 	local mine = owner == player.UserId
+	local charge, stopCharge = RevealFx.suspense(v.extras, at, rarity)
+	local aura: ((number, CFrame) -> ())? = nil
+	local revealAt = 0
 	v.conn = RunService.RenderStepped:Connect(function()
 		local t = Workspace:GetServerTimeNow() - startedAt
 		local a = math.clamp(t / suspense, 0, 1)
@@ -561,6 +567,7 @@ local function revealFx(v: Visual, owner: number, carId: string, at: Vector3, su
 			mystery:PivotTo(CFrame.new(at + Vector3.new(0, startY + lift * (3 - startY), 0)) * CFrame.Angles(0, t * (2 + a * 6), 0))
 			local idx = (math.floor(t * (6 + a * 10)) % #RAINBOW) + 1
 			beam.Color = RAINBOW[idx]
+			charge(a, t)
 		elseif not revealed then
 			revealed = true
 			mystery:Destroy()
@@ -569,14 +576,21 @@ local function revealFx(v: Visual, owner: number, carId: string, at: Vector3, su
 				CarFactory.addEffect(car, rarity.id)
 				beam.Color = rarity.color
 				beam.Transparency = 0.35
-				TweenService:Create(beam, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(160, 8 + rarity.index * 3, 8 + rarity.index * 3) }):Play()
+				TweenService:Create(beam, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(160, 3 + rarity.index * 1.2, 3 + rarity.index * 1.2) }):Play()
 			end
-			if mine then
-				CameraController.shake(0.6)
-			end
+			revealAt = t
+			stopCharge()
+			aura = RevealFx.burst(v.extras, at, rarity, mine, UI, CameraController)
 		end
 		if revealed then
-			car:PivotTo(CFrame.new(at + Vector3.new(0, 3 + math.sin(t * 2) * 0.4, 0)) * CFrame.Angles(0, t * 0.6, 0))
+			-- La voiture jaillit (petit rebond d'échelle par la hauteur) puis flotte en tournant
+			local since = t - revealAt
+			local pop = if since < 0.35 then math.sin(since / 0.35 * math.pi) * 1.6 else 0
+			local cf = CFrame.new(at + Vector3.new(0, 3 + pop + math.sin(t * 2) * 0.4, 0)) * CFrame.Angles(0, t * 0.6, 0)
+			car:PivotTo(cf)
+			if aura then
+				aura(since, cf)
+			end
 		end
 	end)
 end
