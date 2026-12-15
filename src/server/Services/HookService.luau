@@ -42,6 +42,7 @@ export type Result = {
 	zone: number,
 	chance: number, -- probabilité de cette voiture dans la zone (chance normale)
 	rerolled: boolean,
+	isNew: boolean, -- première fois que le joueur attrape ce modèle (étiquette NOUVEAU !)
 }
 
 -- Vol en cours. Après un Décrochage réussi, from/to/startedAt/duration décrivent la fin du vol.
@@ -98,10 +99,18 @@ local function rootOf(player: Player): BasePart?
 	return nil
 end
 
-local function suspenseFor(rarityId: string, rerolled: boolean): number
+-- Durée de la roulette de capture (le client s'arrête pile à la fin) : plus longue pour les grandes
+-- raretés, raccourcie en relance et en lancer automatique. N'influe pas sur le tirage.
+local function suspenseFor(rarityId: string, rerolled: boolean, auto: boolean?): number
 	local rarity = RarityConfig.byId[rarityId]
-	local t = GameConfig.SUSPENSE_TIME + (if rarity then rarity.revealTime * 0.5 else 0)
-	return if rerolled then t * 0.7 else t
+	local t = GameConfig.SUSPENSE_TIME + (if rarity then rarity.revealTime * GameConfig.SUSPENSE_PER_RARITY else 0)
+	if rerolled then
+		t *= 0.8
+	end
+	if auto then
+		t *= GameConfig.SUSPENSE_AUTO
+	end
+	return t
 end
 
 local launch: (player: Player, state: State, gauge: number) -> ()
@@ -247,6 +256,7 @@ local function reveal(player: Player, state: State, zoneIndex: number, luck: num
 		zone = zoneIndex,
 		chance = chance,
 		rerolled = rerolled,
+		isNew = (profile.index[car.id] or 0) == 0,
 	}
 	state.pending = result
 	state.phase = "pending"
@@ -265,7 +275,7 @@ local function reveal(player: Player, state: State, zoneIndex: number, luck: num
 	end
 	PlayerDataService.changed(player)
 
-	local suspense = suspenseFor(car.rarity, rerolled)
+	local suspense = suspenseFor(car.rarity, rerolled, state.auto)
 	local startedAt = workspace:GetServerTimeNow()
 	Remotes.Hook:FireClient(player, { phase = "reveal", result = result, at = at, suspense = suspense, startedAt = startedAt, tokens = profile.tokens })
 	Remotes.HookFx:FireAllClients({ phase = "reveal", owner = player.UserId, carId = car.id, at = at, suspense = suspense, startedAt = startedAt })
@@ -358,7 +368,8 @@ local function windup(player: Player, state: State, gauge: number)
 		duration = test
 	end
 	local now = workspace:GetServerTimeNow()
-	Remotes.Hook:FireClient(player, { phase = "windup", startedAt = now, duration = duration })
+	local tier = GameConfig.gaugeTier(gauge)
+	Remotes.Hook:FireClient(player, { phase = "windup", startedAt = now, duration = duration, tier = tier, luck = GameConfig.gaugeLuck(tier) })
 	Remotes.HookFx:FireAllClients({ phase = "windup", owner = player.UserId, startedAt = now, duration = duration })
 	task.wait(duration)
 	if token ~= state.token or not player.Parent then

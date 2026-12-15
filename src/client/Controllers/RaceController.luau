@@ -25,6 +25,8 @@ local UI = require(script.Parent.UIController)
 local Sfx = require(script.Parent.Sfx)
 local StartLights = require(script.Parent.StartLights)
 local CameraController = require(script.Parent.CameraController)
+local RaceFx = require(script.Parent.RaceFx)
+local Cinematics = require(script.Parent.Cinematics)
 
 local player = Players.LocalPlayer
 local gui = UI.gui :: ScreenGui
@@ -72,7 +74,7 @@ local function fmtClock(seconds: number): string
 end
 
 ------------------------------------------------------------------ état de la course
-type Car = { entry: Race.Entry, knots: { Race.Knot }, model: Model, finish: number, label: TextLabel }
+type Car = { entry: Race.Entry, knots: { Race.Knot }, model: Model, finish: number, label: TextLabel, fx: RaceFx.State, v: number }
 local current: {
 	race: any,
 	path: Race.Path,
@@ -92,6 +94,8 @@ local function stopWatching()
 		watching = false
 		RunService:UnbindFromRenderStep("GrandPrixCam")
 		Workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+		Workspace.CurrentCamera.FieldOfView = 70
+		Cinematics.setSpeed(0)
 	end
 	watchButton.Text = "VOIR LA COURSE"
 end
@@ -172,7 +176,7 @@ local function onStart(race: any, points: { Vector3 })
 		local knots = Race.timeline(entry, path.length)
 		model:PivotTo(Race.frameAt(path, entry.s0, race.lanes[entry.slot] or 0))
 		model.Parent = folder
-		table.insert(cars, { entry = entry, knots = knots, model = model, finish = Race.finishTime(knots), label = nameTag(model, entry.name, entry.id == myId) })
+		table.insert(cars, { entry = entry, knots = knots, model = model, finish = Race.finishTime(knots), label = nameTag(model, entry.name, entry.id == myId), fx = RaceFx.attach(model, folder), v = 0 })
 	end
 	current = { race = race, path = path, cars = cars, folder = folder, lights = StartLights.build(folder, Race.frameAt(path, 0, 0), gui) }
 	board.Size = UDim2.fromOffset(270, 44 + 28 * #cars)
@@ -231,7 +235,13 @@ watchButton.Activated:Connect(function()
 	watchButton.Text = "ARRÊTER DE REGARDER"
 	local camera = Workspace.CurrentCamera
 	camera.CameraType = Enum.CameraType.Scriptable
-	RunService:BindToRenderStep("GrandPrixCam", Enum.RenderPriority.Camera.Value + 2, function()
+	-- Réalisation « télé » : plan large bas sur la grille pendant les feux, coupe sur la caméra de
+	-- poursuite au vert (en retard sur la voiture comme sur un ressort, champ de vision qui s'ouvre
+	-- avec la vitesse, inclinaison dans les virages), tour lent autour de la voiture à l'arrivée.
+	local camPos: Vector3? = nil
+	local phaseCut = ""
+	local fov = camera.FieldOfView
+	RunService:BindToRenderStep("GrandPrixCam", Enum.RenderPriority.Camera.Value + 2, function(dt)
 		local race = current
 		if not race then
 			return
@@ -243,11 +253,55 @@ watchButton.Activated:Connect(function()
 			end
 		end
 		target = target or race.cars[1]
-		if target then
-			local pivot = target.model:GetPivot()
-			local goal = pivot * CFrame.new(0, 9, 24)
-			camera.CFrame = camera.CFrame:Lerp(CFrame.lookAt(goal.Position, pivot.Position + Vector3.new(0, 2, 0)), 0.15)
+		if not target then
+			return
 		end
+		local now = serverNow()
+		local t = now - race.race.greenAt
+		local pivot = target.model:GetPivot()
+		local goalPos: Vector3
+		local look: Vector3
+		local roll = 0
+		local wantFov = 70
+		local cut: string
+		if t < 0 then
+			cut = "grid"
+			local start = Race.frameAt(race.path, 0, 0)
+			local k = now - race.race.lightsAt
+			goalPos = (start * CFrame.new(-10 + k * 0.45, 2.4, -14)).Position
+			look = (start * CFrame.new(0, 1.8, 16)).Position
+			wantFov = 55
+			Cinematics.setSpeed(0)
+		elseif t > target.finish + 0.8 then
+			cut = "finish"
+			local ang = (t - target.finish) * 0.35
+			goalPos = (pivot * CFrame.new(math.sin(ang) * 16, 5, math.cos(ang) * 16)).Position
+			look = pivot.Position + Vector3.new(0, 1.5, 0)
+			wantFov = 60
+			Cinematics.setSpeed(0)
+		else
+			cut = "chase"
+			local v = target.v
+			local back = 16 + v * 0.05
+			goalPos = (pivot * CFrame.new(0, 5.2, back)).Position
+			look = (pivot * CFrame.new(0, 1.6, -12)).Position
+			roll = target.fx.roll * 0.5
+			wantFov = 70 + math.clamp(v - 40, 0, 60) * 0.28
+			Cinematics.setSpeed(math.clamp((v - 45) / 45, 0, 0.55))
+		end
+		if cut ~= phaseCut or not camPos then
+			-- coupe franche entre deux plans
+			phaseCut = cut
+			camPos = goalPos
+			if cut == "chase" then
+				fov = 82
+			end
+		end
+		local p = (camPos :: Vector3):Lerp(goalPos, 1 - math.exp(-dt * (if cut == "chase" then 7 else 3)))
+		camPos = p
+		fov += (wantFov - fov) * math.min(1, dt * 3)
+		camera.FieldOfView = fov
+		camera.CFrame = CFrame.lookAt(p, look) * CFrame.Angles(0, 0, roll)
 	end)
 end)
 
@@ -259,7 +313,7 @@ Remotes.Hook.OnClientEvent:Connect(function(event: any)
 end)
 
 ------------------------------------------------------------------ animation
-RunService.RenderStepped:Connect(function()
+RunService.RenderStepped:Connect(function(dt: number)
 	local now = serverNow()
 	if announceAt and not current then
 		banner.Visible = true
@@ -278,6 +332,7 @@ RunService.RenderStepped:Connect(function()
 	if StartLights.update(race.lights, race.race, now) then
 		for _, c in race.cars do
 			launchSmoke(c.model)
+			RaceFx.launch(c.fx)
 		end
 		if watching then
 			CameraController.kickBy(10, 0.8)
@@ -292,7 +347,17 @@ RunService.RenderStepped:Connect(function()
 	local order = {}
 	for _, c in race.cars do
 		local s = Race.distanceAt(c.entry, c.knots, math.max(t, 0))
-		local frame = Race.frameAt(race.path, s, race.race.lanes[c.entry.slot] or 0)
+		local lane = race.race.lanes[c.entry.slot] or 0
+		-- vitesse et accélération le long du tracé (mêmes calculs que le serveur, rien n'est modifié)
+		local tt = math.max(t, 0)
+		local v = (Race.distanceAt(c.entry, c.knots, tt + 0.05) - s) / 0.05
+		local vBefore = (s - Race.distanceAt(c.entry, c.knots, math.max(0, tt - 0.05))) / 0.05
+		local acc = (v - vBefore) / 0.05
+		c.v = v
+		local racing = t >= 0 and t < c.finish
+		local frame = RaceFx.step(c.fx, function(d: number): CFrame
+			return Race.frameAt(race.path, d, lane)
+		end, s, if t < 0 then 0 else v, if t < 0 then 0 else math.clamp(acc, -80, 80), dt, racing)
 		if t < 0 and now >= race.race.lightsAt + race.race.appear then
 			-- moteur qui tourne sur la grille : légère vibration, plus forte quand le départ approche
 			local k = math.clamp(1 + t / 5, 0.2, 1)

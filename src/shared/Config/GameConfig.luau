@@ -21,7 +21,9 @@ local GameConfig = {
 	-- Lancer en un clic : la jauge tourne en continu (heure du serveur). Le client envoie l'instant
 	-- de son clic ; le serveur l'accepte s'il est assez récent (compense la latence).
 	CLICK_TOLERANCE = 0.3, -- secondes
-	SUSPENSE_TIME = 2.2, -- durée de la révélation avant la carte (+ revealTime de la rareté)
+	SUSPENSE_TIME = 3.4, -- durée de la roulette de capture avant l'arrêt (+ revealTime de la rareté × SUSPENSE_PER_RARITY)
+	SUSPENSE_PER_RARITY = 0.55,
+	SUSPENSE_AUTO = 0.6, -- en lancer automatique, la roulette est plus courte
 	REROLL_LUCK = Economy.REROLL_LUCK, -- multiplicateur de chance d'une relance
 	START_TOKENS = Economy.START_TOKENS, -- jetons de relance d'un nouveau joueur
 	TOKEN_EVERY = Economy.TOKEN_EVERY, -- un jeton offert toutes les N voitures récupérées

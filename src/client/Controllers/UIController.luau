@@ -441,6 +441,23 @@ for i, item in { { "Ma base", "base", "🏠", Color3.fromRGB(70, 190, 95) }, { "
 end
 
 -- Pendant le vol et la révélation, on cache ce qui n'est pas utile
+-- Effets visuels complets ou allégés (configurations modestes) : FxSettings
+do
+	local FxSettings = require(script.Parent.FxSettings)
+	local tile = MenuDock.tile("FxButton", "", "✨", Color3.fromRGB(90, 110, 150), 20)
+	local label = tile:FindFirstChild("Label") :: TextLabel
+	local function refresh()
+		label.Text = if FxSettings.reduced() then "Effets légers" else "Effets max"
+	end
+	refresh()
+	tile.Activated:Connect(function()
+		Sfx.play("click")
+		FxSettings.setReduced(not FxSettings.reduced())
+		refresh()
+		UI.notify(if FxSettings.reduced() then "Effets allégés : moins de particules, pas d'ombres de projecteurs" else "Effets au maximum", Color3.fromRGB(150, 190, 255))
+	end)
+end
+
 function UI.setCinematic(on: boolean)
 	MenuDock.setVisible(not on)
 	stats.Visible = not on

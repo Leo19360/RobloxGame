@@ -30,6 +30,8 @@ local CameraController = require(script.Parent.CameraController)
 local ThrowScene = require(script.Parent.ThrowScene)
 local HookRope = require(script.Parent.HookRope)
 local RevealFx = require(script.Parent.RevealFx)
+local Cinematics = require(script.Parent.Cinematics)
+local CaptureReel = require(script.Parent.CaptureReel)
 
 local luckText: string? = nil -- chance du lancer en cours (jauge), affichée pendant le vol et la révélation
 
@@ -114,8 +116,9 @@ UserInputService.InputBegan:Connect(function(input, processed)
 end)
 
 ------------------------------------------------------------------ caméra cinématique
-type Shot = { kind: string, from: Vector3?, to: Vector3?, duration: number?, startedAt: number?, at: Vector3?, angle: number }
+type Shot = { kind: string, from: Vector3?, to: Vector3?, duration: number?, startedAt: number?, at: Vector3?, angle: number, cine: boolean?, angle0: number?, zone: number?, prev: Vector3?, color: Color3? }
 local shot: Shot? = nil
+local stopReveal: (() -> ())? = nil
 
 local function startShot(s: Shot)
 	shot = s
@@ -137,8 +140,8 @@ end
 
 RunService:BindToRenderStep("HookCinematic", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local s = shot
-	if not s then
-		return
+	if not s or s.kind == "reel" then
+		return -- la roulette de capture tient la caméra elle-même
 	end
 	local camera = Workspace.CurrentCamera
 	local target: CFrame
@@ -152,10 +155,48 @@ RunService:BindToRenderStep("HookCinematic", Enum.RenderPriority.Camera.Value + 
 		local d = math.max(0, WorldLayout.distanceOf(p.Z))
 		local zone = ZoneConfig.atDistance(d)
 		UI.setFlight(d, zone and zone.index)
+		-- Lignes de vitesse selon la vitesse réelle du crochet ; bannière à l'entrée d'une nouvelle zone
+		if s.prev and dt > 0 then
+			local v = (p - s.prev).Magnitude / dt
+			Cinematics.setSpeed(math.clamp(0.25 + v / 160, 0.25, 1), s.color)
+		end
+		s.prev = p
+		if zone and zone.index ~= s.zone then
+			if s.zone ~= nil then
+				Cinematics.zoneBanner(zone.index, zone.name, zone.color)
+			end
+			s.zone = zone.index
+		end
 		camera.CFrame = camera.CFrame:Lerp(target, math.min(1, dt * 10))
 		return
 	end
 	local at = s.at or Vector3.zero
+	-- Révélation des grandes raretés (Épique+) : contre-plongée sous la silhouette qui monte, puis passe
+	-- rapprochée qui tourne autour d'elle ; à la révélation, on rejoint l'orbite normale.
+	if s.kind == "reveal" and s.cine and s.startedAt and s.duration and s.angle0 then
+		local t = Workspace:GetServerTimeNow() - s.startedAt
+		local a = t / s.duration
+		local focus = at + Vector3.new(0, 2.5, 0)
+		local split = 0.45 * s.duration * 0.35
+		local pos: Vector3
+		if a < 0.45 then
+			local ang = s.angle0 + t * 0.35
+			pos = at + Vector3.new(math.sin(ang) * 15, 0.8, math.cos(ang) * 15)
+		elseif a < 1 then
+			local u = (a - 0.45) / 0.55
+			local ang = s.angle0 + split + u * 1.6
+			local r = 14 - 5.5 * u
+			pos = at + Vector3.new(math.sin(ang) * r, 1.2 + 3 * u, math.cos(ang) * r)
+		else
+			s.cine = false
+			s.angle = s.angle0 + split + 1.6
+			pos = camera.CFrame.Position
+		end
+		if s.cine then
+			camera.CFrame = camera.CFrame:Lerp(CFrame.lookAt(pos, focus), math.min(1, dt * 5))
+			return
+		end
+	end
 	local speed = if s.kind == "impact" then 0.5 else 0.25
 	local radius = if s.kind == "impact" then 26 else 28
 	local height = if s.kind == "impact" then 10 else 9
@@ -171,6 +212,9 @@ Remotes.Hook.OnClientEvent:Connect(function(event)
 	if event.phase == "windup" then
 		phase = "windup"
 		ThrowScene.windup(event.startedAt, event.duration)
+		if typeof(event.tier) == "number" and typeof(event.luck) == "number" then
+			Cinematics.throwCard(event.tier, event.luck, event.startedAt, event.duration)
+		end
 	elseif event.phase == "flying" then
 		phase = "flying"
 		ThrowScene.flying()
@@ -180,7 +224,11 @@ Remotes.Hook.OnClientEvent:Connect(function(event)
 		end
 		UI.showFlight(true)
 		UI.setFlight(0, nil)
-		startShot({ kind = "flight", from = event.from, to = event.to, duration = event.duration, startedAt = event.startedAt, angle = 0 })
+		local tier = if typeof(event.tier) == "number" then event.tier else 0
+		local rank = Cinematics.rankOf(tier)
+		Cinematics.cancelThrow()
+		Cinematics.impactFrame(rank.color, tier / GameConfig.LUCK_GAUGE.TIERS)
+		startShot({ kind = "flight", from = event.from, to = event.to, duration = event.duration, startedAt = event.startedAt, angle = 0, color = rank.color })
 		if event.canRelease then
 			flightInfo = { startedAt = event.startedAt, duration = event.duration, released = false }
 			UI.showRelease(event.duration, UserInputService.TouchEnabled)
@@ -203,17 +251,16 @@ Remotes.Hook.OnClientEvent:Connect(function(event)
 		UI.showFlight(false)
 		UI.hideCard()
 		local at = event.at :: Vector3
-		if not shot or shot.kind == "flight" then
-			-- Commence l'orbite côté où est la caméra (vers le joueur)
-			startShot({ kind = "impact", at = at, angle = 0 })
-		end
-		local s = shot
-		if s then
-			s.kind = "reveal"
-		end
 		local result = event.result
-		UI.showSuspense(event.suspense, result.rarity)
-		local wait = math.max(0, event.suspense - (Workspace:GetServerTimeNow() - event.startedAt))
+		Cinematics.setSpeed(0)
+		-- Roulette de capture sur le plateau de studio : le lanceur quitte le cratère des yeux, les
+		-- autres joueurs voient toujours la voiture sortir du sol (revealFx)
+		startShot({ kind = "reel", at = at, angle = 0 })
+		if stopReveal then
+			stopReveal()
+		end
+		stopReveal = CaptureReel.play(result, event.startedAt, event.suspense)
+		local wait = math.max(0, event.suspense + CaptureReel.presentTime(result.rarity) - (Workspace:GetServerTimeNow() - event.startedAt))
 		task.delay(wait, function()
 			if phase == "reveal" then
 				phase = "card"
@@ -223,12 +270,28 @@ Remotes.Hook.OnClientEvent:Connect(function(event)
 	elseif event.phase == "closed" or event.phase == "cancel" then
 		phase = "idle"
 		ThrowScene.closed()
+		Cinematics.setSpeed(0)
+		Cinematics.cancelThrow()
+		local wasReel = stopReveal ~= nil and CaptureReel.active()
+		if stopReveal then
+			stopReveal()
+			stopReveal = nil
+		end
 		flightInfo = nil
 		UI.hideRelease()
 		UI.hideSuspense()
 		UI.hideCard()
 		UI.showFlight(false)
-		endShot()
+		if wasReel then
+			-- on rend la caméra sous le volet de sortie de la roulette
+			task.delay(0.26, function()
+				if phase == "idle" then
+					endShot()
+				end
+			end)
+		else
+			endShot()
+		end
 	end
 end)
 
@@ -558,9 +621,20 @@ local function revealFx(v: Visual, owner: number, carId: string, at: Vector3, su
 	local charge, stopCharge = RevealFx.suspense(v.extras, at, rarity, suspense)
 	local aura: ((number, CFrame) -> ())? = nil
 	local revealAt = 0
+	-- Radar : une onde de néon au sol à chaque cran du compteur « 1 en N » (même horaire chez tous)
+	local level = if rarity then rarity.index else 1
+	local pulses = Cinematics.pulseTimes(level, suspense)
+	local pulseDone = 0
 	v.conn = RunService.RenderStepped:Connect(function()
 		local t = Workspace:GetServerTimeNow() - startedAt
 		local a = math.clamp(t / suspense, 0, 1)
+		while pulseDone < #pulses and t >= pulses[pulseDone + 1] and a < 1 do
+			pulseDone += 1
+			local k = pulseDone / (#pulses + 1)
+			local shade = RarityConfig.list[math.clamp(1 + math.floor((level - 1) * k + 0.5), 1, level)]
+			local ring = Cinematics.radarRing(fxFolder, at, shade.color, 20 + 3 * level)
+			table.insert(v.extras, ring)
+		end
 		if a < 1 then
 			-- La silhouette sort du cratère en tournant, le rayon change de couleur
 			local lift = 1 - (1 - a) ^ 3
@@ -580,7 +654,7 @@ local function revealFx(v: Visual, owner: number, carId: string, at: Vector3, su
 			end
 			revealAt = t
 			stopCharge()
-			aura = RevealFx.burst(v.extras, at, rarity, mine, UI, CameraController, car)
+			aura = RevealFx.burst(v.extras, at, rarity, mine and not CaptureReel.active(), UI, CameraController, car)
 		end
 		if revealed then
 			-- La voiture jaillit (petit rebond d'échelle par la hauteur) puis flotte en tournant

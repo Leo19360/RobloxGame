@@ -228,6 +228,31 @@ local function apply(p: Ambience.Preset, clock: number)
 	rays.Spread = p.raysSpread
 end
 
+-- Plateau de cinéma (roulette de capture) : pendant qu'il est ouvert, ses réglages remplacent ceux de
+-- l'heure du jour, appliqués à chaque image. Les champs absents gardent la valeur de l'ambiance.
+export type Stage = { [string]: any }
+local stage: Stage? = nil
+function AmbienceController.setStage(s: Stage?)
+	stage = s
+end
+
+local function applyStage(s: Stage)
+	Lighting.Ambient = s.ambient or Lighting.Ambient
+	Lighting.Brightness = s.brightness or Lighting.Brightness
+	Lighting.ExposureCompensation = s.exposure or Lighting.ExposureCompensation
+	atmosphere.Density = s.atmoDensity or atmosphere.Density
+	atmosphere.Haze = s.atmoHaze or atmosphere.Haze
+	atmosphere.Glare = s.atmoGlare or atmosphere.Glare
+	cc.Brightness = s.ccBrightness or cc.Brightness
+	cc.Contrast = s.ccContrast or cc.Contrast
+	cc.Saturation = s.ccSaturation or cc.Saturation
+	cc.TintColor = s.ccTint or cc.TintColor
+	bloom.Intensity = s.bloomIntensity or bloom.Intensity
+	bloom.Size = s.bloomSize or bloom.Size
+	bloom.Threshold = s.bloomThreshold or bloom.Threshold
+	rays.Intensity = s.raysIntensity or rays.Intensity
+end
+
 local UPDATE_EVERY = 1 / 15 -- l'heure avance lentement : 15 mises à jour par seconde suffisent
 local AREA_EVERY = 0.25
 local accum, areaAccum = UPDATE_EVERY, AREA_EVERY
@@ -267,6 +292,12 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 	end
 
+	if stage then
+		local clock = Ambience.clockAt(Workspace:GetServerTimeNow())
+		apply(Ambience.sample(clock), clock)
+		applyStage(stage)
+		return
+	end
 	if accum < UPDATE_EVERY then
 		return
 	end

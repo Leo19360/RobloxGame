@@ -15,6 +15,7 @@ local ZoneConfig = require(Shared.Config.ZoneConfig)
 local CarFactory = require(Shared.CarFactory)
 local Remotes = require(Shared.Remotes)
 
+local CarShowcase = require(script.Parent.CarShowcase)
 local Ui = require(script.Parent.Ui)
 local State = require(script.Parent.State)
 local Panel = require(script.Parent.Panel)
@@ -117,10 +118,6 @@ local empty = Ui.label({ Position = UDim2.fromOffset(0, 120), Size = UDim2.new(0
 ------------------------------------------------------------------ fiche de la voiture choisie (droite)
 local detail = Ui.panel({ Name = "Detail", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0, 276, 1, -50), BackgroundColor3 = Ui.PANEL, ZIndex = 42, Parent = body })
 local view = Ui.new("ViewportFrame", { Position = UDim2.fromOffset(8, 8), Size = UDim2.new(1, -16, 0, 140), BackgroundColor3 = Color3.fromRGB(22, 24, 32), BackgroundTransparency = 0.3, Ambient = Color3.fromRGB(150, 150, 165), LightColor = Color3.fromRGB(255, 245, 230), LightDirection = Vector3.new(-1, -1.2, -0.8), ZIndex = 43, Parent = detail }, { Ui.corner(10) }) :: ViewportFrame
-local camera = Instance.new("Camera")
-camera.FieldOfView = 30
-camera.Parent = view
-view.CurrentCamera = camera
 local dName = Ui.label({ Position = UDim2.fromOffset(10, 154), Size = UDim2.new(1, -20, 0, 28), Text = "Choisis une voiture", ZIndex = 43, Parent = detail })
 local dRarity = Ui.label({ Position = UDim2.fromOffset(10, 184), Size = UDim2.new(1, -20, 0, 18), Text = "", Font = Ui.BODY, ZIndex = 43, Parent = detail })
 local dInfo = Ui.label({ Position = UDim2.fromOffset(10, 206), Size = UDim2.new(1, -20, 0, 60), Text = "", Font = Ui.BODY, TextColor3 = Color3.fromRGB(210, 214, 228), TextWrapped = true, TextScaled = false, TextSize = 16, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 43, Parent = detail })
@@ -181,41 +178,15 @@ local function money(n: number): string
 	return Ui.formatMoney(n)
 end
 
-local shownModel: Model? = nil
-local shownCar: string? = nil
-local spin = 0
-local modelBase = CFrame.identity
+-- Vitrine animée de la voiture choisie (entrée, plaque tournante, reflet qui glisse : CarShowcase)
+local showcase = CarShowcase.new(view)
 local function showModel(carId: string?)
-	if carId == shownCar then
-		return
-	end
-	shownCar = carId
-	if shownModel then
-		shownModel:Destroy()
-		shownModel = nil
-	end
-	if not carId then
-		return
-	end
-	local model = CarFactory.build(carId, false, false)
-	local cf, size = model:GetBoundingBox()
-	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.Anchored = true
-		end
-	end
-	modelBase = CFrame.new(-cf.Position) * model:GetPivot().Rotation
-	model:PivotTo(modelBase)
-	model.Parent = view
-	shownModel = model
-	local dist = (math.max(size.X, size.Z) * 0.36) / math.tan(math.rad(15))
-	camera.CFrame = CFrame.lookAt(Vector3.new(0, dist * 0.35, dist), Vector3.zero)
+	showcase:show(carId)
 end
 
 RunService.RenderStepped:Connect(function(dt)
-	if shownModel and handle.isOpen() then
-		spin += dt * 0.6
-		shownModel:PivotTo(CFrame.Angles(0, spin, 0) * modelBase)
+	if handle.isOpen() then
+		showcase:step(dt)
 	end
 end)
 
