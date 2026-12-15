@@ -13,6 +13,7 @@ local GameConfig = {
 	MIN_PULL_TIME = 2.5,
 	MAX_PULL_TIME = 7,
 	COOLDOWN = 1,
+	WINDUP = 1.6, -- secondes de prise d'élan (le joueur fait tourner le crochet) entre le clic et le départ
 	AUTO_KEEP_AFTER = 25, -- secondes avant de garder automatiquement la voiture récupérée
 
 	-- Lancer en un clic : la jauge tourne en continu (heure du serveur). Le client envoie l'instant

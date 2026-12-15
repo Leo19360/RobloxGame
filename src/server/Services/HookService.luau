@@ -294,7 +294,8 @@ launch = function(player: Player, state: State, gauge: number)
 	local token = state.token
 
 	local at = Vector3.new(math.clamp(root.Position.X, -16, 16) + random:NextNumber(-6, 6), 0.4, WorldLayout.zOfDistance(distance))
-	local from = root.Position + Vector3.new(0, 1.5, 0)
+	-- Le crochet part de la main levée du joueur (fin de la prise d'élan)
+	local from = (root.CFrame * CFrame.new(1, 2.8, -1.2)).Position
 	local duration = math.clamp(distance / GameConfig.HOOK_SPEED, 0.8, 4.5)
 	local now = workspace:GetServerTimeNow()
 	local flight: Flight = { from = from, to = at, startedAt = now, duration = duration, distance = distance, range = range, released = state.auto, boost = nil }
@@ -323,6 +324,38 @@ launch = function(player: Player, state: State, gauge: number)
 		return
 	end
 	reveal(player, state, zone.index, HookService.luckFor(player), false)
+end
+
+-- Prise d'élan : le joueur fait tourner le crochet au-dessus de sa tête (vu par tous), puis le
+-- lance. La puissance est celle de l'instant du clic ; le vol part à la fin de l'élan.
+local function windup(player: Player, state: State, gauge: number)
+	state.phase = "busy"
+	state.lastLaunch = os.clock()
+	state.token += 1
+	local token = state.token
+	local profile = PlayerDataService.get(player)
+	player:SetAttribute("Hook", profile and profile.hook or nil) -- les autres clients dessinent ce crochet
+	local duration = GameConfig.WINDUP
+	-- Studio seulement : Workspace.ThrowTestWindup allonge l'élan pour les captures
+	local test = workspace:GetAttribute("ThrowTestWindup")
+	if game:GetService("RunService"):IsStudio() and type(test) == "number" then
+		duration = test
+	end
+	local now = workspace:GetServerTimeNow()
+	Remotes.Hook:FireClient(player, { phase = "windup", startedAt = now, duration = duration })
+	Remotes.HookFx:FireAllClients({ phase = "windup", owner = player.UserId, startedAt = now, duration = duration })
+	task.wait(duration)
+	if token ~= state.token or not player.Parent then
+		return
+	end
+	if not rootOf(player) then
+		-- Mort pendant l'élan : rien n'est lancé
+		state.phase = "idle"
+		Remotes.Hook:FireClient(player, { phase = "cancel" })
+		Remotes.HookFx:FireAllClients({ phase = "cancel", owner = player.UserId })
+		return
+	end
+	launch(player, state, gauge)
 end
 
 ------------------------------------------------------------------ Décrochage & Boost
@@ -399,7 +432,7 @@ function HookService.init()
 		if t > now + 0.05 or now - t > GameConfig.CLICK_TOLERANCE then
 			t = now
 		end
-		task.spawn(launch, player, state, WorldLayout.gauge(t))
+		task.spawn(windup, player, state, WorldLayout.gauge(t))
 	end)
 
 	Remotes.Decide.OnServerEvent:Connect(function(player, choice)

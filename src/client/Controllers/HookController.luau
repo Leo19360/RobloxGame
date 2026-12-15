@@ -26,12 +26,13 @@ local Remotes = require(Shared.Remotes)
 local UI = require(script.Parent.UIController)
 local Sfx = require(script.Parent.Sfx)
 local CameraController = require(script.Parent.CameraController)
+local ThrowScene = require(script.Parent.ThrowScene)
 
 local player = Players.LocalPlayer
 
 local HookController = {}
 
--- idle | flying | impact | reveal | card
+-- idle | windup | flying | impact | reveal | card
 local phase = "idle"
 local lastClick = 0
 
@@ -89,13 +90,16 @@ local function click()
 	if phase ~= "idle" or not inLaunchZone() or player:GetAttribute("AutoLaunch") == true then
 		return
 	end
+	-- Cinématique d'arrivée en cours : le clic la passe
+	if not ThrowScene.isReady() then
+		ThrowScene.skip()
+		return
+	end
 	if os.clock() - lastClick < GameConfig.COOLDOWN then
 		return
 	end
 	lastClick = os.clock()
 	Remotes.Launch:FireServer("click", Workspace:GetServerTimeNow())
-	Sfx.play("throw")
-	CameraController.kick()
 end
 
 UI.launchButton.Activated:Connect(click)
@@ -161,8 +165,12 @@ end)
 
 ------------------------------------------------------------------ étapes du lancer du joueur
 Remotes.Hook.OnClientEvent:Connect(function(event)
-	if event.phase == "flying" then
+	if event.phase == "windup" then
+		phase = "windup"
+		ThrowScene.windup(event.startedAt, event.duration)
+	elseif event.phase == "flying" then
 		phase = "flying"
+		ThrowScene.flying()
 		UI.hideCard()
 		UI.showFlight(true)
 		UI.setFlight(0, nil)
@@ -208,6 +216,7 @@ Remotes.Hook.OnClientEvent:Connect(function(event)
 		end)
 	elseif event.phase == "closed" or event.phase == "cancel" then
 		phase = "idle"
+		ThrowScene.closed()
 		flightInfo = nil
 		UI.hideRelease()
 		UI.hideSuspense()
@@ -238,7 +247,8 @@ RunService.RenderStepped:Connect(function()
 	local r = root()
 	local inZone = r ~= nil and WorldLayout.inLaunchZone(r.Position)
 	local auto = player:GetAttribute("AutoLaunch") == true
-	local ready = inZone and phase == "idle"
+	ThrowScene.update(inZone and not auto, phase)
+	local ready = inZone and phase == "idle" and (auto or ThrowScene.isReady())
 	local f = flightInfo
 	if f and not f.released and phase == "flying" then
 		local a = (Workspace:GetServerTimeNow() - f.startedAt) / f.duration
@@ -250,7 +260,8 @@ RunService.RenderStepped:Connect(function()
 			playBoostSound("miss", false)
 		end
 	end
-	UI.autoButton.Visible = inZone or auto
+	local scene = ThrowScene.isCinematic()
+	UI.autoButton.Visible = (inZone or auto) and not scene
 	local canRelease = f ~= nil and not f.released and phase == "flying"
 	UI.launchButton.Visible = (ready and not auto or canRelease) and UserInputService.TouchEnabled
 	UI.launchButton.Text = if canRelease then "DÉCROCHE !" else "LANCER"
@@ -270,7 +281,7 @@ RunService.RenderStepped:Connect(function()
 		UI.setCallout("")
 		UI.setHint(if phase == "card" then "Garde-la pour ta base, vends-la ou relance" else "")
 	end
-	if phase == "idle" and r then
+	if phase == "idle" and r and not scene then
 		local text, color = locationText(r)
 		UI.setZone(text, color)
 	end
