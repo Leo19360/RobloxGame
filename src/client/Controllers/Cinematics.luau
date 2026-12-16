@@ -3,8 +3,8 @@
 -- léo, adaptées au thème des voitures). Purement visuel ; tout est calé sur l'heure du serveur.
 --
 --   throwCard   pendant l'élan : le multiplicateur de chance défile comme une machine à sous puis
---               s'arrête sur le palier du joueur ; aux paliers hauts, carte plein écran « LANCER NITRO »
---               (rayons, bandes à damier, titre tapé lettre par lettre, chance qui compte).
+--               s'arrête sur le palier du joueur. La carte plein écran « LANCER NITRO » des paliers
+--               hauts est désactivée (THROW_CARD).
 --   impactFrame au départ du crochet : 2 images de contraste extrême avec des traits noirs, flash,
 --               coup de champ de vision.
 --   setSpeed    pendant le vol : lignes de vitesse sur les bords de l'écran (intensité 0..1).
@@ -37,6 +37,10 @@ local C = Color3.fromRGB
 local WHITE = Color3.new(1, 1, 1)
 local BLACK = Color3.new(0, 0, 0)
 local RAINBOW = { C(255, 70, 70), C(255, 170, 40), C(255, 240, 60), C(70, 230, 110), C(60, 170, 255), C(170, 90, 255) }
+
+-- Carte plein écran « LANCER NITRO / SUPERSONIQUE / HYPERDRIVE » pendant l'élan : retirée à la demande
+-- de léo (16/12/2026), elle cachait le lancer. Le multiplicateur de chance en haut de l'écran reste.
+local THROW_CARD = false
 
 -- Noms des lancers selon le palier de la jauge (0..20)
 local RANKS = {
@@ -174,7 +178,7 @@ function Cinematics.throwCard(tier: number, luck: number, startedAt: number, dur
 	local title: TextLabel? = nil
 	local luckLabel: TextLabel? = nil
 	local rays: Frame? = nil
-	if rank.card then
+	if THROW_CARD and rank.card then
 		local c = Ui.new("Frame", { Name = "Card", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Ui.tint(rank.color, 0.22), BackgroundTransparency = 1, BorderSizePixel = 0, Parent = group }) :: Frame
 		card = c
 		local r = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = c }) :: Frame

@@ -23,6 +23,9 @@ local Ambience = require(Shared.Config.Ambience)
 local CarFactory = require(Shared.CarFactory)
 local Remotes = require(Shared.Remotes)
 local ThrowMotion = require(Shared.Config.ThrowMotion)
+local ShowMotion = require(Shared.Config.ShowMotion)
+local ShowKit = require(Shared.ShowKit)
+local HookConfig = require(Shared.Config.HookConfig)
 
 local UI = require(script.Parent.UIController)
 local Sfx = require(script.Parent.Sfx)
@@ -32,6 +35,14 @@ local HookRope = require(script.Parent.HookRope)
 local RevealFx = require(script.Parent.RevealFx)
 local Cinematics = require(script.Parent.Cinematics)
 local CaptureReel = require(script.Parent.CaptureReel)
+local HookArt = require(script.Parent.HookArt)
+local State = require(script.Parent.State)
+
+local curve = ShowKit.curve
+local FLIGHT = ShowMotion.flight
+local SLAM = ShowMotion.slam
+local SLAM_TIME = 1.2 -- durée (s) des courbes d'impact
+local BASE_FOV = 70
 
 local luckText: string? = nil -- chance du lancer en cours (jauge), affichée pendant le vol et la révélation
 
@@ -116,7 +127,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 end)
 
 ------------------------------------------------------------------ caméra cinématique
-type Shot = { kind: string, from: Vector3?, to: Vector3?, duration: number?, startedAt: number?, at: Vector3?, angle: number, cine: boolean?, angle0: number?, zone: number?, prev: Vector3?, color: Color3? }
+type Shot = { kind: string, from: Vector3?, to: Vector3?, duration: number?, startedAt: number?, at: Vector3?, angle: number, cine: boolean?, angle0: number?, zone: number?, prev: Vector3?, color: Color3?, boosted: boolean?, kickAt: number?, born: number? }
 local shot: Shot? = nil
 local stopReveal: (() -> ())? = nil
 
@@ -135,8 +146,14 @@ local function endShot()
 	if humanoid then
 		camera.CameraSubject = humanoid
 	end
+	if math.abs(camera.FieldOfView - BASE_FOV) > 0.5 then
+		TweenService:Create(camera, TweenInfo.new(0.2), { FieldOfView = BASE_FOV }):Play()
+	end
 	UI.setCinematic(false)
 end
+
+local camRay = RaycastParams.new()
+camRay.FilterType = Enum.RaycastFilterType.Exclude
 
 RunService:BindToRenderStep("HookCinematic", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local s = shot
@@ -146,12 +163,36 @@ RunService:BindToRenderStep("HookCinematic", Enum.RenderPriority.Camera.Value + 
 	local camera = Workspace.CurrentCamera
 	local target: CFrame
 	if s.kind == "flight" and s.from and s.to and s.duration and s.startedAt then
+		-- Vol du crochet, cadré par les courbes Blender ShowMotion.flight : la caméra part du flanc, collée
+		-- au crochet, passe derrière en reculant, puis plonge sur la voiture visée.
 		local a = math.clamp((Workspace:GetServerTimeNow() - s.startedAt) / s.duration, 0, 1)
+		-- après un décrochage, la trajectoire repart de 0 : on reprend les courbes derrière le crochet
+		local ca = if s.boosted then 0.27 + 0.73 * a else a
 		local p = hookPosition(s.from, s.to, a)
 		local ahead = hookPosition(s.from, s.to, math.min(1, a + 0.05))
 		local dir = ahead - p
 		dir = if dir.Magnitude > 0.01 then dir.Unit else Vector3.new(0, 0, -1)
-		target = CFrame.lookAt(p - dir * 26 + Vector3.new(0, 9, 0), p + dir * 20)
+		local flat = Vector3.new(dir.X, 0, dir.Z)
+		flat = if flat.Magnitude > 0.01 then flat.Unit else Vector3.new(0, 0, -1)
+		local right = flat:Cross(Vector3.yAxis)
+		local side = curve(FLIGHT.side, ca) * math.pi * 2
+		local dist = 9 + 19 * curve(FLIGHT.dist, ca)
+		local height = 1.5 + 8.5 * curve(FLIGHT.height, ca)
+		local offset = (right * math.sin(side) - flat * math.cos(side)) * dist + Vector3.new(0, height, 0)
+		-- un mur entre le crochet et la caméra (ruelle du départ) : on la rapproche
+		local ignore: { Instance } = {}
+		for _, inst in { Workspace:FindFirstChild("HookVisuals"), Workspace:FindFirstChild("ThrowScene"), player.Character } do
+			table.insert(ignore, inst)
+		end
+		camRay.FilterDescendantsInstances = ignore
+		local hit = Workspace:Raycast(p, offset, camRay)
+		if hit then
+			offset *= math.max(0.25, (hit.Position - p).Magnitude / offset.Magnitude - 0.08)
+		end
+		local pos = p + offset
+		pos = Vector3.new(pos.X, math.max(pos.Y, math.min(s.from.Y, s.to.Y) + 2), pos.Z)
+		local look = (p + dir * 12):Lerp(s.to + Vector3.new(0, 2, 0), curve(FLIGHT.aim, ca))
+		target = CFrame.lookAt(pos, look) * CFrame.Angles(0, 0, math.rad(curve(FLIGHT.tilt, ca) * 7))
 		local d = math.max(0, WorldLayout.distanceOf(p.Z))
 		local zone = ZoneConfig.atDistance(d)
 		UI.setFlight(d, zone and zone.index)
@@ -168,6 +209,9 @@ RunService:BindToRenderStep("HookCinematic", Enum.RenderPriority.Camera.Value + 
 			s.zone = zone.index
 		end
 		camera.CFrame = camera.CFrame:Lerp(target, math.min(1, dt * 10))
+		-- champ : s'ouvre avec la vitesse, se resserre sur la cible ; coup de zoom à chaque décrochage
+		local kick = if s.kickAt then 7 * math.exp(-(os.clock() - s.kickAt) * 4) else 0
+		camera.FieldOfView = BASE_FOV + 13 * curve(FLIGHT.fov, ca) + kick
 		return
 	end
 	local at = s.at or Vector3.zero
@@ -200,6 +244,15 @@ RunService:BindToRenderStep("HookCinematic", Enum.RenderPriority.Camera.Value + 
 	local speed = if s.kind == "impact" then 0.5 else 0.25
 	local radius = if s.kind == "impact" then 26 else 28
 	local height = if s.kind == "impact" then 10 else 9
+	local fov = BASE_FOV
+	if s.kind == "impact" and s.born then
+		-- coup de caméra à l'impact (courbe Blender slam.punch) : on fonce sur la voiture, puis on recule
+		local punch = curve(SLAM.punch, (os.clock() - s.born) / SLAM_TIME)
+		radius -= 8 * punch
+		height -= 3 * punch
+		fov += 9 * punch
+	end
+	camera.FieldOfView += (fov - camera.FieldOfView) * math.min(1, dt * 12)
 	s.angle += dt * speed
 	-- Pendant la révélation on vise sous la voiture : elle reste au-dessus de la carte
 	local aim = if s.kind == "reveal" then at + Vector3.new(0, -2, 0) else at + Vector3.new(0, 4, 0)
@@ -243,6 +296,8 @@ Remotes.Hook.OnClientEvent:Connect(function(event)
 		if event.to and s and s.kind == "flight" then
 			-- Le crochet repart plus loin : la caméra suit la nouvelle trajectoire
 			s.from, s.to, s.duration, s.startedAt = event.from, event.to, event.duration, event.startedAt
+			s.boosted = true
+			s.kickAt = os.clock()
 		end
 	elseif event.phase == "reveal" then
 		phase = "reveal"
@@ -356,7 +411,7 @@ end)
 
 ------------------------------------------------------------------ effets visibles par tous
 type Path = { from: Vector3, to: Vector3, startedAt: number, duration: number }
-type Visual = { hook: Model?, a0: Attachment?, beam: Beam?, conn: RBXScriptConnection?, extras: { Instance }, path: Path?, target: Model?, targetCF: CFrame?, targetTop: number?, liftY: number? }
+type Visual = { hook: Model?, a0: Attachment?, beam: Beam?, conn: RBXScriptConnection?, extras: { Instance }, path: Path?, target: Model?, targetCF: CFrame?, targetTop: number?, liftY: number?, hookDrop: number?, art: boolean?, nextRing: number? }
 local visuals: { [number]: Visual } = {}
 local fxFolder = Instance.new("Folder")
 fxFolder.Name = "HookVisuals"
@@ -367,7 +422,7 @@ local function getVisual(owner: number): Visual
 	if existing then
 		return existing
 	end
-	local v: Visual = { hook = nil, a0 = nil, beam = nil, conn = nil, extras = {}, path = nil, target = nil, targetCF = nil, targetTop = nil, liftY = nil }
+	local v: Visual = { hook = nil, a0 = nil, beam = nil, conn = nil, extras = {}, path = nil, target = nil, targetCF = nil, targetTop = nil, liftY = nil, hookDrop = nil, art = nil, nextRing = nil }
 	visuals[owner] = v
 	return v
 end
@@ -451,6 +506,62 @@ local function makeHook(): (Model, Attachment)
 	return model, att
 end
 
+-- Le lanceur voit voler son vrai crochet (celui qu'il a équipé, modèle de HookArt) ; pour les autres
+-- joueurs, dont on ne connaît pas le crochet, le grappin générique ci-dessus.
+local ART_SCALE = 1.8
+local ART_LENGTH = 3.49 -- de l'oeil à la pointe, à l'échelle 1
+local function makeArtHook(hookId: string): (Model?, Attachment?)
+	local ok, model = pcall(HookArt.build, hookId)
+	if not ok or not model then
+		return nil, nil
+	end
+	local host = model.PrimaryPart or model:FindFirstChildWhichIsA("BasePart", true)
+	if not host then
+		model:Destroy()
+		return nil, nil
+	end
+	model.Name = "Hook"
+	model:ScaleTo(ART_SCALE)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			d.CastShadow = false
+		end
+	end
+	local hook = HookConfig.byId[hookId] or HookConfig.byId[HookConfig.DEFAULT]
+	local pivot = model:GetPivot()
+	local function attach(name: string, offset: Vector3): Attachment
+		local a = Instance.new("Attachment")
+		a.Name = name
+		a.Parent = host
+		a.WorldCFrame = pivot * CFrame.new(offset)
+		return a
+	end
+	local cable = attach("CableEnd", Vector3.zero)
+	local t0 = attach("Trail0", Vector3.new(0.9, -ART_LENGTH * ART_SCALE * 0.6, 0))
+	local t1 = attach("Trail1", Vector3.new(-0.9, -ART_LENGTH * ART_SCALE * 0.6, 0))
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = t0
+	trail.Attachment1 = t1
+	trail.Lifetime = 0.55
+	trail.LightEmission = 1
+	trail.FaceCamera = true
+	trail.Color = ColorSequence.new(Color3.new(1, 1, 1):Lerp(hook.color, 0.35), hook.color)
+	trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) })
+	trail.WidthScale = NumberSequence.new(1, 0.2)
+	trail.Parent = host
+	local light = Instance.new("PointLight")
+	light.Color = Color3.new(1, 1, 1):Lerp(hook.color, 0.5)
+	light.Range = 16
+	light.Brightness = 1.4
+	light.Parent = host
+	model.Parent = fxFolder
+	return model, cable
+end
+
 local function cableStart(owner: number): Attachment?
 	local p = Players:GetPlayerByUserId(owner)
 	local character = p and p.Character
@@ -464,7 +575,84 @@ local function cableStart(owner: number): Attachment?
 	return a
 end
 
+-- Anneau de vitesse laissé par le crochet en vol (pièce Scan_Ring du kit Blender), face à la trajectoire
+local function speedRing(at: Vector3, dir: Vector3, color: Color3)
+	local ring = ShowKit.piece("Scan_Ring", fxFolder, { Material = Enum.Material.Neon, Color = color, Transparency = 0.15 })
+	if not ring then
+		return
+	end
+	local cf = CFrame.lookAt(at, at + dir) * CFrame.Angles(math.rad(90), 0, 0)
+	ShowKit.place(ring, "Scan_Ring", cf, Vector3.new(1.4, 5, 1.4))
+	TweenService:Create(ring, TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = Vector3.new(2.07 * 6.5, 0.12, 2.07 * 6.5), Transparency = 1 }):Play()
+	task.delay(0.55, function()
+		ring:Destroy()
+	end)
+end
+
+-- Impact modélisé et animé dans Blender (ShowKit : fissure, gravats, anneau ; ShowMotion.slam) :
+-- le sol se fend sous la voiture, une onde part au ras du sol, des gravats sont projetés.
+local function slamFx(at: Vector3)
+	if not ShowKit.ready() then
+		return
+	end
+	local ground = CFrame.new(at + Vector3.new(0, 0.06, 0)) * CFrame.Angles(0, math.random() * math.pi * 2, 0)
+	local crack = ShowKit.piece("Crack", fxFolder, { Color = Color3.fromRGB(14, 12, 12) })
+	local ember = ShowKit.piece("Crack", fxFolder, { Color = Color3.fromRGB(255, 150, 50), Material = Enum.Material.Neon })
+	local wave = ShowKit.piece("Scan_Ring", fxFolder, { Color = Color3.fromRGB(255, 236, 190), Material = Enum.Material.Neon })
+	local chunks = {}
+	local count = if ShowKit.ready() then 9 else 0
+	for i = 1, count do
+		local piece = ShowKit.piece("Debris_" .. ((i % 3) + 1), fxFolder, { Color = Color3.fromRGB(74, 70, 66):Lerp(Color3.fromRGB(40, 38, 40), math.random()), Material = Enum.Material.Slate })
+		if piece then
+			local ang = (i / count) * math.pi * 2 + math.random() * 0.5
+			table.insert(chunks, { p = piece, name = "Debris_" .. ((i % 3) + 1), dir = Vector3.new(math.cos(ang), 0, math.sin(ang)), reach = 6 + math.random() * 9, high = 3 + math.random() * 5, size = 0.35 + math.random() * 0.55, spin = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 14 })
+		end
+	end
+	local born = os.clock()
+	local conn: RBXScriptConnection
+	conn = RunService.RenderStepped:Connect(function()
+		local life = os.clock() - born
+		local u = life / SLAM_TIME
+		if u >= 1.6 then
+			conn:Disconnect()
+			for _, inst in { crack :: Instance?, ember, wave } do
+				if inst then
+					inst:Destroy()
+				end
+			end
+			for _, c in chunks do
+				c.p:Destroy()
+			end
+			return
+		end
+		local spread = curve(SLAM.crack, u)
+		local fade = curve(SLAM.fade, u)
+		if crack then
+			ShowKit.place(crack, "Crack", ground, Vector3.new(13 * spread + 0.1, 1, 13 * spread + 0.1))
+			crack.Transparency = math.clamp((u - 1) / 0.6, 0, 1)
+		end
+		if ember then
+			-- braise au fond de la fissure : s'éteint vite
+			ShowKit.place(ember, "Crack", ground * CFrame.new(0, 0.02, 0), Vector3.new(12.4 * spread + 0.1, 1, 12.4 * spread + 0.1))
+			ember.Transparency = math.clamp(0.15 + u * 3.4 + fade, 0, 1)
+		end
+		if wave then
+			local r = 2 + 26 * curve(SLAM.wave, u)
+			ShowKit.place(wave, "Scan_Ring", CFrame.new(at + Vector3.new(0, 0.35, 0)), Vector3.new(r, 5, r))
+			wave.Transparency = math.clamp(0.1 + curve(SLAM.wave, u) * 0.9, 0, 1)
+		end
+		local throw, arc = curve(SLAM.throw, u), curve(SLAM.arc, u)
+		for _, c in chunks do
+			local pos = at + c.dir * (1.5 + c.reach * throw) + Vector3.new(0, 0.3 + c.high * arc, 0)
+			local turn = c.spin * life * (1 - throw * 0.7)
+			ShowKit.place(c.p, c.name, CFrame.new(pos) * CFrame.Angles(turn.X, turn.Y, turn.Z), c.size)
+			c.p.Transparency = math.clamp((u - 1) / 0.6, 0, 1)
+		end
+	end)
+end
+
 local function impactFx(v: Visual, at: Vector3, mine: boolean)
+	slamFx(at)
 	-- Explosion visuelle (sans dégâts), onde de choc, poussière et cratère
 	local boom = Instance.new("Explosion")
 	boom.Position = at
@@ -576,13 +764,15 @@ local function liftTarget(v: Visual, duration: number)
 	end
 	v.conn = RunService.RenderStepped:Connect(function()
 		local u = (os.clock() - started) / duration
-		local h = sample(L.h, u) * LIFT_HEIGHT
+		-- la voiture encaisse le choc (courbe Blender slam.hit : elle s'écrase puis rebondit), puis décolle
+		local hit = curve(SLAM.hit, (os.clock() - started) / SLAM_TIME)
+		local h = sample(L.h, u) * LIFT_HEIGHT - 0.5 * hit
 		local top2 = p + Vector3.new(0, h, 0)
 		local car = CFrame.new(top2) * CFrame.Angles(math.rad(sample(L.tilt, u) * 9), 0, math.rad(sample(L.sway, u) * 11)) * rel
 		m:PivotTo(car)
 		v.liftY = car.Y
 		if v.hook then
-			v.hook:PivotTo(CFrame.new(top2 + Vector3.new(0, 1.3, 0)))
+			v.hook:PivotTo(CFrame.new(top2 + Vector3.new(0, v.hookDrop or 1.3, 0)))
 		end
 	end)
 end
@@ -728,8 +918,22 @@ Remotes.HookFx.OnClientEvent:Connect(function(event)
 	if event.phase == "throw" then
 		clear(owner)
 		local v = getVisual(owner)
-		local hook, a1 = makeHook()
+		local mine = owner == player.UserId
+		local hook: Model, a1: Attachment
+		local artHook, artCable = nil, nil
+		if mine then
+			local data = State.data
+			artHook, artCable = makeArtHook((data and data.hook) or HookConfig.DEFAULT)
+		end
+		if artHook and artCable then
+			hook, a1 = artHook, artCable
+			v.art = true
+			v.hookDrop = ART_LENGTH * ART_SCALE - 0.5
+		else
+			hook, a1 = makeHook()
+		end
 		v.hook = hook
+		v.nextRing = 0.1
 		local a0 = cableStart(owner)
 		if a0 then
 			v.a0 = a0
@@ -751,7 +955,14 @@ Remotes.HookFx.OnClientEvent:Connect(function(event)
 			local p = hookPosition(path.from, path.to, a)
 			local ahead = hookPosition(path.from, path.to, math.min(1, a + 0.02))
 			if (ahead - p).Magnitude > 0.01 then
-				hook:PivotTo(CFrame.lookAt(p, ahead) * CFrame.Angles(math.rad(-90), 0, 0))
+				-- vrille du crochet (courbe Blender flight.roll) : lancé fort, il se stabilise pointe en avant
+				local roll = CFrame.Angles(0, curve(FLIGHT.roll, a) * math.pi * 2, 0)
+				hook:PivotTo(CFrame.lookAt(p, ahead) * CFrame.Angles(math.rad(if v.art then 90 else -90), 0, 0) * roll)
+				-- anneaux de vitesse semés le long du vol
+				if v.nextRing and a >= v.nextRing and a < 0.93 then
+					v.nextRing = a + 0.09
+					speedRing(p, (ahead - p).Unit, if mine then Color3.fromRGB(255, 236, 190) else Color3.fromRGB(200, 215, 255))
+				end
 			end
 			if v.beam then
 				v.beam.CurveSize0 = (1 - a) * 6
@@ -763,6 +974,7 @@ Remotes.HookFx.OnClientEvent:Connect(function(event)
 		if v and v.path then
 			v.path = { from = event.from, to = event.to, startedAt = event.startedAt, duration = event.duration }
 			makeTarget(v, event.to) -- le crochet repart plus loin : une autre voiture l'attend là-bas
+			v.nextRing = 0.04
 		end
 		if v then
 			boostFx(v, event.quality, event.from, owner == player.UserId)
@@ -778,7 +990,7 @@ Remotes.HookFx.OnClientEvent:Connect(function(event)
 			makeTarget(v, at)
 		end
 		if v.hook then
-			v.hook:PivotTo(CFrame.new(Vector3.new(at.X, v.targetTop or at.Y + 4, at.Z) + Vector3.new(0, 1.3, 0)))
+			v.hook:PivotTo(CFrame.new(Vector3.new(at.X, v.targetTop or at.Y + 4, at.Z) + Vector3.new(0, v.hookDrop or 1.3, 0)))
 		end
 		impactFx(v, at, owner == player.UserId)
 		liftTarget(v, (event.lift :: number?) or 1.5)
@@ -788,7 +1000,7 @@ Remotes.HookFx.OnClientEvent:Connect(function(event)
 			flightInfo = nil
 			UI.hideRelease()
 			UI.showFlight(false)
-			startShot({ kind = "impact", at = at + Vector3.new(0, 4, 0), angle = 0 })
+			startShot({ kind = "impact", at = at + Vector3.new(0, 4, 0), angle = 0, born = os.clock() })
 		end
 	elseif event.phase == "reveal" then
 		local v = getVisual(owner)
