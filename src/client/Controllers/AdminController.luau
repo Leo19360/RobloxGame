@@ -295,7 +295,7 @@ local function start()
 	local main = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(200, 0), Size = UDim2.new(1, -200, 1, 0), Parent = window }) :: Frame
 	local pageTitle = new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(24, 18), Size = UDim2.new(1, -100, 0, 28), Text = "", TextSize = 24, FontFace = HEAVY, TextColor3 = TEXT, TextXAlignment = Enum.TextXAlignment.Left, Parent = main }) :: TextLabel
 	local pageSub = new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(24, 46), Size = UDim2.new(1, -100, 0, 18), Text = "", TextSize = 13, FontFace = MEDIUM, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, Parent = main }) :: TextLabel
-	local closeBtn = new("TextButton", { AutoButtonColor = true, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 18), Size = UDim2.fromOffset(38, 38), BackgroundColor3 = FIELD, Text = "✕", TextSize = 18, FontFace = BOLD, TextColor3 = TEXT, Parent = main }, { corner(10) }) :: TextButton
+	local closeBtn = new("TextButton", { AutoButtonColor = true, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 18), Size = UDim2.fromOffset(38, 38), BackgroundColor3 = FIELD, Text = "X", TextSize = 18, FontFace = BOLD, TextColor3 = TEXT, Parent = main }, { corner(10) }) :: TextButton
 	local content = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(24, 80), Size = UDim2.new(1, -36, 1, -92), ClipsDescendants = true, Parent = main }) :: Frame
 
 	------------------------------------------------------------------ ouverture
@@ -512,7 +512,9 @@ local function start()
 					end
 				end, 30)
 			end
-			local box = input(r, "Montant", 110)
+			local r2 = row(give)
+			label(r2, "", 14, TEXT, BOLD, UDim.new(0, 90), 30)
+			local box = input(r2, "Montant libre", 140)
 			local function value(): number?
 				local v = tonumber((box.Text:gsub("[%s_]", "")))
 				if not v then
@@ -520,7 +522,7 @@ local function start()
 				end
 				return v
 			end
-			button(r, "Donner", GREY, 74, function()
+			button(r2, "Donner", GREY, 74, function()
 				local v = value()
 				local args = v and targetArgs({ value = v, mode = "add" })
 				if args then
@@ -528,7 +530,7 @@ local function start()
 					refreshDetail()
 				end
 			end, 30)
-			button(r, "Fixer", GREY, 60, function()
+			button(r2, "Fixer", GREY, 60, function()
 				local v = value()
 				local args = v and targetArgs({ value = v, mode = "set" })
 				if args then
@@ -550,7 +552,7 @@ local function start()
 			call("completeIndex", targetArgs())
 			refreshDetail()
 		end))
-		table.insert(soloOnly, button(carRow, "🪝  Tous les crochets", BLUE, 165, function()
+		table.insert(soloOnly, button(carRow, "🎣  Tous les crochets", BLUE, 165, function()
 			call("giveHook", targetArgs({ hookId = "all" }))
 			refreshDetail()
 		end))

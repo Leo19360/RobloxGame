@@ -658,6 +658,7 @@ actions.tpZone = function(admin, args)
 		return false, "Zone ou personnage introuvable"
 	end
 	local zone = ZoneConfig.list[math.floor(index)]
+	admin:SetAttribute("AdminZonePass", true) -- les murs des zones verrouillées ne le renvoient pas en arrière
 	local z = WorldLayout.zOfDistance(zone.from + 30);
 	(admin.Character :: Model):PivotTo(CFrame.new(0, 12, z) * CFrame.Angles(0, math.pi, 0))
 	return true, "Zone " .. zone.index .. " : " .. zone.name
@@ -669,11 +670,13 @@ actions.tpBase = function(admin, args)
 	if type(index) ~= "number" or not rootOf(admin) then
 		return false, "Base introuvable"
 	end
+	admin:SetAttribute("AdminZonePass", nil);
 	(admin.Character :: Model):PivotTo(WorldLayout.baseCFrame(index) * CFrame.new(0, 6, 0))
 	return true, "Base de " .. target.Name
 end
 
 actions.tpSpawn = function(admin, _args)
+	admin:SetAttribute("AdminZonePass", nil);
 	admin:LoadCharacter()
 	return true, "Retour au départ"
 end

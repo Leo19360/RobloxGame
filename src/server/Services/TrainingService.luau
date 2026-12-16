@@ -260,7 +260,8 @@ end
 local function guardZones(player: Player, now: number)
 	local profile = PlayerDataService.get(player)
 	local root = rootOf(player)
-	if not profile or not root then
+	-- un admin téléporté vers une zone par le panneau (AdminService.tpZone) passe les murs
+	if not profile or not root or player:GetAttribute("AdminZonePass") then
 		return
 	end
 	local locked = ZoneConfig.unlockedFor(profile.force) + 1

@@ -1,5 +1,5 @@
 --!strict
--- Boosts du serveur lancés depuis le panneau admin (AdminService) : une pastille par boost actif en haut
+-- Boosts du serveur lancés depuis le panneau admin (AdminService) : une pastille par boost actif en haut à droite
 -- de l'écran, avec le multiplicateur et le temps restant. Lit les attributs du Workspace (répliqués).
 
 local Players = game:GetService("Players")
@@ -17,8 +17,8 @@ local BOOSTS = {
 }
 
 local gui: ScreenGui = Ui.new("ScreenGui", { Name = "ServerBoostHud", ResetOnSpawn = false, DisplayOrder = 6, Parent = Players.LocalPlayer:WaitForChild("PlayerGui") })
-local bar = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Parent = gui }) :: Frame
-Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = bar })
+local bar = Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 6), Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Parent = gui }) :: Frame
+Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = bar })
 
 local pills: { [string]: TextLabel } = {}
 for i, b in BOOSTS do
