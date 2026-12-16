@@ -44,6 +44,9 @@ local GameConfig = {
 	-- dépasser (les zones restent verrouillées par la Force). Fenêtres en secondes, de part
 	-- et d'autre du sommet. Le serveur seul calcule la qualité et le bonus.
 	BOOST = {
+		-- Décrochage pendant le vol (barre « Clique au sommet » en bas de l'écran) : retiré à la demande
+		-- de léo le 16/12/2026. Le serveur refuse le clic et le client n'affiche plus la barre.
+		ENABLED = false,
 		APEX = 0.5,
 		TIERS = {
 			{ id = "perfect", name = "PARFAIT !", window = 0.06, bonus = 0.2, color = Color3.fromRGB(255, 210, 60) },

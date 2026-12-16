@@ -318,10 +318,10 @@ launch = function(player: Player, state: State, gauge: number)
 	local from = (root.CFrame * CFrame.new(1, 2.8, -1.2)).Position
 	local duration = math.clamp(distance / GameConfig.HOOK_SPEED, 0.8, 4.5)
 	local now = workspace:GetServerTimeNow()
-	local flight: Flight = { from = from, to = at, startedAt = now, duration = duration, distance = distance, range = range, released = state.auto, boost = nil }
+	local flight: Flight = { from = from, to = at, startedAt = now, duration = duration, distance = distance, range = range, released = state.auto or not GameConfig.BOOST.ENABLED, boost = nil }
 	state.flight = flight
 	local startZone = ZoneConfig.atDistance(distance) or ZoneConfig.list[1]
-	Remotes.Hook:FireClient(player, { phase = "flying", zone = startZone.index, distance = math.floor(distance), from = from, to = at, duration = duration, startedAt = now, gauge = gauge, tier = tier, luck = state.gaugeLuck, canRelease = not state.auto })
+	Remotes.Hook:FireClient(player, { phase = "flying", zone = startZone.index, distance = math.floor(distance), from = from, to = at, duration = duration, startedAt = now, gauge = gauge, tier = tier, luck = state.gaugeLuck, canRelease = not state.auto and GameConfig.BOOST.ENABLED })
 	Remotes.HookFx:FireAllClients({ phase = "throw", owner = player.UserId, from = from, to = at, duration = duration, startedAt = now })
 	-- Attend la fin du vol ; un Décrochage peut la repousser (flight est alors modifié)
 	while true do
