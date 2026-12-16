@@ -23,6 +23,10 @@ local GameConfig = {
 	CLICK_TOLERANCE = 0.3, -- secondes
 	SUSPENSE_TIME = 3.4, -- durée de la roulette de capture avant l'arrêt (+ revealTime de la rareté × SUSPENSE_PER_RARITY)
 	SUSPENSE_PER_RARITY = 0.55,
+	-- Scène signature de la voiture (client : Controllers/Signature), jouée après l'apparition et avant
+	-- la carte de choix : durée en secondes par rareté (index 1 Commun … 8 Divin).
+	SCENE_TIME = { 3.0, 3.4, 4.0, 4.8, 5.6, 6.4, 7.2, 8.0 },
+	SCENE_AUTO_FROM = 5, -- en lancer automatique : scène seulement dès cette rareté, ou pour une voiture nouvelle
 	SUSPENSE_AUTO = 0.6, -- en lancer automatique, la roulette est plus courte
 	REROLL_LUCK = Economy.REROLL_LUCK, -- multiplicateur de chance d'une relance
 	START_TOKENS = Economy.START_TOKENS, -- jetons de relance d'un nouveau joueur

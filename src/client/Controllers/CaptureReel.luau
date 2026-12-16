@@ -35,6 +35,7 @@ local ShowMotion = require(Shared.Config.ShowMotion)
 local Ui = require(script.Parent.Ui)
 local FxSettings = require(script.Parent.FxSettings)
 local AmbienceController = require(script.Parent.AmbienceController)
+local Signature = require(script.Parent.Signature)
 
 local CaptureReel = {}
 
@@ -82,9 +83,16 @@ local CLAW_COUNT, CLAW_RADIUS, CLAW_OPEN, CLAW_CLOSED = 6, 7.45, math.rad(-68), 
 local BLADE_MAX, BLADE_RADIUS = 14, 9.4
 local curve = ShowKit.curve
 
-function CaptureReel.presentTime(rarityId: string): number
-	local r = RarityConfig.byId[rarityId]
-	return DIRECTION[if r then r.index else 1].present
+-- Durée de la mise en scène après l'arrêt, avant la carte de choix. sceneTime : durée de la scène
+-- signature annoncée par le serveur (0 ou nil : pas de scène, présentation courte d'origine).
+local SCENE_GAP = 0.05
+function CaptureReel.presentTime(result: any, sceneTime: number?): number
+	local r = RarityConfig.byId[result.rarity]
+	local index = if r then r.index else 1
+	if sceneTime and sceneTime > 0 and Signature.has(result.carId) then
+		return (REVEAL[index] or 1) + SCENE_GAP + sceneTime + 0.1
+	end
+	return DIRECTION[index].present
 end
 
 ------------------------------------------------------------------ petits outils
@@ -210,6 +218,7 @@ end
 ------------------------------------------------------------------ le plateau (construit une fois)
 type Stage = {
 	model: Model,
+	decor: { BasePart },
 	fx: Folder,
 	floor: Part,
 	cols: { BasePart },
@@ -230,6 +239,7 @@ type Stage = {
 	sweep: Part,
 	sweepLight: SpotLight,
 	carLight: PointLight,
+	decorLights: { Light },
 	carLightPart: Part,
 	-- pièces Blender (ShowKit) ; listes vides sans le kit
 	kit: boolean,
@@ -454,8 +464,27 @@ local function buildStage(): Stage
 	sweepLight.Brightness = 0
 	sweepLight.Parent = sweep
 
+	-- décor estompé pendant une scène signature : tout sauf la boîte (sol, murs, plafond)
+	local decor: { BasePart } = {}
+	local box = { Floor = true, Back = true, Ceiling = true, Left = true, Right = true, Front = true }
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and not box[d.Name] then
+			table.insert(decor, d)
+		end
+	end
+
+	local decorLights: { Light } = {}
+	for _, d in model:GetDescendants() do
+		-- lumières colorées du studio (liserés, colonnes) : le projecteur principal reste, il modèle la scène
+		if d:IsA("Light") and d.Parent and (d.Parent.Name == "RimL" or d.Parent.Name == "RimR" or d.Parent.Name == "Col") then
+			table.insert(decorLights, d)
+		end
+	end
+
 	return {
 		model = model,
+		decor = decor,
+		decorLights = decorLights,
 		fx = fx,
 		floor = floor,
 		cols = cols,
@@ -956,6 +985,13 @@ type Session = {
 	kickAmp: number,
 	pingAt: number,
 	scanPhase: number,
+	-- scène signature de la voiture (Signature) : jouée après l'apparition, avant la carte
+	sceneDur: number,
+	sceneAt: number,
+	scene: Signature.Handle?,
+	sceneTried: boolean,
+	present: number,
+	cleared: number,
 }
 local current: Session? = nil
 local token = 0
@@ -1115,7 +1151,7 @@ local function buildTitle(s: Session)
 	local yWord, yName, yOdds = 0.13, 0.215, 0.268
 	local group = Ui.new("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = titleLayer }) :: CanvasGroup
 	-- bandeau sombre derrière le titre (lisibilité sur tous les fonds)
-	local band = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.195), Size = UDim2.fromScale(0, 0.21), BackgroundColor3 = BLACK, BackgroundTransparency = 0.45, BorderSizePixel = 0, Parent = group })
+	local band = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.195), Size = UDim2.fromScale(0, 0.21), BackgroundColor3 = BLACK, BackgroundTransparency = if s.sceneDur > 0 then 0.86 else 0.45, BorderSizePixel = 0, Parent = group })
 	Ui.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.2), NumberSequenceKeypoint.new(0.8, 0.2), NumberSequenceKeypoint.new(1, 1) }), Parent = band })
 	tween(band, 0.35, { Size = UDim2.fromScale(0.9, 0.21) }, Enum.EasingStyle.Quint)
 
@@ -1730,6 +1766,22 @@ local function onStop(s: Session)
 	end)
 end
 
+-- Scène signature : le décor du plateau (portique, colonnes, lames, faisceaux) s'efface (k = 1) pour
+-- laisser la place au décor de la voiture, puis revient.
+local function clearStage(st: Stage, k: number)
+	for _, p in st.decor do
+		p.LocalTransparencyModifier = k
+	end
+	for _, b in st.beams do
+		b.Enabled = k < 0.5
+	end
+	st.dust.Enabled = k < 0.5
+	-- les projecteurs du studio ne doivent pas colorer le sol de la scène
+	for _, l in st.decorLights do
+		l.Enabled = k < 0.5
+	end
+end
+
 ------------------------------------------------------------------ caméra par rareté (après l'arrêt)
 -- Rend (CFrame, champ de vision) à l'instant `since` après l'arrêt, depuis la position de fin de défilement.
 local function presentShot(s: Session, since: number): (CFrame, number)
@@ -1777,6 +1829,46 @@ local function update(s: Session, dt: number)
 		setWipe(if t < INTRO then 0.5 + t / INTRO * 0.5 else math.min(2, 1 + (t - INTRO) / 0.3))
 	end
 
+	-- scène signature : démarre quand l'apparition est finie, pilote la voiture, la caméra et l'ambiance
+	if s.stopped and s.sceneDur > 0 then
+		local sinceStop = t - s.stopTime
+		local w = s.winner
+		if not s.sceneTried and sinceStop >= s.sceneAt and w then
+			s.sceneTried = true
+			s.scene = Signature.start({
+				carId = s.result.carId,
+				level = level,
+				color = s.rarity.color,
+				reduced = s.reduced,
+				duration = s.sceneDur,
+				folder = st.fx,
+				car = w.car,
+				origin = at(0, POD_TOP + s.pose.pod, 0),
+				sfx = sfx,
+				flash = flashScreen,
+				kick = function(amp: number)
+					s.kickAt, s.kickAmp = serverNow() - s.startedAt, amp
+				end,
+			})
+		end
+		local scene = s.scene
+		if scene and not scene.step(sinceStop - s.sceneAt, dt) then
+			s.scene = nil
+			scene = nil
+		end
+		local clear = if scene then scene.clear else 0
+		if clear ~= s.cleared then
+			s.cleared = clear
+			clearStage(st, clear)
+		end
+		if w then
+			local hide = if scene then scene.podHide else 0
+			for _, p in podParts(w) do
+				p.LocalTransparencyModifier = hide
+			end
+		end
+	end
+
 	-- construction progressive des voitures (2 par image) pour ne pas figer l'écran
 	for _ = 1, 2 do
 		local id = table.remove(s.prebuild)
@@ -1811,6 +1903,15 @@ local function update(s: Session, dt: number)
 	local whirl = (1 - clamp01(u / 0.8)) ^ 2
 	for k = math.max(1, first), math.min(#s.order, last) do
 		local rig = s.visible[k]
+		-- une demi-seconde après l'arrêt les voisines sont effacées : on les retire pour de bon (rendues
+		-- transparentes, leur ombre noire se détachait encore sur le ciel clair des scènes signature)
+		if s.stopped and k ~= dir.slots and t - s.stopTime > 0.45 then
+			if rig then
+				releaseRig(rig)
+				s.visible[k] = nil
+			end
+			continue
+		end
 		if not rig then
 			rig = takeRig(s.order[k], st.model)
 			shade(rig)
@@ -1838,9 +1939,22 @@ local function update(s: Session, dt: number)
 			pod = pose.pod
 			pitch = pose.pitch
 			tilt = 0
-			yaw = -math.pi / 2 - 0.55 + pose.yaw + math.sin(math.max(0, since - s.revealDur) * 0.55) * 0.55
+			-- le balancement attend la fin de la scène signature (elle rend la voiture dans sa pose de départ)
+			local swayAt = if s.sceneDur > 0 then s.sceneAt + s.sceneDur else s.revealDur
+			yaw = -math.pi / 2 - 0.55 + pose.yaw + math.sin(math.max(0, since - swayAt) * 0.55) * 0.55
 		end
 		placeRig(rig, x, yaw, bob, tilt, pod, pitch)
+		local scene = s.scene
+		if scene and s.stopped and k == dir.slots then
+			local c = scene.car
+			rig.car:PivotTo(at(x + c.x, POD_TOP + pod + bob + c.y, c.z) * CFrame.Angles(0, yaw + c.yaw, 0) * CFrame.Angles(pitch + c.pitch, 0, 0) * CFrame.Angles(0, 0, c.roll))
+			if c.hide ~= (rig :: any).sceneHide then
+				(rig :: any).sceneHide = c.hide
+				for _, p in rig.parts do
+					p.LocalTransparencyModifier = c.hide
+				end
+			end
+		end
 		-- rim de la plaque : s'allume au centre
 		if not (s.stopped and k == dir.slots) then
 			if rig.mark then
@@ -1966,9 +2080,35 @@ local function update(s: Session, dt: number)
 	stageFx.ccContrast = 0.12 + tension * 0.25
 	stageFx.ccSaturation = 0.08 - (if level >= 6 then tension * 0.5 else 0)
 	stageFx.exposure = if s.stopped then (if level >= 8 then -0.4 elseif level >= 6 then -0.1 else 0.05) else 0.15 - tension * 0.25
+	stageFx.ambient, stageFx.outdoor, stageFx.ccTint = C(18, 18, 24), C(22, 22, 30), WHITE
+	if s.scene then
+		stageFx.exposure = lerp(stageFx.exposure, s.scene.exposure, s.scene.clear)
+		for key, v in s.scene.mood do
+			stageFx[key] = v
+		end
+		-- le soleil du monde traverse la boîte du studio : on l'éteint pendant la scène, sinon elle
+		-- change de luminosité avec l'heure du jour
+		local st2 = s :: any
+		st2.sunBase = st2.sunBase or game:GetService("Lighting").Brightness
+		stageFx.brightness = st2.sunBase * (1 - s.scene.clear)
+	elseif stageFx.brightness then
+		stageFx.brightness = nil
+	end
 	if s.dof then
 		s.dof.FocusDistance = (camera.CFrame.Position - at(0, 2, 0).Position).Magnitude
-		if s.stopped then
+		if s.scene then
+			-- scène signature : tout le décor de la voiture reste net
+			s.dof.InFocusRadius = 50
+			s.dof.FarIntensity = 0.1 * (1 - s.scene.clear)
+			local sd = s :: any
+			sd.nearBase = sd.nearBase or s.dof.NearIntensity
+			s.dof.NearIntensity = sd.nearBase * (1 - s.scene.clear)
+		elseif s.stopped then
+			local sd = s :: any
+			if sd.nearBase then
+				s.dof.NearIntensity = sd.nearBase
+				sd.nearBase = nil
+			end
 			-- mise au point serrée sur la gagnante : le décor part dans le flou
 			s.dof.InFocusRadius = 7
 			s.dof.FarIntensity = 0.6
@@ -2030,16 +2170,23 @@ local function update(s: Session, dt: number)
 			end
 			fov += curve(ShowMotion.reveal.fov, ru) * 5
 		end
-		barH = lerp(0.12, 0.06, smooth(0, 0.6, since)) * (1 - smooth(dir.present, dir.present + 0.5, since))
+		local scene = s.scene
+		if scene and scene.camW > 0 then
+			camCf = camCf:Lerp(scene.camCf, scene.camW)
+			fov = lerp(fov, scene.fov, scene.camW)
+			-- les grands effets de rareté se retirent : la scène prend toute l'image
+			s.calm = math.max(s.calm, scene.clear)
+		end
+		barH = lerp(0.12, 0.06, smooth(0, 0.6, since)) * (1 - smooth(s.present, s.present + 0.5, since))
 		-- quand la carte de choix arrive : la voiture remonte dans le cadre (entre le titre et la carte),
 		-- le titre du plateau s'efface pour ne pas doubler celui de la carte
-		local c = smooth(dir.present, dir.present + 0.7, since)
+		local c = smooth(s.present, s.present + 0.7, since)
 		if c > 0 then
 			camCf *= CFrame.Angles(math.rad(-7) * c, 0, 0)
 			fov += 8 * c
 			-- la carte de choix (HUD) passe devant les voiles et éclairs de l'écran du plateau
 			gui.DisplayOrder = -1
-			s.calm = c
+			s.calm = math.max(s.calm, c)
 			-- l'image se pose : voiles colorés des bords éteints, exposition baissée (sinon tout délave)
 			for _, e in edgeFrames do
 				e.BackgroundTransparency = math.max(e.BackgroundTransparency, lerp(0.55, 1, c))
@@ -2058,12 +2205,13 @@ local function update(s: Session, dt: number)
 		s.firstFrame = false
 		s.camCf, s.fov = camCf, fov
 	end
-	s.camCf = s.camCf:Lerp(camCf, math.min(1, dt * (if s.stopped then 5 else 12)))
+	s.camCf = s.camCf:Lerp(camCf, math.min(1, dt * (if s.scene then 11 elseif s.stopped then 5 else 12)))
 	s.fov += (fov - s.fov) * math.min(1, dt * 6)
 	-- coup de caméra à l'arrêt : petit zoom sec et secousse qui retombent aussitôt
 	local kick = if s.stopped then math.exp(-(t - s.kickAt) * 5) * s.kickAmp else 0
 	local amp = 0.3 + level * 0.1
 	camera.CFrame = s.camCf * CFrame.Angles(math.noise(t * 22, 11) * 0.03 * amp * kick, math.noise(t * 22, 13) * 0.03 * amp * kick, math.noise(t * 18, 17) * 0.02 * amp * kick)
+	camera.Focus = at(0, 2, 0) -- le moteur donne la priorité (éclairage, détail) à la zone du plateau, loin du personnage
 	camera.FieldOfView = s.fov - (2 + level * 0.8) * kick
 	setBars(barH)
 
@@ -2092,6 +2240,13 @@ end
 local function teardown(s: Session)
 	local st = stage
 	RunService:UnbindFromRenderStep("CaptureReel")
+	if s.scene then
+		s.scene.stop()
+		s.scene = nil
+	end
+	if st then
+		clearStage(st, 0)
+	end
 	for _, rig in s.visible do
 		if rig == s.winner then
 			rig.car:Destroy()
@@ -2126,7 +2281,7 @@ end
 
 -- Lance la roulette. result : la voiture tirée par le serveur ; startedAt, suspense : horaire du serveur.
 -- Rend une fonction qui ferme le plateau (avec le volet de sortie).
-function CaptureReel.play(result: any, startedAt: number, suspense: number): () -> ()
+function CaptureReel.play(result: any, startedAt: number, suspense: number, sceneTime: number?): () -> ()
 	if current then
 		local old = current
 		current = nil
@@ -2209,7 +2364,16 @@ function CaptureReel.play(result: any, startedAt: number, suspense: number): () 
 		kickAmp = 0,
 		pingAt = 0,
 		scanPhase = 0,
+		sceneDur = 0,
+		sceneAt = (REVEAL[level] or 1) + SCENE_GAP,
+		scene = nil,
+		sceneTried = false,
+		present = CaptureReel.presentTime(result, sceneTime),
+		cleared = 0,
 	}
+	if sceneTime and sceneTime > 0 and Signature.has(result.carId) then
+		s.sceneDur = sceneTime
+	end
 	current = s
 
 	gui.Enabled = true

@@ -13,6 +13,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
@@ -533,6 +534,7 @@ local function start()
 
 	------------------------------------------------------------------ CINÉMATIQUE (aperçu local)
 	local previewing = false
+	local cutPreview: (() -> ())? = nil
 	local function playCinematic(carId: string)
 		local car = CarConfig.byId[carId]
 		if not car then
@@ -553,11 +555,23 @@ local function start()
 			end
 		end
 		local suspense = GameConfig.SUSPENSE_TIME + rarity.revealTime * GameConfig.SUSPENSE_PER_RARITY
+		local scene = GameConfig.SCENE_TIME[rarity.index] or 0
+		-- Studio : Workspace.PreviewSuspense raccourcit la roulette pour tester les scènes à la chaîne
+		local quick = Workspace:GetAttribute("PreviewSuspense")
+		if RunService:IsStudio() and typeof(quick) == "number" then
+			suspense = quick
+		end
 		local camera = Workspace.CurrentCamera
 		camera.CameraType = Enum.CameraType.Scriptable
 		UI.setCinematic(true)
-		local stop = CaptureReel.play({ carId = car.id, uid = math.random(1, 999999), zone = zone, rarity = car.rarity, name = car.name, chance = chance, isNew = false }, Workspace:GetServerTimeNow(), suspense)
-		task.delay(suspense + CaptureReel.presentTime(car.rarity) + 1.2, function()
+		local result = { carId = car.id, uid = math.random(1, 999999), zone = zone, rarity = car.rarity, name = car.name, chance = chance, isNew = false }
+		local stop = CaptureReel.play(result, Workspace:GetServerTimeNow(), suspense, scene)
+		local done = false
+		local function finish()
+			if done then
+				return
+			end
+			done = true
 			stop()
 			task.wait(0.35)
 			camera.CameraType = Enum.CameraType.Custom
@@ -567,6 +581,27 @@ local function start()
 			end
 			UI.setCinematic(false)
 			previewing = false
+		end
+		cutPreview = finish
+		task.delay(suspense + CaptureReel.presentTime(result, scene) + 1.2, finish)
+	end
+	-- Studio : Workspace.PreviewCar = identifiant lance l'aperçu sans passer par le panneau (tests des scènes)
+	if RunService:IsStudio() then
+		-- Workspace.PreviewStop = true coupe l'aperçu en cours (test d'une scène interrompue)
+		Workspace:GetAttributeChangedSignal("PreviewStop"):Connect(function()
+			if Workspace:GetAttribute("PreviewStop") == true then
+				Workspace:SetAttribute("PreviewStop", false)
+				if cutPreview then
+					task.spawn(cutPreview)
+				end
+			end
+		end)
+		Workspace:GetAttributeChangedSignal("PreviewCar"):Connect(function()
+			local id = Workspace:GetAttribute("PreviewCar")
+			if typeof(id) == "string" and id ~= "" then
+				Workspace:SetAttribute("PreviewCar", "")
+				playCinematic(id)
+			end
 		end)
 	end
 

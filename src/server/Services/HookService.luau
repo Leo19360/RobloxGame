@@ -277,7 +277,12 @@ local function reveal(player: Player, state: State, zoneIndex: number, luck: num
 
 	local suspense = suspenseFor(car.rarity, rerolled, state.auto)
 	local startedAt = workspace:GetServerTimeNow()
-	Remotes.Hook:FireClient(player, { phase = "reveal", result = result, at = at, suspense = suspense, startedAt = startedAt, tokens = profile.tokens })
+	-- scène signature de la voiture : le serveur en donne la durée, le client la joue avant la carte
+	local scene = GameConfig.SCENE_TIME[rarity.index] or 0
+	if state.auto and rarity.index < GameConfig.SCENE_AUTO_FROM and not result.isNew then
+		scene = 0
+	end
+	Remotes.Hook:FireClient(player, { phase = "reveal", result = result, at = at, suspense = suspense, scene = scene, startedAt = startedAt, tokens = profile.tokens })
 	Remotes.HookFx:FireAllClients({ phase = "reveal", owner = player.UserId, carId = car.id, at = at, suspense = suspense, startedAt = startedAt })
 	if rarity.index >= 5 then
 		task.delay(suspense, function()
@@ -286,7 +291,7 @@ local function reveal(player: Player, state: State, zoneIndex: number, luck: num
 	end
 
 	-- Choix automatique : rapide en lancer auto, sinon la voiture est gardée au bout d'un moment
-	local delay = suspense + (if state.auto then GameConfig.AUTO_DECIDE_AFTER else GameConfig.AUTO_KEEP_AFTER)
+	local delay = suspense + scene + (if state.auto then GameConfig.AUTO_DECIDE_AFTER else GameConfig.AUTO_KEEP_AFTER)
 	state.autoDecide = task.delay(delay, function()
 		state.autoDecide = nil
 		if state.pending == result then

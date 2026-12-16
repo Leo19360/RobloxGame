@@ -146,6 +146,34 @@ local function partBox(p: BasePart): (Vector3, Vector3)
 	return lo, hi
 end
 
+-- Accessoires des scènes signature (blender/scenekit.py) : ServerStorage.SceneKit contient un modèle
+-- importé par zone ; toutes leurs MeshParts sont copiées à plat pour le client (shared/SceneKit).
+function CarService.loadSceneKit()
+	local source = game:GetService("ServerStorage"):FindFirstChild("SceneKit")
+	if not source then
+		return
+	end
+	local art = ReplicatedStorage:FindFirstChild("ArtKit") or Instance.new("Folder")
+	art.Name = "ArtKit"
+	art.Parent = ReplicatedStorage
+	if art:FindFirstChild("SceneKit") then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "SceneKit"
+	for _, d in source:GetDescendants() do
+		if d:IsA("MeshPart") and not folder:FindFirstChild(d.Name) then
+			local p = d:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.Parent = folder
+		end
+	end
+	folder.Parent = art
+end
+
 -- Plateau de présentation (blender/showkit.py) : ServerStorage.ShowKit, copié pour que le client
 -- construise la roulette et les effets d'impact avec ses pièces. Absent : le client garde ses blocs.
 function CarService.loadShowKit()

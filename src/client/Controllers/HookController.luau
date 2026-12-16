@@ -314,8 +314,8 @@ Remotes.Hook.OnClientEvent:Connect(function(event)
 		if stopReveal then
 			stopReveal()
 		end
-		stopReveal = CaptureReel.play(result, event.startedAt, event.suspense)
-		local wait = math.max(0, event.suspense + CaptureReel.presentTime(result.rarity) - (Workspace:GetServerTimeNow() - event.startedAt))
+		stopReveal = CaptureReel.play(result, event.startedAt, event.suspense, event.scene)
+		local wait = math.max(0, event.suspense + CaptureReel.presentTime(result, event.scene) - (Workspace:GetServerTimeNow() - event.startedAt))
 		task.delay(wait, function()
 			if phase == "reveal" then
 				phase = "card"
