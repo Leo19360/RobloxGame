@@ -1,5 +1,6 @@
 --!strict
--- Boutique des crochets (étape 2.9) : bouton "CROCHETS" sous les déplacements rapides, panneau avec
+-- Boutique des crochets (étape 2.9) : ouverte en parlant au mécano à l'entrée de la plateforme de lancer
+-- (ProximityPrompt « HookShopPrompt », MechanicService), panneau avec
 -- la liste des 8 crochets à gauche et la fiche du crochet choisi à droite (nom, description, chance,
 -- prix, bouton). L'achat et l'équipement sont décidés par le serveur (HookShopService) ; l'interface
 -- ne fait qu'afficher l'état reçu (State.hook, State.hooks).
@@ -8,13 +9,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local HookConfig = require(Shared.Config.HookConfig)
 local Remotes = require(Shared.Remotes)
 
 local Ui = require(script.Parent.Ui)
-local MenuDock = require(script.Parent.MenuDock)
 local UI = require(script.Parent.UIController)
 local State = require(script.Parent.State)
 local Sfx = require(script.Parent.Sfx)
@@ -36,8 +37,9 @@ local selected: HookConfig.Hook = HookConfig.byId[HookConfig.DEFAULT]
 local owned: { [string]: boolean } = { [HookConfig.DEFAULT] = true }
 local equipped: string = HookConfig.DEFAULT
 
------------------------------------------------------------------- bouton d'ouverture
-local openButton = MenuDock.tile("HooksButton", "Crochets", "🎣", Color3.fromRGB(175, 95, 240), 6)
+-- Prévenu à chaque ouverture (une seule fenêtre à la fois : la Renaissance se ferme)
+local opened = Instance.new("BindableEvent")
+Shop.opened = opened.Event
 
 ------------------------------------------------------------------ panneau
 local panel = Ui.panel({ Name = "HookShop", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(820, 500), BackgroundColor3 = Ui.DARK, Visible = false, ZIndex = 40, Parent = gui })
@@ -153,6 +155,7 @@ function Shop.setOpen(open: boolean)
 	end
 	panel.Visible = open
 	if open then
+		opened:Fire()
 		selected = HookConfig.byId[equipped] or selected
 		refresh()
 		if Shop.onSelect then
@@ -172,16 +175,33 @@ function Shop.isOpen(): boolean
 	return panel.Visible
 end
 
-openButton.Activated:Connect(function()
-	Sfx.play("click")
-	Shop.setOpen(not panel.Visible)
+-- Le mécano : sa bulle « Acheter des crochets » ouvre la boutique ; s'éloigner de lui la referme
+local mechanicRoot: BasePart? = nil
+ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt)
+	if prompt.Name == "HookShopPrompt" then
+		Sfx.play("click")
+		mechanicRoot = prompt.Parent :: BasePart
+		Shop.setOpen(true)
+	end
+end)
+RunService.Heartbeat:Connect(function()
+	local root = mechanicRoot
+	if not panel.Visible or not root then
+		return
+	end
+	local character = player.Character
+	local me = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if me and (me.Position - root.Position).Magnitude > 22 then
+		mechanicRoot = nil
+		Shop.setOpen(false)
+	end
 end)
 closeButton.Activated:Connect(function()
 	Sfx.play("click")
 	Shop.setOpen(false)
 end)
 
--- Pendant le vol et la révélation : bouton caché, boutique fermée
+-- Pendant le vol et la révélation : boutique fermée
 local setCinematic = UI.setCinematic
 UI.setCinematic = function(on: boolean)
 	setCinematic(on)
@@ -237,5 +257,5 @@ RunService.RenderStepped:Connect(function(dt)
 end)
 
 Shop.panel = panel
-Shop.openButton = openButton
+
 return Shop

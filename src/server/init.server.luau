@@ -32,6 +32,7 @@ local DailyService = require(Services.DailyService)
 local LeaderboardService = require(Services.LeaderboardService)
 local AdminService = require(Services.AdminService)
 local GachaService = require(Services.GachaService)
+local MechanicService = require(Services.MechanicService)
 
 CarService.loadKit()
 CarService.loadMeshKit()
@@ -52,6 +53,7 @@ LeaderboardService.init()
 AdminService.init()
 GarageService.init()
 GachaService.init(WorldBuilder.bases)
+MechanicService.init(WorldBuilder.alley)
 
 ------------------------------------------------------------------ état envoyé au client
 local dirty: { [Player]: boolean } = {}

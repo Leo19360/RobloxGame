@@ -147,7 +147,7 @@ function Rebirth.setOpen(open: boolean)
 end
 
 -- Une seule fenêtre à la fois
-Shop.openButton.Activated:Connect(function()
+Shop.opened:Connect(function()
 	Rebirth.setOpen(false)
 end)
 
