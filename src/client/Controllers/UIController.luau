@@ -108,7 +108,7 @@ State.observe(function(data)
 end)
 
 ------------------------------------------------------------------ indicateur de lieu (haut centre)
-local zonePill = Ui.panel({ Name = "ZoneIndicator", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(380, 44), BackgroundColor3 = Ui.DARK, Parent = gui })
+local zonePill = Ui.panel({ Name = "ZoneIndicator", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(380, 44), BackgroundColor3 = Ui.DARK, Parent = gui })
 local zoneStroke = zonePill:FindFirstChildOfClass("UIStroke") :: UIStroke
 zoneStroke.Thickness = 3
 local zoneText = Ui.label({ Size = UDim2.new(1, -16, 1, -10), Position = UDim2.fromOffset(8, 5), Text = "", Parent = zonePill })
@@ -120,7 +120,7 @@ function UI.setZone(text: string, color: Color3?)
 end
 
 ------------------------------------------------------------------ messages
-local toasts = Ui.new("Frame", { Name = "Toasts", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 112), Size = UDim2.fromOffset(600, 200), BackgroundTransparency = 1, Parent = gui })
+local toasts = Ui.new("Frame", { Name = "Toasts", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 128), Size = UDim2.fromOffset(600, 200), BackgroundTransparency = 1, Parent = gui })
 Ui.new("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, Parent = toasts })
 local toastOrder = 0
 function UI.notify(text: string, color: Color3?)
@@ -430,31 +430,84 @@ function UI.hideCard()
 	card.Visible = false
 end
 
------------------------------------------------------------------- déplacements rapides (gauche)
--- (tuiles de la colonne de menus, voir MenuDock)
+------------------------------------------------------------------ déplacements rapides (haut centre)
+-- Trois gros boutons en haut au centre : Ma base, Lancer, Colline (icône du pack + nom)
 MenuDock.attach(gui)
+local HudIcons = require(ReplicatedStorage:WaitForChild("Shared").Config.HudIcons)
+local travelBar = Ui.new("Frame", { Name = "TravelBar", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Parent = gui }) :: Frame
+Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center, Parent = travelBar })
 for i, item in { { "Ma base", "base", "🏠", Color3.fromRGB(70, 190, 95) }, { "Lancer", "alley", "🎯", Color3.fromRGB(245, 130, 35) }, { "Colline", "training", "⛰️", Color3.fromRGB(70, 145, 245) } } do
-	MenuDock.tile(item[2], item[1], item[3], item[4], i).Activated:Connect(function()
+	local b: TextButton = Ui.new("TextButton", { Name = item[2], Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(158, 56), LayoutOrder = i, Parent = travelBar })
+	Ui.brick(b, item[4], 6, 12)
+	local sc: UIScale = Ui.new("UIScale", { Parent = b })
+	-- icône dans une pastille ronde à gauche, nom à droite
+	local disc = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, -3), Size = UDim2.fromOffset(42, 42), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.72, ZIndex = 4, Parent = b }, { Ui.corner(21) })
+	Ui.icon(HudIcons.tiles[item[2]] or item[3], { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.9), ZIndex = 5, Parent = disc })
+	Ui.heavy({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 54, 0.5, -3), Size = UDim2.new(1, -62, 0, 26), Text = item[1], TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5, Parent = b }, 2.5)
+	b.MouseEnter:Connect(function()
+		TweenService:Create(sc, TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.06 }):Play()
+	end)
+	b.MouseLeave:Connect(function()
+		TweenService:Create(sc, TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end)
+	b.Activated:Connect(function()
+		sc.Scale = 0.9
+		TweenService:Create(sc, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 		Sfx.play("click")
 		Remotes.Travel:FireServer(item[2])
 	end)
 end
 
--- Pendant le vol et la révélation, on cache ce qui n'est pas utile
+------------------------------------------------------------------ réglages (engrenage, haut droite)
 -- Effets visuels complets ou allégés (configurations modestes) : FxSettings
+local settingsGear: TextButton
 do
 	local FxSettings = require(script.Parent.FxSettings)
-	local tile = MenuDock.tile("FxButton", "", "✨", Color3.fromRGB(90, 110, 150), 20)
-	local label = tile:FindFirstChild("Label") :: TextLabel
+	settingsGear = Ui.new("TextButton", { Name = "SettingsButton", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 8), Size = UDim2.fromOffset(50, 50), Parent = gui })
+	Ui.brick(settingsGear, Color3.fromRGB(70, 80, 115), 5, 12)
+	local gearIcon = Ui.heavy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -2), Size = UDim2.fromOffset(36, 36), Text = "⚙", ZIndex = 5, Parent = settingsGear }, 2)
+	local gearScale: UIScale = Ui.new("UIScale", { Parent = settingsGear })
+
+	local menu = Ui.panel({ Name = "Settings", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 66), Size = UDim2.fromOffset(300, 132), BackgroundColor3 = Ui.DARK, Visible = false, ZIndex = 20, Parent = gui })
+	Ui.label({ Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 28), Text = "RÉGLAGES", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21, Parent = menu })
+	Ui.label({ Position = UDim2.fromOffset(14, 44), Size = UDim2.new(1, -28, 0, 20), Text = "Effets visuels", Font = Ui.BODY, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21, Parent = menu })
+	local seg = Ui.new("Frame", { Position = UDim2.fromOffset(14, 72), Size = UDim2.new(1, -28, 0, 44), BackgroundTransparency = 1, ZIndex = 21, Parent = menu })
+	Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), Parent = seg })
+	local options: { [boolean]: TextButton } = {}
 	local function refresh()
-		label.Text = if FxSettings.reduced() then "Effets légers" else "Effets max"
+		for reduced, btn in options do
+			local on = FxSettings.reduced() == reduced
+			btn.BackgroundColor3 = if on then Color3.fromRGB(90, 140, 255) else Color3.fromRGB(55, 60, 78)
+			btn.TextColor3 = if on then Color3.new(1, 1, 1) else Color3.fromRGB(170, 175, 195)
+		end
+	end
+	for _, o in { { false, "✨ MAX" }, { true, "🍃 LÉGERS" } } do
+		local btn: TextButton = Ui.new("TextButton", { Size = UDim2.new(0.5, -4, 1, 0), Text = o[2], Font = Ui.FONT, TextSize = 20, AutoButtonColor = true, ZIndex = 22, Parent = seg }, { Ui.corner(10), Ui.new("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
+		options[o[1]] = btn
+		btn.Activated:Connect(function()
+			Sfx.play("click")
+			if FxSettings.reduced() ~= o[1] then
+				FxSettings.setReduced(o[1])
+				UI.notify(if o[1] then "Effets allégés : moins de particules, pas d'ombres de projecteurs" else "Effets au maximum", Color3.fromRGB(150, 190, 255))
+			end
+			refresh()
+		end)
 	end
 	refresh()
-	tile.Activated:Connect(function()
+
+	settingsGear.MouseEnter:Connect(function()
+		TweenService:Create(gearScale, TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.08 }):Play()
+	end)
+	settingsGear.MouseLeave:Connect(function()
+		TweenService:Create(gearScale, TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end)
+	settingsGear.Activated:Connect(function()
 		Sfx.play("click")
-		FxSettings.setReduced(not FxSettings.reduced())
+		menu.Visible = not menu.Visible
 		refresh()
-		UI.notify(if FxSettings.reduced() then "Effets allégés : moins de particules, pas d'ombres de projecteurs" else "Effets au maximum", Color3.fromRGB(150, 190, 255))
+		-- l'engrenage tourne d'un cran à chaque clic
+		gearIcon.Rotation = 0
+		TweenService:Create(gearIcon, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Rotation = 90 }):Play()
 	end)
 end
 
@@ -462,6 +515,8 @@ UI.raceWatching = false -- caméra « voir la course » active : HUD de lancer m
 
 function UI.setCinematic(on: boolean)
 	MenuDock.setVisible(not on)
+	travelBar.Visible = not on
+	settingsGear.Visible = not on
 	stats.Visible = not on
 	lastLabel.Visible = not on
 	toasts.Visible = not on
