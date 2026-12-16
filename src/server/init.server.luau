@@ -36,6 +36,7 @@ local MechanicService = require(Services.MechanicService)
 
 CarService.loadKit()
 CarService.loadMeshKit()
+CarService.loadShowKit()
 WorldBuilder.build()
 WorldBuilder.keepSmooth(workspace)
 if GameConfig.ZONE_TRAFFIC then

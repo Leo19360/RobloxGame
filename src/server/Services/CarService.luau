@@ -146,6 +146,34 @@ local function partBox(p: BasePart): (Vector3, Vector3)
 	return lo, hi
 end
 
+-- Plateau de présentation (blender/showkit.py) : ServerStorage.ShowKit, copié pour que le client
+-- construise la roulette et les effets d'impact avec ses pièces. Absent : le client garde ses blocs.
+function CarService.loadShowKit()
+	local source = game:GetService("ServerStorage"):FindFirstChild("ShowKit")
+	if not source then
+		return
+	end
+	local art = ReplicatedStorage:FindFirstChild("ArtKit") or Instance.new("Folder")
+	art.Name = "ArtKit"
+	art.Parent = ReplicatedStorage
+	if art:FindFirstChild("ShowKit") then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "ShowKit"
+	for _, d in source:GetDescendants() do
+		if d:IsA("MeshPart") and not folder:FindFirstChild(d.Name) then
+			local p = d:Clone()
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.Parent = folder
+		end
+	end
+	folder.Parent = art
+end
+
 function CarService.loadMeshKit()
 	local art = ReplicatedStorage:FindFirstChild("ArtKit") or Instance.new("Folder")
 	art.Name = "ArtKit"

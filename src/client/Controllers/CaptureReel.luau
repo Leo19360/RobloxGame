@@ -29,6 +29,8 @@ local ZoneConfig = require(Shared.Config.ZoneConfig)
 local CarConfig = require(Shared.Config.CarConfig)
 local CarFactory = require(Shared.CarFactory)
 local Odds = require(Shared.Odds)
+local ShowKit = require(Shared.ShowKit)
+local ShowMotion = require(Shared.Config.ShowMotion)
 
 local Ui = require(script.Parent.Ui)
 local FxSettings = require(script.Parent.FxSettings)
@@ -59,16 +61,26 @@ type Direction = {
 	present: number, -- secondes de mise en scène avant la carte
 }
 local DIRECTION: { Direction } = {
-	{ slots = 24, curve = 2.4, tease = 0, dim = 0, fadeOthers = false, silhouette = false, present = 0.55 },
-	{ slots = 26, curve = 2.6, tease = 0, dim = 0.1, fadeOthers = false, silhouette = false, present = 0.65 },
-	{ slots = 28, curve = 2.9, tease = 0, dim = 0.3, fadeOthers = false, silhouette = false, present = 0.9 },
-	{ slots = 30, curve = 3.2, tease = 0, dim = 0.5, fadeOthers = false, silhouette = false, present = 1.2 },
-	{ slots = 32, curve = 3.6, tease = 0.28, dim = 0.72, fadeOthers = false, silhouette = false, present = 1.7 },
-	{ slots = 34, curve = 3.9, tease = 0.42, dim = 0.92, fadeOthers = true, silhouette = true, present = 2.2 },
-	{ slots = 34, curve = 4.0, tease = 0.42, dim = 1, fadeOthers = true, silhouette = true, present = 2.2 },
-	{ slots = 36, curve = 4.3, tease = 0.46, dim = 0.6, fadeOthers = true, silhouette = true, present = 2.6 },
+	{ slots = 24, curve = 2.4, tease = 0, dim = 0, fadeOthers = false, silhouette = false, present = 0.75 },
+	{ slots = 26, curve = 2.6, tease = 0, dim = 0.1, fadeOthers = false, silhouette = false, present = 0.9 },
+	{ slots = 28, curve = 2.9, tease = 0, dim = 0.3, fadeOthers = false, silhouette = false, present = 1.3 },
+	{ slots = 30, curve = 3.2, tease = 0, dim = 0.5, fadeOthers = false, silhouette = false, present = 1.7 },
+	{ slots = 32, curve = 3.6, tease = 0.28, dim = 0.72, fadeOthers = false, silhouette = false, present = 2.4 },
+	{ slots = 34, curve = 3.9, tease = 0.42, dim = 0.92, fadeOthers = true, silhouette = true, present = 3.0 },
+	{ slots = 34, curve = 4.0, tease = 0.42, dim = 1, fadeOthers = true, silhouette = true, present = 3.0 },
+	{ slots = 36, curve = 4.3, tease = 0.46, dim = 0.6, fadeOthers = true, silhouette = true, present = 3.6 },
 }
 CaptureReel.DIRECTION = DIRECTION
+
+-- Apparition de la voiture à l'arrêt (courbes Blender ShowMotion.reveal) : durée par rareté, et part de
+-- cette durée où les griffes s'ouvrent (l'éclat : sons, éclairs, titre de la rareté).
+local REVEAL = { 0.5, 0.6, 0.9, 1.15, 1.5, 1.8, 1.8, 2.2 }
+local BURST_AT = 38 / 60
+local LAND_AT = 47 / 60
+local POD_TOP = 0.8 -- hauteur du dessus du podium Blender (la voiture s'y pose)
+local CLAW_COUNT, CLAW_RADIUS, CLAW_OPEN, CLAW_CLOSED = 6, 7.45, math.rad(-68), math.rad(24)
+local BLADE_MAX, BLADE_RADIUS = 14, 9.4
+local curve = ShowKit.curve
 
 function CaptureReel.presentTime(rarityId: string): number
 	local r = RarityConfig.byId[rarityId]
@@ -200,22 +212,33 @@ type Stage = {
 	model: Model,
 	fx: Folder,
 	floor: Part,
-	cols: { Part },
-	colLights: { Part },
+	cols: { BasePart },
+	colLights: { BasePart },
 	dashes: { Part },
 	beams: { Beam },
+	beamEnds: { Attachment },
+	beamHome: { Vector3 },
 	spotPart: Part,
 	spot: SpotLight,
 	rimL: PointLight,
 	rimR: PointLight,
 	fill: PointLight,
-	gate: { Part },
+	gate: { BasePart },
 	pointer: Part,
-	ring: Part,
+	ring: BasePart,
 	dust: ParticleEmitter,
 	sweep: Part,
 	sweepLight: SpotLight,
 	carLight: PointLight,
+	carLightPart: Part,
+	-- pièces Blender (ShowKit) ; listes vides sans le kit
+	kit: boolean,
+	scanBar: Part,
+	claws: { { arm: BasePart, glow: BasePart, yaw: number } },
+	blades: { BasePart },
+	liftCol: BasePart?,
+	liftGlow: BasePart?,
+	shock: BasePart?,
 }
 local stage: Stage? = nil
 
@@ -243,11 +266,22 @@ local function buildStage(): Stage
 	part(model, { Name = "EdgeBack", Material = Enum.Material.Neon, Size = Vector3.new(190, 0.12, 0.18), CFrame = at(0, 0.16, -8.6), Color = C(70, 80, 110) })
 
 	-- Colonnes de lumière du fond (elles réagissent au défilement)
-	local cols, colLights = {}, {}
+	local kit = ShowKit.ready()
+	local cols: { BasePart }, colLights: { BasePart } = {}, {}
 	for i = -12, 12 do
 		local x = i * 6.5
-		part(model, { Name = "ColFrame", Size = Vector3.new(1.6, 30, 0.6), CFrame = at(x, 15, -31), Color = C(12, 13, 18) })
-		local c = part(model, { Name = "Col", Material = Enum.Material.Neon, Size = Vector3.new(0.55, 26, 0.3), CFrame = at(x, 15, -30.6), Color = COL_OFF })
+		local c: BasePart
+		local panel = if kit then ShowKit.piece("Wall_Panel", model, { Color = C(17, 19, 27), Material = Enum.Material.Metal, Reflectance = 0.04 }) else nil
+		local tube = if panel then ShowKit.piece("Wall_Tube", model, { Name = "Col", Material = Enum.Material.Neon, Color = COL_OFF }) else nil
+		if panel and tube then
+			-- panneau nervuré Blender et son tube de lumière
+			ShowKit.place(panel, "Wall_Panel", at(x, 0, -31))
+			ShowKit.place(tube, "Wall_Tube", at(x, 0, -31))
+			c = tube
+		else
+			part(model, { Name = "ColFrame", Size = Vector3.new(1.6, 30, 0.6), CFrame = at(x, 15, -31), Color = C(12, 13, 18) })
+			c = part(model, { Name = "Col", Material = Enum.Material.Neon, Size = Vector3.new(0.55, 26, 0.3), CFrame = at(x, 15, -30.6), Color = COL_OFF })
+		end
 		table.insert(cols, c)
 		-- un éclairage d'appoint sur une colonne sur quatre (les autres ne coûtent rien)
 		if i % 4 == 0 then
@@ -268,15 +302,36 @@ local function buildStage(): Stage
 	end
 
 	-- Cônes de lumière (faux volumétrique) depuis trois projecteurs du plafond
-	local beams = {}
+	local beams, beamEnds, beamHome = {}, {}, {}
+	-- Ponts de projecteurs Blender : un au-dessus de l'estrade, un au fond ; cinq lampes chacun, tournées
+	-- vers le centre (on les voit à la descente de la caméra et dans les contre-plongées)
+	if kit then
+		for _, z in { 2, -15 } do
+			local truss = ShowKit.piece("Truss", model, { Color = C(46, 49, 60), Material = Enum.Material.Metal })
+			if truss then
+				ShowKit.place(truss, "Truss", at(0, 34.6, z))
+			end
+			for _, x in { -20, -10, 0, 10, 20 } do
+				local aim = CFrame.lookAt(at(x, 32.2, z).Position, at(x * 0.55, 0, z * 0.2).Position) * CFrame.Angles(math.rad(90), 0, 0)
+				local body = ShowKit.piece("Lamp_Body", model, { Color = C(26, 28, 36), Material = Enum.Material.Metal })
+				local lens = ShowKit.piece("Lamp_Lens", model, { Color = C(255, 250, 235), Material = Enum.Material.Neon })
+				if body and lens then
+					ShowKit.place(body, "Lamp_Body", aim)
+					ShowKit.place(lens, "Lamp_Lens", aim)
+				end
+			end
+		end
+	end
 	for _, x in { -20, 0, 20 } do
-		local top = part(model, { Name = "Lamp", Size = Vector3.new(2.4, 1.2, 2.4), CFrame = at(x, 33, 2), Color = C(30, 32, 40), Material = Enum.Material.Metal })
+		local top = part(model, { Name = "Lamp", Size = Vector3.new(2.4, 1.2, 2.4), CFrame = at(x, if kit then 31.2 else 33, 2), Color = C(30, 32, 40), Material = Enum.Material.Metal, Transparency = if kit then 1 else 0 })
 		local a0 = Instance.new("Attachment")
 		a0.Position = Vector3.new(0, -0.7, 0)
 		a0.Parent = top
 		local a1 = Instance.new("Attachment")
 		a1.Parent = top
 		a1.WorldPosition = (at(x * 0.6, 0, 0)).Position
+		table.insert(beamEnds, a1)
+		table.insert(beamHome, a1.WorldPosition)
 		local b = Instance.new("Beam")
 		b.Attachment0 = a0
 		b.Attachment1 = a1
@@ -318,16 +373,61 @@ local function buildStage(): Stage
 	local carLight = point(carLightPart, 18)
 
 	-- Portique de sélection au centre, flèche au-dessus, cercle au sol
-	local gate = {
-		part(model, { Name = "GateL", Material = Enum.Material.Neon, Size = Vector3.new(0.45, 15, 0.45), CFrame = at(-8.6, 7.5, -8), Color = WHITE }),
-		part(model, { Name = "GateR", Material = Enum.Material.Neon, Size = Vector3.new(0.45, 15, 0.45), CFrame = at(8.6, 7.5, -8), Color = WHITE }),
-		part(model, { Name = "GateTop", Material = Enum.Material.Neon, Size = Vector3.new(17.6, 0.45, 0.45), CFrame = at(0, 15, -8), Color = WHITE }),
-	}
+	local gate: { BasePart }
 	local pointer = part(model, { Name = "Pointer", Material = Enum.Material.Neon, Size = Vector3.new(0.3, 1.4, 1.8), Color = WHITE })
-	pointer.CFrame = at(0, 13.9, -8) * CFrame.Angles(0, 0, math.rad(45))
-	pointer.Size = Vector3.new(1.3, 1.3, 0.3)
-	local ring = part(model, { Name = "Ring", Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Size = Vector3.new(0.06, 15.2, 15.2), CFrame = at(0, 0.18, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = WHITE, Transparency = 0.2 })
-	part(model, { Name = "RingCut", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.08, 14.4, 14.4), CFrame = at(0, 0.19, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = C(24, 26, 34) })
+	local ring: BasePart
+	local gateZ = if kit then -10 else -8
+	local frame = if kit then ShowKit.piece("Gate_Frame", model, { Color = C(30, 32, 42), Material = Enum.Material.Metal, CastShadow = true }) else nil
+	local glow = if frame then ShowKit.piece("Gate_Glow", model, { Color = WHITE, Material = Enum.Material.Neon }) else nil
+	local chrome = if glow then ShowKit.piece("Gate_Chrome", model, { Color = C(170, 176, 190), Material = Enum.Material.Metal, Reflectance = 0.2 }) else nil
+	local kitRing = if chrome then ShowKit.piece("Scan_Ring", model, { Name = "Ring", Color = WHITE, Material = Enum.Material.Neon, Transparency = 0.2 }) else nil
+	if frame and glow and chrome and kitRing then
+		-- portique scanner Blender (structure, néons, boulonnerie) ; sa flèche fait partie des néons
+		ShowKit.place(frame, "Gate_Frame", at(0, 0, gateZ))
+		ShowKit.place(glow, "Gate_Glow", at(0, 0, gateZ))
+		ShowKit.place(chrome, "Gate_Chrome", at(0, 0, gateZ))
+		gate = { glow }
+		pointer.Transparency = 1
+		pointer.CFrame = at(0, -6, gateZ)
+		ShowKit.place(kitRing, "Scan_Ring", at(0, 0.14, 0), Vector3.new(8.6, 2, 8.6))
+		ring = kitRing
+	else
+		gate = {
+			part(model, { Name = "GateL", Material = Enum.Material.Neon, Size = Vector3.new(0.45, 15, 0.45), CFrame = at(-8.6, 7.5, -8), Color = WHITE }),
+			part(model, { Name = "GateR", Material = Enum.Material.Neon, Size = Vector3.new(0.45, 15, 0.45), CFrame = at(8.6, 7.5, -8), Color = WHITE }),
+			part(model, { Name = "GateTop", Material = Enum.Material.Neon, Size = Vector3.new(17.6, 0.45, 0.45), CFrame = at(0, 15, -8), Color = WHITE }),
+		}
+		pointer.CFrame = at(0, 13.9, -8) * CFrame.Angles(0, 0, math.rad(45))
+		pointer.Size = Vector3.new(1.3, 1.3, 0.3)
+		ring = part(model, { Name = "Ring", Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Size = Vector3.new(0.06, 15.2, 15.2), CFrame = at(0, 0.18, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = WHITE, Transparency = 0.2 })
+		part(model, { Name = "RingCut", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.08, 14.4, 14.4), CFrame = at(0, 0.19, 0) * CFrame.Angles(0, 0, math.rad(90)), Color = C(24, 26, 34) })
+	end
+	-- Rayon du scanner : monte et descend dans le portique pendant le défilement
+	local scanBar = part(model, { Name = "ScanBar", Material = Enum.Material.Neon, Size = Vector3.new(if kit then 17.4 else 16.6, 0.1, 0.16), CFrame = at(0, 2, gateZ), Color = WHITE, Transparency = 1 })
+
+	-- Machinerie de l'apparition (cachée jusqu'à l'arrêt) : griffes autour du podium, lames de lumière
+	-- en couronne, colonne de levage, anneau de choc
+	local claws: { { arm: BasePart, glow: BasePart, yaw: number } } = {}
+	local blades: { BasePart } = {}
+	local liftCol: BasePart?, liftGlow: BasePart?, shock: BasePart? = nil, nil, nil
+	if kit then
+		for i = 1, CLAW_COUNT do
+			local arm = ShowKit.piece("Claw_Arm", model, { Color = C(58, 62, 76), Material = Enum.Material.Metal, Reflectance = 0.12, Transparency = 1 })
+			local cg = ShowKit.piece("Claw_Glow", model, { Color = WHITE, Material = Enum.Material.Neon, Transparency = 1 })
+			if arm and cg then
+				table.insert(claws, { arm = arm, glow = cg, yaw = (i - 1) / CLAW_COUNT * math.pi * 2 + math.pi / 6 })
+			end
+		end
+		for _ = 1, BLADE_MAX do
+			local b = ShowKit.piece("Blade", model, { Color = WHITE, Material = Enum.Material.Neon, Transparency = 1 })
+			if b then
+				table.insert(blades, b)
+			end
+		end
+		liftCol = ShowKit.piece("Lift_Col", model, { Color = C(52, 55, 68), Material = Enum.Material.Metal, Reflectance = 0.1, Transparency = 1 })
+		liftGlow = ShowKit.piece("Lift_Glow", model, { Color = WHITE, Material = Enum.Material.Neon, Transparency = 1 })
+		shock = ShowKit.piece("Scan_Ring", model, { Name = "Shock", Color = WHITE, Material = Enum.Material.Neon, Transparency = 1 })
+	end
 
 	-- Poussière en suspension, éclairée par les projecteurs (profondeur)
 	local dustBox = part(model, { Name = "Dust", Size = Vector3.new(80, 26, 34), CFrame = at(0, 13, -4), Transparency = 1 })
@@ -362,6 +462,16 @@ local function buildStage(): Stage
 		colLights = colLights,
 		dashes = dashes,
 		beams = beams,
+		beamEnds = beamEnds,
+		beamHome = beamHome,
+		kit = kit,
+		scanBar = scanBar,
+		claws = claws,
+		blades = blades,
+		liftCol = liftCol,
+		liftGlow = liftGlow,
+		shock = shock,
+		carLightPart = carLightPart,
 		spotPart = spotPart,
 		spot = spot,
 		rimL = rimL,
@@ -378,7 +488,11 @@ local function buildStage(): Stage
 end
 
 ------------------------------------------------------------------ voitures sur leur plaque
-type Rig = { id: string, car: Model, disc: Part, rim: Part, parts: { BasePart }, highlight: Highlight? }
+-- disc = plateau qui tourne avec la voiture, rim = liseré lumineux ; avec le kit Blender s'ajoutent
+-- le socle (base) et les repères lumineux du plateau (mark)
+type Rig = { id: string, car: Model, disc: BasePart, rim: BasePart, base: BasePart?, mark: BasePart?, parts: { BasePart }, highlight: Highlight?, muted: { Instance }? }
+local RIM_IDLE = C(90, 100, 130)
+local MARK_IDLE = C(60, 68, 96)
 local free: { [string]: { Rig } } = {}
 
 local function makeRig(id: string, parent: Instance): Rig
@@ -402,10 +516,33 @@ local function makeRig(id: string, parent: Instance): Rig
 			end
 		end
 	end
-	local disc = part(parent, { Name = "Disc", Shape = Enum.PartType.Cylinder, Material = Enum.Material.Metal, Color = C(34, 36, 46), Size = Vector3.new(0.5, 13, 13) })
-	local rim = part(parent, { Name = "DiscRim", Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Color = C(90, 100, 130), Size = Vector3.new(0.3, 13.5, 13.5) })
+	-- Podium Blender : socle, liseré, plateau tournant nervuré et ses repères ; sinon deux cylindres
+	local top = ShowKit.piece("Pod_Top", parent, { Name = "Disc", Color = C(44, 47, 60), Material = Enum.Material.Metal, Reflectance = 0.08 })
+	local glow = if top then ShowKit.piece("Pod_Glow", parent, { Name = "DiscRim", Color = RIM_IDLE, Material = Enum.Material.Neon }) else nil
+	local base = if glow then ShowKit.piece("Pod_Base", parent, { Name = "DiscBase", Color = C(24, 26, 35), Material = Enum.Material.Metal }) else nil
+	local mark = if base then ShowKit.piece("Pod_Mark", parent, { Name = "DiscMark", Color = MARK_IDLE, Material = Enum.Material.Neon }) else nil
 	car.Parent = parent
+	if top and glow and base and mark then
+		return { id = id, car = car, disc = top, rim = glow, base = base, mark = mark, parts = parts }
+	end
+	for _, p in { top, glow, base, mark } do
+		p:Destroy()
+	end
+	local disc = part(parent, { Name = "Disc", Shape = Enum.PartType.Cylinder, Material = Enum.Material.Metal, Color = C(34, 36, 46), Size = Vector3.new(0.5, 13, 13) })
+	local rim = part(parent, { Name = "DiscRim", Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, Color = RIM_IDLE, Size = Vector3.new(0.3, 13.5, 13.5) })
 	return { id = id, car = car, disc = disc, rim = rim, parts = parts }
+end
+
+-- Les pièces du podium d'une voiture (2 sans le kit, 4 avec)
+local function podParts(r: Rig): { BasePart }
+	local list: { BasePart } = { r.disc, r.rim }
+	if r.base then
+		table.insert(list, r.base)
+	end
+	if r.mark then
+		table.insert(list, r.mark)
+	end
+	return list
 end
 
 local function takeRig(id: string, parent: Instance): Rig
@@ -413,17 +550,47 @@ local function takeRig(id: string, parent: Instance): Rig
 	if list and #list > 0 then
 		local r = table.remove(list) :: Rig
 		r.car.Parent = parent
-		r.disc.Parent = parent
-		r.rim.Parent = parent
+		for _, p in podParts(r) do
+			p.Parent = parent
+		end
 		return r
 	end
 	return makeRig(id, parent)
 end
 
+-- Fumée, mirage, étincelles et phares d'une voiture ne suivent pas la transparence de ses pièces :
+-- une voisine effacée laisserait flotter ses effets à côté de la gagnante
+local function mute(r: Rig, on: boolean)
+	if on == (r.muted ~= nil) then
+		return
+	end
+	if on then
+		local list: { Instance } = {}
+		for _, d in r.car:GetDescendants() do
+			if (d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Trail") or d:IsA("Light")) and (d :: any).Enabled then
+				(d :: any).Enabled = false
+				if d:IsA("ParticleEmitter") then
+					d:Clear()
+				end
+				table.insert(list, d)
+			end
+		end
+		r.muted = list
+	else
+		for _, d in r.muted :: { Instance } do
+			(d :: any).Enabled = true
+		end
+		r.muted = nil
+	end
+end
+
 local function releaseRig(r: Rig)
+	mute(r, false)
 	r.car.Parent = nil
-	r.disc.Parent = nil
-	r.rim.Parent = nil
+	for _, p in podParts(r) do
+		p.Parent = nil
+		p.LocalTransparencyModifier = 0
+	end
 	for _, p in r.parts do
 		p.LocalTransparencyModifier = 0
 	end
@@ -432,7 +599,10 @@ local function releaseRig(r: Rig)
 		r.highlight = nil
 	end
 	r.car:SetAttribute("Silhouette", true)
-	r.rim.Color = C(90, 100, 130)
+	r.rim.Color = RIM_IDLE
+	if r.mark then
+		r.mark.Color = MARK_IDLE
+	end
 	local list = free[r.id]
 	if not list then
 		list = {}
@@ -441,11 +611,24 @@ local function releaseRig(r: Rig)
 	table.insert(list, r)
 end
 
-local function placeRig(r: Rig, x: number, yaw: number, lift: number, tilt: number)
+-- x : place sur l'estrade ; yaw : cap de la voiture et de son plateau ; lift : saut de la voiture ;
+-- tilt : plongée au freinage ; pod : hauteur du plateau (colonne de levage) ; pitch : cabrage.
+local function placeRig(r: Rig, x: number, yaw: number, lift: number, tilt: number, pod: number?, pitch: number?)
 	local base = at(x, 0, 0)
-	r.disc.CFrame = base * CFrame.new(0, 0.3 + lift, 0) * CFrame.Angles(0, yaw, math.rad(90))
-	r.rim.CFrame = base * CFrame.new(0, 0.12 + lift, 0) * CFrame.Angles(0, 0, math.rad(90))
-	r.car:PivotTo(base * CFrame.new(0, 0.55 + lift, 0) * CFrame.Angles(0, 0, tilt) * CFrame.Angles(0, yaw, 0))
+	local py = pod or 0
+	local turn = CFrame.Angles(0, yaw, 0)
+	if r.base and r.mark then
+		ShowKit.place(r.base, "Pod_Base", base)
+		ShowKit.place(r.rim, "Pod_Glow", base)
+		local top = base * CFrame.new(0, py, 0) * turn
+		ShowKit.place(r.disc, "Pod_Top", top)
+		ShowKit.place(r.mark, "Pod_Mark", top)
+		r.car:PivotTo(base * CFrame.new(0, POD_TOP + py + lift, 0) * CFrame.Angles(0, 0, tilt) * turn * CFrame.Angles(pitch or 0, 0, 0))
+		return
+	end
+	r.disc.CFrame = base * CFrame.new(0, 0.3 + py, 0) * CFrame.Angles(0, yaw, math.rad(90))
+	r.rim.CFrame = base * CFrame.new(0, 0.12, 0) * CFrame.Angles(0, 0, math.rad(90))
+	r.car:PivotTo(base * CFrame.new(0, 0.55 + py + lift, 0) * CFrame.Angles(0, 0, tilt) * turn * CFrame.Angles(pitch or 0, 0, 0))
 end
 
 -- Ombre chinoise : pendant le défilement aucune voiture n'est montrée, seulement sa forme noire
@@ -478,8 +661,10 @@ local function fade(r: Rig, k: number)
 		hl.Enabled = k < 0.95
 		hl.OutlineTransparency = math.max(0.55, k)
 	end
-	r.disc.LocalTransparencyModifier = k
-	r.rim.LocalTransparencyModifier = k
+	mute(r, k >= 0.95)
+	for _, p in podParts(r) do
+		p.LocalTransparencyModifier = k
+	end
 end
 
 ------------------------------------------------------------------ voitures qui défilent
@@ -764,6 +949,13 @@ type Session = {
 	calm: number, -- 0 → 1 quand la carte de choix arrive : les gros effets se retirent
 	closing: boolean,
 	prebuild: { string },
+	-- apparition (après l'arrêt) : pose de la gagnante calculée depuis les courbes Blender
+	revealDur: number,
+	pose: { pod: number, yaw: number, drop: number, pitch: number },
+	kickAt: number,
+	kickAmp: number,
+	pingAt: number,
+	scanPhase: number,
 }
 local current: Session? = nil
 local token = 0
@@ -1094,26 +1286,28 @@ local function buildTitle(s: Session)
 end
 
 ------------------------------------------------------------------ mise en scène de l'arrêt
--- Chaque rareté a sa propre composition. t0 = instant de l'arrêt (temps de session).
-local function onStop(s: Session)
+-- L'éclat : l'instant où les griffes s'ouvrent sur la voiture révélée (voir onStop plus bas).
+-- Chaque rareté a sa propre composition.
+local function onBurst(s: Session)
 	local st = stage :: Stage
 	local r = s.rarity
 	local level = s.level
 	local color = r.color
 	local w = s.winner
-	s.stopped = true
-	if s.riser then
-		tween(s.riser, 0.15, { Volume = 0 })
-	end
-	-- Commun : petit saut de la voiture, étincelles, cercle discret
+	-- Commun : étincelles, cercle discret
+	local dim = if st.kit then 0.42 else 0 -- néons du kit : grandes surfaces, on retient le halo
 	for _, g in st.gate do
 		g.Color = WHITE
-		tween(g, 0.6, { Color = color })
+		tween(g, 0.6, { Color = color:Lerp(BLACK, dim) })
 	end
 	st.pointer.Color = color
-	st.ring.Color = color
+	st.ring.Color = color:Lerp(BLACK, dim)
 	if w then
-		tween(w.rim, 0.3, { Color = color })
+		w.rim.Color = WHITE
+		tween(w.rim, 0.3, { Color = color:Lerp(BLACK, dim) })
+		if w.mark then
+			tween(w.mark, 0.3, { Color = color:Lerp(BLACK, dim * 0.6) })
+		end
 	end
 	local sparks = emitter(s, at(0, 2.5, 0), Vector3.new(6, 1, 3), {
 		Color = ColorSequence.new(WHITE, color),
@@ -1145,7 +1339,6 @@ local function onStop(s: Session)
 
 	-- Lumière portée par la voiture
 	st.carLight.Color = color
-	tween(st.carLight, 0.25, { Brightness = 0.35 + level * 0.1 })
 	if w then
 		CarFactory.addEffect(w.car, r.id)
 		-- les lumières d'effet de la voiture sont réglées pour le monde en plein jour : sur le plateau
@@ -1160,67 +1353,15 @@ local function onStop(s: Session)
 		end)
 	end
 
-	-- Révélation : l'ombre devient blanche, une ligne de lumière remonte le long de la voiture et la
-	-- dévoile de bas en haut ; plus lente et plus marquée pour les grandes raretés
-	if w and w.highlight then
-		local hl = w.highlight
-		local car = w.car
-		local dur = ({ 0.3, 0.35, 0.5, 0.65, 0.85, 1.1, 0.9, 1.4 })[level] or 0.5
-		local hold = if level == 7 then 0.55 else 0
-		hl.FillColor = if level == 7 then C(255, 40, 60) else WHITE
-		hl.FillTransparency = 0
-		hl.OutlineColor = Ui.tint(color, 1.4)
-		hl.OutlineTransparency = 0
-		if level == 7 then
-			-- Secret : l'ombre grésille entre rouge, noir et blanc avant de céder
-			local born = os.clock()
-			table.insert(s.updates, function()
-				local life = os.clock() - born
-				if life < hold and hl.Parent then
-					local roll = math.random()
-					hl.FillColor = if roll < 0.4 then C(255, 40, 60) elseif roll < 0.75 then BLACK else WHITE
-				end
-			end)
-		end
-		task.delay(hold, function()
-			car:SetAttribute("Silhouette", false)
-			if hl.Parent then
-				hl.FillColor = WHITE
-				tween(hl, dur, { FillTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-				task.delay(dur, function()
-					if hl.Parent then
-						tween(hl, 0.9, { OutlineTransparency = 1 })
-					end
-				end)
+	-- Reflet d'objectif à l'ouverture des griffes ; un second, plus doux, pour les grandes prises
+	lensFlare(Ui.tint(color, 1.3), math.min(1, 0.55 + level * 0.06), 0.45 + level * 0.09)
+	if level >= 5 then
+		task.delay(0.5, function()
+			if current == s then
+				lensFlare(color, 0.6, 0.7, 0.5)
+				sfx("shimmer", 0.35, 1.2, 1.5)
 			end
 		end)
-		local scan = part(st.fx, { Name = "Scan", Material = Enum.Material.Neon, Color = Ui.tint(color, 1.3), Transparency = 1 })
-		local scanLight = Instance.new("PointLight")
-		scanLight.Color = color
-		scanLight.Range = 12
-		scanLight.Brightness = 0
-		scanLight.Parent = scan
-		local born = os.clock()
-		table.insert(s.updates, function()
-			local k = clamp01((os.clock() - born - hold) / dur)
-			if k <= 0 or not car.Parent then
-				return
-			end
-			local bcf, bsize = car:GetBoundingBox()
-			scan.Size = Vector3.new(bsize.X + 1.2, 0.08, bsize.Z + 1.2)
-			scan.CFrame = bcf * CFrame.new(0, -bsize.Y / 2 + lerp(0.1, bsize.Y + 0.4, k), 0)
-			scan.Transparency = if k >= 1 then 1 else 0.1 + k * 0.7
-			scanLight.Brightness = if k >= 1 then 0 else 5 * (1 - k)
-		end)
-		lensFlare(Ui.tint(color, 1.3), math.min(1, 0.55 + level * 0.06), 0.45 + level * 0.09)
-		if level >= 5 then
-			task.delay(hold + dur, function()
-				if current == s then
-					lensFlare(color, 0.6, 0.7, 0.5)
-					sfx("shimmer", 0.35, 1.2, 1.5)
-				end
-			end)
-		end
 	end
 
 	-- Rare : halo au sol qui pulse, contre-jours à la couleur, cône de lumière coloré
@@ -1379,6 +1520,216 @@ local function onStop(s: Session)
 	buildTitle(s)
 end
 
+------------------------------------------------------------------ apparition de la voiture (à l'arrêt)
+-- Animée dans Blender (blender/showmotion.py → ShowMotion.reveal) : les griffes jaillissent du sol et se
+-- referment sur l'ombre de la voiture, la colonne soulève le plateau, la voiture vrille pendant que le
+-- rayon du scanner la dévoile de bas en haut, les lames de lumière montent en couronne ; puis les
+-- griffes claquent en s'ouvrant (l'éclat, onBurst), les lames tombent en corolle et la voiture
+-- redescend se caler sur ses suspensions. Durée par rareté : REVEAL.
+local function resetProps(st: Stage)
+	for _, c in st.claws do
+		c.arm.Transparency = 1
+		c.glow.Transparency = 1
+	end
+	for _, b in st.blades do
+		b.Transparency = 1
+	end
+	for _, p in { st.liftCol, st.liftGlow, st.shock } do
+		p.Transparency = 1
+	end
+	st.scanBar.Transparency = 1
+	st.carLightPart.CFrame = at(0, 4, 0)
+	if st.kit then
+		ShowKit.place(st.ring, "Scan_Ring", at(0, 0.14, 0), Vector3.new(8.6, 2, 8.6))
+		st.ring.Transparency = 0.2
+	end
+end
+
+local function onStop(s: Session)
+	local st = stage :: Stage
+	local level = s.level
+	local color = s.rarity.color
+	local R = ShowMotion.reveal
+	local dur = s.revealDur
+	s.stopped = true
+	s.kickAt, s.kickAmp = s.stopTime, 0.5
+	if s.riser then
+		tween(s.riser, 0.15, { Volume = 0 })
+	end
+	local big = level >= 3
+	local liftAmp = if big then 3 else 1.5
+	local turns = if big then 1 else 0.5 -- la courbe finit à 2 : deux tours, un seul pour les petites prises
+	local bladeScale = if big then 1 + (level - 3) * 0.07 else 0.6
+	local bladeCount = math.min(#st.blades, math.floor((if big then 5 + level else 6) * (if s.reduced then 0.6 else 1)))
+	local glowColor = Ui.tint(color, 1.3)
+	-- les néons du kit sont de grandes surfaces : on les assombrit, sinon le halo brûle toute l'image
+	local softColor = color:Lerp(BLACK, 0.4)
+	local function bladeColor(i: number): Color3
+		local c = if level == 6 then RAINBOW[(i % #RAINBOW) + 1] elseif level == 7 then (if i % 2 == 0 then C(255, 40, 60) else C(90, 0, 16)) else color
+		return c:Lerp(BLACK, 0.3)
+	end
+
+	-- prise : les griffes claquent sur l'ombre, la colonne démarre
+	sfx("tick", 0.6, 0.55, 0.3)
+	sfx("clack", 0.28, 0.8, 0.3)
+	sfx("zip", 0.26 + level * 0.03, math.clamp(1.1 / dur, 0.6, 1.6), dur * BURST_AT + 0.15)
+	for _, g in st.gate do
+		g.Color = if st.kit then softColor else WHITE
+	end
+	for _, c in st.claws do
+		c.arm.Transparency = 0
+		c.glow.Transparency = 0
+		c.glow.Color = softColor
+	end
+	if st.liftCol and st.liftGlow then
+		st.liftCol.Transparency = 0
+		st.liftGlow.Transparency = 0
+		st.liftGlow.Color = softColor
+	end
+	if w then
+		w.rim.Color = RIM_IDLE
+	end
+	st.carLight.Color = color
+	local w = s.winner
+	if w and w.highlight then
+		w.highlight.OutlineColor = Ui.tint(color, 1.4)
+		w.highlight.OutlineTransparency = 0
+	end
+
+	local scan = part(st.fx, { Name = "Scan", Material = Enum.Material.Neon, Color = glowColor, Transparency = 1 })
+	local scanRing = ShowKit.piece("Scan_Ring", st.fx, { Color = glowColor, Material = Enum.Material.Neon, Transparency = 1 })
+	local scanLight = Instance.new("PointLight")
+	scanLight.Color = color
+	scanLight.Range = 14
+	scanLight.Brightness = 0
+	scanLight.Parent = scan
+
+	local burst, landed, unveiled = false, false, false
+	local burstTime = 0
+	local outline = 0
+	table.insert(s.updates, function(t: number, dt: number)
+		local since = t - s.stopTime
+		local u = clamp01(since / dur)
+		local claw = math.max(-0.22, curve(R.claw, u))
+		local pod = curve(R.lift, u) * liftAmp
+		local show = curve(R.show, u)
+		local blade = curve(R.blade, u)
+		local fan = curve(R.fan, u)
+		local orbit = curve(R.orbit, u) * math.pi * 2
+		local glowK = curve(R.burst, u)
+		s.pose.pod = pod
+		s.pose.yaw = curve(R.spin, u) * turns * math.pi * 2
+		s.pose.drop = -0.16 * curve(R.squash, u)
+		s.pose.pitch = math.rad(curve(R.pitch, u) * (if big then 5 else 3))
+
+		-- griffes : jaillissent du sol (premier dixième), puis suivent le plateau
+		-- ouvertes, elles se rétractent dans leur charnière : la voiture reste seule sur son podium
+		local rise = -2.6 * (1 - smooth(0, 0.1, u))
+		local hinge = lerp(CLAW_OPEN, CLAW_CLOSED, claw)
+		local center = at(0, pod + rise, 0)
+		local fold = if burst then smooth(0.16, 0.55, since - burstTime) else 0
+		for _, c in st.claws do
+			if fold >= 1 then
+				c.arm.Transparency = 1
+				c.glow.Transparency = 1
+				continue
+			end
+			local cf = center * CFrame.Angles(0, c.yaw, 0) * CFrame.new(0, 0.55, CLAW_RADIUS) * CFrame.Angles(-hinge, 0, 0)
+			ShowKit.place(c.arm, "Claw_Arm", cf, 1 - fold * 0.95)
+			ShowKit.place(c.glow, "Claw_Glow", cf, 1 - fold * 0.95)
+		end
+		-- colonne de levage sous le plateau
+		if st.liftCol and st.liftGlow then
+			local cf = at(0, pod + 0.34, 0)
+			ShowKit.place(st.liftCol, "Lift_Col", cf)
+			ShowKit.place(st.liftGlow, "Lift_Glow", cf)
+		end
+		-- lames de lumière : montent en couronne, tournent, puis tombent en corolle
+		for i, b in st.blades do
+			if i > bladeCount or blade <= 0.001 then
+				b.Transparency = 1
+				continue
+			end
+			local a = (i / bladeCount) * math.pi * 2 + orbit
+			local cf = at(0, -10 * bladeScale * (1 - blade), 0) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, BLADE_RADIUS) * CFrame.Angles(fan * math.rad(72), 0, 0)
+			ShowKit.place(b, "Blade", cf, Vector3.new(0.5, bladeScale, 1))
+			b.Color = bladeColor(i)
+			b.Transparency = math.min(1, lerp(0.9, 0.35, clamp01(blade * 1.6)) + s.calm * 0.5)
+		end
+		-- lumière portée par la voiture
+		st.carLightPart.CFrame = at(0, 4 + pod, 0)
+		st.carLight.Brightness = (if burst then 0.35 + level * 0.1 else 0.15) + glowK * (1.2 + level * 0.25)
+
+		-- l'ombre se dévoile : le rayon du scanner remonte la voiture, la couleur apparaît derrière lui
+		local car = if w then w.car else nil
+		local hl = if w then w.highlight else nil
+		if hl and hl.Parent then
+			if show <= 0 then
+				if level == 7 then
+					-- Secret : l'ombre grésille entre rouge, noir et blanc avant de céder
+					local roll = math.random()
+					hl.FillColor = if roll < 0.4 then C(255, 40, 60) elseif roll < 0.75 then BLACK else WHITE
+				end
+			else
+				if not unveiled then
+					unveiled = true
+					hl.FillColor = WHITE
+					if car then
+						car:SetAttribute("Silhouette", false)
+					end
+				end
+				hl.FillTransparency = clamp01(show) ^ 1.5
+				if show >= 1 then
+					outline = math.min(1, outline + dt / 0.7)
+					hl.OutlineTransparency = outline
+				end
+			end
+		end
+		if car and car.Parent and show > 0 and show < 1 then
+			local bcf, bsize = car:GetBoundingBox()
+			local y = -bsize.Y / 2 + lerp(0.1, bsize.Y + 0.4, show)
+			scan.Size = Vector3.new(bsize.X + 1.2, 0.08, bsize.Z + 1.2)
+			scan.CFrame = bcf * CFrame.new(0, y, 0)
+			scan.Transparency = 0.1 + show * 0.7
+			scanLight.Brightness = 5 * (1 - show)
+			if scanRing then
+				ShowKit.place(scanRing, "Scan_Ring", CFrame.new((bcf * CFrame.new(0, y, 0)).Position), Vector3.new(7.3, 3, 7.3))
+				scanRing.Transparency = 0.05 + show * 0.5
+			end
+		elseif show >= 1 then
+			scan.Transparency = 1
+			scanLight.Brightness = 0
+			if scanRing then
+				scanRing.Transparency = 1
+			end
+		end
+		st.scanBar.Transparency = math.min(1, st.scanBar.Transparency + dt * 4)
+
+		-- l'éclat : les griffes s'ouvrent
+		if not burst and u >= BURST_AT then
+			burst = true
+			burstTime = since
+			s.kickAt, s.kickAmp = t, 1
+			onBurst(s)
+		end
+		-- onde de choc à hauteur du plateau
+		if burst and st.shock then
+			local k = clamp01((since - burstTime) / 0.55)
+			local rad = lerp(7.5, 30 + level * 2, 1 - (1 - k) ^ 3)
+			ShowKit.place(st.shock, "Scan_Ring", at(0, POD_TOP + pod + 0.6, 0), Vector3.new(rad, 6 * (1 - k) + 1, rad))
+			st.shock.Color = WHITE:Lerp(color, k)
+			st.shock.Transparency = if k >= 1 then 1 else 0.05 + k * 0.9
+		end
+		-- la voiture retombe sur ses suspensions
+		if not landed and u >= LAND_AT then
+			landed = true
+			sfx("low", 0.4 + level * 0.04, 1.25, 0.8)
+			floorRing(s, glowColor, 11 + level, 0.55)
+			s.kickAt, s.kickAmp = t, 0.6
+		end
+	end)
+end
+
 ------------------------------------------------------------------ caméra par rareté (après l'arrêt)
 -- Rend (CFrame, champ de vision) à l'instant `since` après l'arrêt, depuis la position de fin de défilement.
 local function presentShot(s: Session, since: number): (CFrame, number)
@@ -1455,6 +1806,9 @@ local function update(s: Session, dt: number)
 		end
 	end
 	local spin = t * lerp(0.2, 0.75, 1 - speedK)
+	-- vrille de présentation : chaque voiture tourne sur son plateau au début du défilement, puis se
+	-- cale de trois-quarts avant la fin (les nervures du plateau Blender rendent le mouvement lisible)
+	local whirl = (1 - clamp01(u / 0.8)) ^ 2
 	for k = math.max(1, first), math.min(#s.order, last) do
 		local rig = s.visible[k]
 		if not rig then
@@ -1470,24 +1824,38 @@ local function update(s: Session, dt: number)
 		-- présentation : la plaque tourne, la voiture suit ; légère plongée au freinage, petit
 		-- rebond de suspension pendant la course
 		-- trois-quarts avant tourné vers la caméra, léger balancement de la plaque en fin de course
-		local yaw = -math.pi / 2 - 0.55 + math.sin(spin + k) * 0.18 * (1 - speedK)
+		local yaw = -math.pi / 2 - 0.55 + math.sin(spin + k) * 0.18 * (1 - speedK) + whirl * (math.pi * 4 + k * 0.9)
 		local tilt = math.clamp(-accel * 0.0025, -0.06, 0.06) * (1 - (if s.stopped then 1 else 0))
 		local bob = math.sin(t * 9 + k) * 0.03 * speedK
+		-- le plateau se soulève légèrement en passant sous le portique
+		local pod = if st.kit then center * center * 0.28 else 0
+		local pitch = 0
 		if s.stopped and k == dir.slots then
+			-- apparition : pose calculée depuis les courbes Blender (onStop), puis lent balancement
 			local since = t - s.stopTime
-			bob = if since < 0.45 then math.sin(since / 0.45 * math.pi) * (0.6 + level * 0.15) else 0
-			yaw = -math.pi / 2 - 0.55 + math.sin(since * 0.55) * 0.55
+			local pose = s.pose
+			bob = pose.drop
+			pod = pose.pod
+			pitch = pose.pitch
+			tilt = 0
+			yaw = -math.pi / 2 - 0.55 + pose.yaw + math.sin(math.max(0, since - s.revealDur) * 0.55) * 0.55
 		end
-		placeRig(rig, x, yaw, bob, tilt)
+		placeRig(rig, x, yaw, bob, tilt, pod, pitch)
 		-- rim de la plaque : s'allume au centre
 		if not (s.stopped and k == dir.slots) then
-			rig.rim.Color = C(90, 100, 130):Lerp(WHITE, center * 0.8)
+			if rig.mark then
+				rig.rim.Color = RIM_IDLE:Lerp(C(165, 182, 240), center * 0.7)
+				rig.mark.Color = MARK_IDLE:Lerp(C(150, 168, 235), center * center)
+			else
+				rig.rim.Color = RIM_IDLE:Lerp(WHITE, center * 0.8)
+			end
 		end
 		-- les autres voitures s'effacent (Mythique+), ou s'assombrissent à l'arrêt
 		if dir.fadeOthers and k ~= dir.slots then
 			fade(rig, math.max(smooth(0.72, 0.95, u), if s.stopped then 1 else 0))
 		elseif s.stopped and k ~= dir.slots then
-			fade(rig, math.min(0.85, (t - s.stopTime) * 2))
+			-- à l'arrêt les autres voitures quittent la scène : la gagnante reste seule avec la machinerie
+			fade(rig, math.min(1, (t - s.stopTime) * 3))
 		end
 		-- grandes raretés : le liseré de la gagnante prend la couleur de sa rareté à la fin du ralentissement
 		if dir.silhouette and k == dir.slots and not s.stopped and u > 0.55 and rig.highlight then
@@ -1509,14 +1877,39 @@ local function update(s: Session, dt: number)
 				sfx("low", 0.25 + tension * 0.4, 1, 0.8) -- battement de cœur des grandes prises
 			end
 			for _, g in st.gate do
-				g.Color = WHITE
+				g.Color = if st.kit then C(196, 210, 255) else WHITE
 			end
+			s.pingAt = clock
 		end
 	end
 	if not s.stopped then
+		-- néons du portique : flash à chaque voiture, puis respiration (courbe Blender cruise.pulse)
+		local breath = if st.kit then C(70, 80, 122):Lerp(C(112, 126, 178), curve(ShowMotion.cruise.pulse, (t % 1.4) / 1.4)) else C(150, 160, 190)
 		for _, g in st.gate do
-			g.Color = g.Color:Lerp(C(150, 160, 190), math.min(1, dt * 6))
+			g.Color = g.Color:Lerp(breath, math.min(1, dt * 6))
 		end
+		-- rayon du scanner : balaie le portique, d'autant plus vite que les voitures défilent
+		s.scanPhase += dt * (1.6 + speedK * 9)
+		local gz = if st.kit then -10 else -8
+		st.scanBar.CFrame = at(0, 1.3 + 12.2 * (0.5 - 0.5 * math.cos(s.scanPhase)), gz)
+		st.scanBar.Color = st.gate[1].Color
+		st.scanBar.Transparency = lerp(0.25, 0.6, speedK) + (1 - smooth(INTRO, 0.9, t))
+		-- anneau au sol : une onde part du centre à chaque voiture qui passe (cruise.ring)
+		if st.kit then
+			local pu = clamp01((os.clock() - s.pingAt) / 0.42)
+			local rad = lerp(8.4, 10.2, curve(ShowMotion.cruise.ring, pu))
+			ShowKit.place(st.ring, "Scan_Ring", at(0, 0.14, 0), Vector3.new(rad, 1, rad))
+			st.ring.Transparency = lerp(0.4, 0.92, pu)
+			st.ring.Color = st.gate[1].Color
+		end
+		-- les deux projecteurs latéraux balaient l'estrade pendant le défilement rapide
+		for i, a1 in st.beamEnds do
+			if i ~= 2 then
+				a1.WorldPosition = st.beamHome[i] + Vector3.new(math.sin(t * 1.9 + i * 2) * 7 * speedK, 0, math.cos(t * 1.3 + i) * 3 * speedK)
+			end
+		end
+	elseif st.kit then
+		st.ring.Transparency = math.max(0.5, st.ring.Transparency - dt * 2)
 	end
 
 	-- plateau : colonnes qui ondulent avec le défilement, tirets au sol qui filent
@@ -1621,7 +2014,22 @@ local function update(s: Session, dt: number)
 		fov = lerp(50, 44, k) - tension * 7 - (1 - speedK) * 2
 	else
 		local since = t - s.stopTime
-		camCf, fov = presentShot(s, since)
+		-- apparition : la caméra plonge en contre-plongée serrée sous la voiture qui monte (courbe
+		-- Blender reveal.cam), puis recule vers le plan de présentation à l'ouverture des griffes
+		local rv = s.revealDur
+		camCf, fov = presentShot(s, math.max(0, since - rv * BURST_AT))
+		if since < rv then
+			local ru = since / rv
+			local ck = clamp01(curve(ShowMotion.reveal.cam, ru))
+			if ck > 0 then
+				local side = if s.token % 2 == 0 then 1 else -1
+				-- elle monte avec le plateau : vue de dessous, le plateau levé cacherait la voiture
+				local low = CFrame.lookAt(at(side * 7.5, 1.7 + s.pose.pod * 0.85, 15.5).Position, at(0, 2 + s.pose.pod, 0).Position)
+				camCf = camCf:Lerp(low, ck)
+				fov = lerp(fov, 52, ck)
+			end
+			fov += curve(ShowMotion.reveal.fov, ru) * 5
+		end
 		barH = lerp(0.12, 0.06, smooth(0, 0.6, since)) * (1 - smooth(dir.present, dir.present + 0.5, since))
 		-- quand la carte de choix arrive : la voiture remonte dans le cadre (entre le titre et la carte),
 		-- le titre du plateau s'efface pour ne pas doubler celui de la carte
@@ -1653,7 +2061,7 @@ local function update(s: Session, dt: number)
 	s.camCf = s.camCf:Lerp(camCf, math.min(1, dt * (if s.stopped then 5 else 12)))
 	s.fov += (fov - s.fov) * math.min(1, dt * 6)
 	-- coup de caméra à l'arrêt : petit zoom sec et secousse qui retombent aussitôt
-	local kick = if s.stopped then math.exp(-(t - s.stopTime) * 5) else 0
+	local kick = if s.stopped then math.exp(-(t - s.kickAt) * 5) * s.kickAmp else 0
 	local amp = 0.3 + level * 0.1
 	camera.CFrame = s.camCf * CFrame.Angles(math.noise(t * 22, 11) * 0.03 * amp * kick, math.noise(t * 22, 13) * 0.03 * amp * kick, math.noise(t * 18, 17) * 0.02 * amp * kick)
 	camera.FieldOfView = s.fov - (2 + level * 0.8) * kick
@@ -1687,8 +2095,9 @@ local function teardown(s: Session)
 	for _, rig in s.visible do
 		if rig == s.winner then
 			rig.car:Destroy()
-			rig.disc:Destroy()
-			rig.rim:Destroy()
+			for _, p in podParts(rig) do
+				p:Destroy()
+			end
 		else
 			releaseRig(rig)
 		end
@@ -1697,6 +2106,7 @@ local function teardown(s: Session)
 	if st then
 		st.model.Parent = nil
 		st.fx:ClearAllChildren()
+		resetProps(st)
 	end
 	AmbienceController.setStage(nil)
 	if s.dof then
@@ -1730,6 +2140,7 @@ function CaptureReel.play(result: any, startedAt: number, suspense: number): () 
 	local st = stage or buildStage()
 	stage = st
 	st.fx:ClearAllChildren()
+	resetProps(st)
 	st.floor.Color = FLOOR
 	for _, c in st.cols do
 		c.Color = COL_OFF
@@ -1792,6 +2203,12 @@ function CaptureReel.play(result: any, startedAt: number, suspense: number): () 
 		calm = 0,
 		closing = false,
 		prebuild = prebuild,
+		revealDur = REVEAL[level] or 1,
+		pose = { pod = 0, yaw = 0, drop = 0, pitch = 0 },
+		kickAt = 0,
+		kickAmp = 0,
+		pingAt = 0,
+		scanPhase = 0,
 	}
 	current = s
 

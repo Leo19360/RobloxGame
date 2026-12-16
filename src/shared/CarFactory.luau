@@ -16,6 +16,7 @@ local Config = script.Parent:WaitForChild("Config")
 local CarConfig = require(Config.CarConfig)
 local RarityConfig = require(Config.RarityConfig)
 local CarMeshKit = require(Config.CarMeshKitAll)
+local CarFinish = require(script.Parent.CarFinish)
 
 local CarFactory = {}
 
@@ -237,6 +238,7 @@ local function buildFromMesh(model: Model, car: CarConfig.Car, mystery: boolean)
 			m.Material = role.material
 			m.Transparency = role.transparency or 0
 			m.Reflectance = role.reflectance or 0
+			CarFinish.apply(m, p.Name)
 		end
 		m.CastShadow = mat ~= Enum.Material.Neon and mat ~= Enum.Material.Glass
 		m.Parent = model
