@@ -29,6 +29,7 @@ local Ui = require(script.Parent.Ui)
 local UI = require(script.Parent.UIController)
 local MenuDock = require(script.Parent.MenuDock)
 local CaptureReel = require(script.Parent.CaptureReel)
+local CarFactory = require(Shared.CarFactory)
 
 local AdminController = {}
 
@@ -36,11 +37,11 @@ local player = Players.LocalPlayer
 
 ------------------------------------------------------------------ style
 local C = Color3.fromRGB
-local BG = C(17, 19, 27)
-local SIDE = C(11, 12, 18)
-local CARD = C(25, 28, 39)
-local FIELD = C(35, 39, 54)
-local LINE = C(50, 55, 75)
+local BG = C(15, 17, 25)
+local SIDE = C(10, 11, 17)
+local CARD = C(23, 26, 37)
+local FIELD = C(33, 37, 53)
+local LINE = C(46, 51, 72)
 local TEXT = C(240, 242, 250)
 local MUTED = C(140, 148, 172)
 local ACCENT = C(255, 92, 72)
@@ -49,7 +50,9 @@ local GREEN = C(52, 190, 110)
 local ORANGE = C(255, 150, 40)
 local PURPLE = C(150, 95, 255)
 local RED = C(225, 60, 70)
-local GREY = C(58, 63, 84)
+local GREY = C(52, 57, 78)
+local PINK = C(255, 95, 160)
+local YELLOW = C(255, 200, 60)
 local BOLD = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold)
 local MEDIUM = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium)
 local HEAVY = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy)
@@ -148,6 +151,19 @@ local function start()
 			LayoutOrder = nextOrder(),
 			Parent = parent,
 		}, { corner(8) })
+		-- relief : haut un peu plus clair, liseré sombre, léger enfoncement au clic
+		new("UIGradient", { Color = ColorSequence.new(C(255, 255, 255), C(205, 208, 218)), Rotation = 90, Parent = b })
+		new("UIStroke", { Color = C(0, 0, 0), Transparency = 0.6, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
+		local press = new("UIScale", { Parent = b }) :: UIScale
+		b.MouseButton1Down:Connect(function()
+			TweenService:Create(press, TweenInfo.new(0.06), { Scale = 0.95 }):Play()
+		end)
+		b.MouseButton1Up:Connect(function()
+			TweenService:Create(press, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		end)
+		b.MouseLeave:Connect(function()
+			press.Scale = 1
+		end)
 		local base = color
 		b:SetAttribute("Base", base)
 		b.MouseEnter:Connect(function()
@@ -188,7 +204,7 @@ local function start()
 	end
 
 	local function input(parent: Instance, placeholder: string, width: number): TextBox
-		return new("TextBox", {
+		local box = new("TextBox", {
 			PlaceholderText = placeholder,
 			Text = "",
 			ClearTextOnFocus = false,
@@ -201,7 +217,15 @@ local function start()
 			Size = UDim2.fromOffset(width, 34),
 			LayoutOrder = nextOrder(),
 			Parent = parent,
-		}, { corner(8), stroke(LINE), pad(0, 10) })
+		}, { corner(8), stroke(LINE), pad(0, 10) }) :: TextBox
+		local st = box:FindFirstChildOfClass("UIStroke") :: UIStroke
+		box.Focused:Connect(function()
+			TweenService:Create(st, TweenInfo.new(0.15), { Color = BLUE, Thickness = 1.5 }):Play()
+		end)
+		box.FocusLost:Connect(function()
+			TweenService:Create(st, TweenInfo.new(0.15), { Color = LINE, Thickness = 1 }):Play()
+		end)
+		return box
 	end
 
 	-- groupe de choix (un seul actif) ; renvoie une fonction qui donne la valeur choisie
@@ -231,10 +255,16 @@ local function start()
 	end
 
 	-- carte : titre, puis contenu en colonne (taille automatique)
-	local function card(parent: Instance, title: string, icon: string?): Frame
-		local c = new("Frame", { BackgroundColor3 = CARD, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = nextOrder(), Parent = parent }, { corner(12), stroke(LINE), pad(14, 16) }) :: Frame
+	local cardColor = BLUE -- couleur des badges de titre de la page en cours de construction
+	local function card(parent: Instance, title: string, icon: string?, color: Color3?): Frame
+		local tint = color or cardColor
+		local c = new("Frame", { BackgroundColor3 = CARD, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = nextOrder(), Parent = parent }, { corner(14), stroke(LINE), pad(14, 16, 16, 16) }) :: Frame
+		new("UIGradient", { Color = ColorSequence.new(C(255, 255, 255), C(200, 204, 216)), Rotation = 90, Parent = c })
 		vlist(10).Parent = c
-		label(c, (if icon then icon .. "  " else "") .. title, 16, TEXT, HEAVY)
+		local head = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 30), LayoutOrder = nextOrder(), Parent = c }) :: Frame
+		local badge = new("Frame", { BackgroundColor3 = tint, BackgroundTransparency = 0.78, Size = UDim2.fromOffset(30, 30), Parent = head }, { corner(8), new("UIStroke", { Color = tint, Transparency = 0.5, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
+		new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Text = icon or "•", TextSize = 16, FontFace = BOLD, TextColor3 = TEXT, Parent = badge })
+		new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(42, 0), Size = UDim2.new(1, -42, 1, 0), Text = title, TextSize = 17, FontFace = HEAVY, TextColor3 = TEXT, TextXAlignment = Enum.TextXAlignment.Left, Parent = head })
 		return c
 	end
 
@@ -266,8 +296,20 @@ local function start()
 	------------------------------------------------------------------ fenêtre
 	local gui: ScreenGui = new("ScreenGui", { Name = "AdminGui", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 70, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = player:WaitForChild("PlayerGui") })
 	local shade = new("Frame", { Name = "Shade", BackgroundColor3 = C(0, 0, 0), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, Parent = gui }) :: Frame
-	local window = new("Frame", { Name = "Window", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, H), BackgroundColor3 = BG, Visible = false, Parent = gui }, { corner(16), stroke(C(70, 76, 102), 1.5) }) :: Frame
-	local fit = new("UIScale", { Parent = window }) :: UIScale
+	-- support : ombre douce en couches, puis la fenêtre (le UIScale s'applique aux deux)
+	local holder = new("Frame", { Name = "Holder", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, H), BackgroundTransparency = 1, Visible = false, Parent = gui }) :: Frame
+	for i, t in { 0.86, 0.92, 0.96 } do
+		new("Frame", { Name = "Shadow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 6 + i * 3), Size = UDim2.new(1, i * 14, 1, i * 14), BackgroundColor3 = C(0, 0, 0), BackgroundTransparency = t, Parent = holder }, { corner(16 + i * 7) })
+	end
+	local window = new("Frame", { Name = "Window", Size = UDim2.fromScale(1, 1), BackgroundColor3 = BG, Parent = holder }, { corner(18), stroke(C(66, 72, 100), 1.5) }) :: Frame
+	new("UIGradient", { Color = ColorSequence.new(C(255, 255, 255), C(185, 188, 200)), Rotation = 90, Parent = window })
+	local fit = new("UIScale", { Parent = holder }) :: UIScale
+	-- flou du décor derrière le panneau
+	local blur = Instance.new("BlurEffect")
+	blur.Name = "AdminBlur"
+	blur.Size = 0
+	blur.Enabled = false
+	blur.Parent = game:GetService("Lighting")
 	local function refit()
 		local cam = Workspace.CurrentCamera
 		local vp = if cam then cam.ViewportSize else Vector2.new(1280, 720)
@@ -279,8 +321,9 @@ local function start()
 	end
 
 	-- barre latérale
-	local side = new("Frame", { Name = "Side", BackgroundColor3 = SIDE, Size = UDim2.new(0, 200, 1, 0), Parent = window }, { corner(16) }) :: Frame
-	new("Frame", { BackgroundColor3 = SIDE, BorderSizePixel = 0, Position = UDim2.new(1, -16, 0, 0), Size = UDim2.new(0, 16, 1, 0), Parent = side })
+	local side = new("Frame", { Name = "Side", BackgroundColor3 = SIDE, Size = UDim2.new(0, 200, 1, 0), Parent = window }, { corner(18) }) :: Frame
+	new("Frame", { BackgroundColor3 = SIDE, BorderSizePixel = 0, Position = UDim2.new(1, -18, 0, 0), Size = UDim2.new(0, 18, 1, 0), Parent = side })
+	new("Frame", { BackgroundColor3 = LINE, BackgroundTransparency = 0.4, BorderSizePixel = 0, Position = UDim2.new(1, 0, 0, 16), Size = UDim2.new(0, 1, 1, -32), Parent = side })
 	local brand = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 76), Parent = side }) :: Frame
 	local logo = new("Frame", { BackgroundColor3 = ACCENT, Position = UDim2.fromOffset(18, 20), Size = UDim2.fromOffset(38, 38), Parent = brand }, { corner(10) })
 	new("UIGradient", { Color = ColorSequence.new(C(255, 140, 70), C(235, 50, 90)), Rotation = 45, Parent = logo })
@@ -293,10 +336,23 @@ local function start()
 
 	-- zone de contenu : titre de la page, bouton fermer, pages
 	local main = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(200, 0), Size = UDim2.new(1, -200, 1, 0), Parent = window }) :: Frame
-	local pageTitle = new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(24, 18), Size = UDim2.new(1, -100, 0, 28), Text = "", TextSize = 24, FontFace = HEAVY, TextColor3 = TEXT, TextXAlignment = Enum.TextXAlignment.Left, Parent = main }) :: TextLabel
-	local pageSub = new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(24, 46), Size = UDim2.new(1, -100, 0, 18), Text = "", TextSize = 13, FontFace = MEDIUM, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, Parent = main }) :: TextLabel
-	local closeBtn = new("TextButton", { AutoButtonColor = true, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 18), Size = UDim2.fromOffset(38, 38), BackgroundColor3 = FIELD, Text = "X", TextSize = 18, FontFace = BOLD, TextColor3 = TEXT, Parent = main }, { corner(10) }) :: TextButton
-	local content = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(24, 80), Size = UDim2.new(1, -36, 1, -92), ClipsDescendants = true, Parent = main }) :: Frame
+	local pageBadge = new("Frame", { Position = UDim2.fromOffset(24, 16), Size = UDim2.fromOffset(46, 46), BackgroundColor3 = BLUE, Parent = main }, { corner(12) }) :: Frame
+	local pageBadgeGrad = new("UIGradient", { Color = ColorSequence.new(C(255, 255, 255), C(150, 150, 160)), Rotation = 45, Parent = pageBadge })
+	local _ = pageBadgeGrad
+	local pageIcon = new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Text = "", TextSize = 22, FontFace = BOLD, TextColor3 = TEXT, Parent = pageBadge }) :: TextLabel
+	local pageTitle = new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(84, 15), Size = UDim2.new(1, -160, 0, 28), Text = "", TextSize = 24, FontFace = HEAVY, TextColor3 = TEXT, TextXAlignment = Enum.TextXAlignment.Left, Parent = main }) :: TextLabel
+	local pageSub = new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(84, 44), Size = UDim2.new(1, -160, 0, 18), Text = "", TextSize = 13, FontFace = MEDIUM, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, Parent = main }) :: TextLabel
+	local underline = new("Frame", { BorderSizePixel = 0, Position = UDim2.fromOffset(24, 72), Size = UDim2.new(1, -48, 0, 1), BackgroundColor3 = LINE, Parent = main }) :: Frame
+	local underlineGrad = new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.6), NumberSequenceKeypoint.new(1, 1) }), Parent = underline })
+	local _ = underlineGrad
+	local closeBtn = new("TextButton", { AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 20), Size = UDim2.fromOffset(38, 38), BackgroundColor3 = FIELD, Text = "X", TextSize = 16, FontFace = HEAVY, TextColor3 = MUTED, Parent = main }, { corner(10), stroke(LINE) }) :: TextButton
+	closeBtn.MouseEnter:Connect(function()
+		TweenService:Create(closeBtn, TweenInfo.new(0.12), { BackgroundColor3 = RED, TextColor3 = TEXT }):Play()
+	end)
+	closeBtn.MouseLeave:Connect(function()
+		TweenService:Create(closeBtn, TweenInfo.new(0.12), { BackgroundColor3 = FIELD, TextColor3 = MUTED }):Play()
+	end)
+	local content = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(24, 86), Size = UDim2.new(1, -36, 1, -98), ClipsDescendants = true, Parent = main }) :: Frame
 
 	------------------------------------------------------------------ ouverture
 	local isOpen = false
@@ -309,16 +365,20 @@ local function start()
 		if open then
 			refit()
 			shade.Visible = true
-			window.Visible = true
+			holder.Visible = true
 			fit.Scale *= 0.94
 			local target = fit.Scale / 0.94
-			TweenService:Create(fit, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = target }):Play()
-			TweenService:Create(shade, TweenInfo.new(0.2), { BackgroundTransparency = 0.45 }):Play()
+			TweenService:Create(fit, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = target }):Play()
+			TweenService:Create(shade, TweenInfo.new(0.2), { BackgroundTransparency = 0.5 }):Play()
+			blur.Enabled = true
+			TweenService:Create(blur, TweenInfo.new(0.25), { Size = 14 }):Play()
 			onOpen()
 		else
-			window.Visible = false
+			holder.Visible = false
 			shade.Visible = false
 			shade.BackgroundTransparency = 1
+			blur.Size = 0
+			blur.Enabled = false
 		end
 	end
 	closeBtn.Activated:Connect(function()
@@ -352,30 +412,49 @@ local function start()
 	end
 
 	------------------------------------------------------------------ navigation
-	local pages: { [string]: Frame } = {}
+	local pages: { [string]: CanvasGroup } = {}
 	local navButtons: { [string]: TextButton } = {}
 	local onShow: { [string]: () -> () } = {}
 	local currentPage = ""
 	local NAV = {
-		{ "players", "👥", "Joueurs", "Donner, gérer et sanctionner les joueurs du serveur" },
-		{ "cars", "🚗", "Voitures", "Donner une voiture, la poser devant toi ou voir sa cinématique" },
-		{ "boosts", "⚡", "Boosts", "Boosts pour tout le serveur : chance, argent et Force" },
-		{ "events", "🎬", "Événements", "Grand Prix, cinématiques et annonces" },
-		{ "me", "🧍", "Moi", "Ton personnage : vitesse, saut et téléportations" },
-		{ "server", "🖥", "Serveur", "État du serveur, sauvegardes, bannissements et journal" },
+		{ "players", "👥", "Joueurs", "Donner, gérer et sanctionner les joueurs du serveur", BLUE },
+		{ "cars", "🚗", "Voitures", "Donner une voiture, la poser devant toi ou voir sa cinématique", ACCENT },
+		{ "boosts", "⚡", "Boosts", "Boosts pour tout le serveur : chance, argent et Force", YELLOW },
+		{ "events", "🎬", "Événements", "Grand Prix, cinématiques et annonces", PURPLE },
+		{ "me", "🧍", "Moi", "Ton personnage : vitesse, saut et téléportations", GREEN },
+		{ "server", "🖥", "Serveur", "État du serveur, sauvegardes, bannissements et journal", C(120, 140, 175) },
 	}
+	local pageColor: { [string]: Color3 } = {}
+	for _, n in NAV do
+		pageColor[n[1]] = n[5]
+	end
 	local function show(id: string)
 		currentPage = id
 		for _, n in NAV do
 			local on = n[1] == id
-			pages[n[1]].Visible = on
+			local page = pages[n[1]]
+			if on and not page.Visible then
+				-- arrivée de la page : fondu et petit glissement vers le haut
+				page.GroupTransparency = 1
+				page.Position = UDim2.fromOffset(0, 10)
+				TweenService:Create(page, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { GroupTransparency = 0, Position = UDim2.fromOffset(0, 0) }):Play()
+			end
+			page.Visible = on
 			local b = navButtons[n[1]]
-			recolor(b, if on then FIELD else SIDE)
+			recolor(b, if on then n[5]:Lerp(SIDE, 0.78) else SIDE)
+			b.BackgroundTransparency = if on then 0 else 1
 			local bar = b:FindFirstChild("Bar") :: Frame
 			bar.Visible = on
+			local name = b:FindFirstChild("Name") :: TextLabel
+			name.TextColor3 = if on then TEXT else MUTED
+			local chip = b:FindFirstChild("Chip") :: Frame
+			chip.BackgroundTransparency = if on then 0.35 else 0.85
 			if on then
 				pageTitle.Text = n[3]
 				pageSub.Text = n[4]
+				pageIcon.Text = n[2]
+				pageBadge.BackgroundColor3 = n[5]
+				underline.BackgroundColor3 = n[5]
 			end
 		end
 		if onShow[id] then
@@ -383,14 +462,35 @@ local function start()
 		end
 	end
 	for _, n in NAV do
-		pages[n[1]] = new("Frame", { Name = n[1], BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, Parent = content })
+		pages[n[1]] = new("CanvasGroup", { Name = n[1], BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, Parent = content })
 		local b = button(nav, "", SIDE, 176, function()
 			show(n[1])
-		end, 42)
-		b.Size = UDim2.new(1, 0, 0, 42)
-		new("Frame", { Name = "Bar", BackgroundColor3 = ACCENT, Position = UDim2.fromOffset(0, 10), Size = UDim2.fromOffset(4, 22), Visible = false, Parent = b }, { corner(2) })
-		new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 0), Size = UDim2.fromOffset(28, 42), Text = n[2], TextSize = 18, FontFace = BOLD, TextColor3 = TEXT, Parent = b })
-		new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, -52, 1, 0), Text = n[3], TextSize = 15, FontFace = BOLD, TextColor3 = TEXT, TextXAlignment = Enum.TextXAlignment.Left, Parent = b })
+		end, 46)
+		b.Size = UDim2.new(1, 0, 0, 46)
+		b.BackgroundTransparency = 1
+		b.MouseEnter:Connect(function()
+			if currentPage ~= n[1] then
+				b.BackgroundTransparency = 0.4
+			end
+		end)
+		b.MouseLeave:Connect(function()
+			if currentPage ~= n[1] then
+				b.BackgroundTransparency = 1
+			end
+		end)
+		local grad = b:FindFirstChildOfClass("UIGradient")
+		if grad then
+			grad.Rotation = 0
+			grad.Color = ColorSequence.new(C(255, 255, 255), C(150, 150, 160))
+		end
+		local st = b:FindFirstChildOfClass("UIStroke")
+		if st then
+			st.Enabled = false
+		end
+		new("Frame", { Name = "Bar", BackgroundColor3 = n[5], Position = UDim2.fromOffset(0, 11), Size = UDim2.fromOffset(4, 24), Visible = false, Parent = b }, { corner(2) })
+		local chip = new("Frame", { Name = "Chip", BackgroundColor3 = n[5], BackgroundTransparency = 0.85, Position = UDim2.fromOffset(12, 8), Size = UDim2.fromOffset(30, 30), Parent = b }, { corner(8) })
+		new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Text = n[2], TextSize = 16, FontFace = BOLD, TextColor3 = TEXT, Parent = chip })
+		new("TextLabel", { Name = "Name", BackgroundTransparency = 1, Position = UDim2.fromOffset(52, 0), Size = UDim2.new(1, -56, 1, 0), Text = n[3], TextSize = 15, FontFace = BOLD, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, Parent = b })
 		navButtons[n[1]] = b
 	end
 
@@ -473,6 +573,7 @@ local function start()
 	------------------------------------------------------------------ JOUEURS
 	do
 		local P = pages.players
+		cardColor = BLUE
 		local left = new("Frame", { BackgroundColor3 = CARD, Size = UDim2.new(0, 230, 1, 0), Parent = P }, { corner(12), stroke(LINE) }) :: Frame
 		local search = new("TextBox", { PlaceholderText = "🔍  Rechercher", Text = "", ClearTextOnFocus = false, TextSize = 14, FontFace = MEDIUM, TextColor3 = TEXT, PlaceholderColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, BackgroundColor3 = FIELD, Position = UDim2.fromOffset(10, 10), Size = UDim2.new(1, -20, 0, 34), Parent = left }, { corner(8), pad(0, 10) }) :: TextBox
 		local list = new("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(6, 52), Size = UDim2.new(1, -12, 1, -58), ScrollBarThickness = 4, ScrollBarImageColor3 = LINE, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = left }) :: ScrollingFrame
@@ -485,17 +586,19 @@ local function start()
 		sheet.Visible = false
 
 		-- en-tête : avatar, nom, statistiques
-		local head = new("Frame", { BackgroundColor3 = CARD, Size = UDim2.new(1, 0, 0, 150), LayoutOrder = nextOrder(), Parent = sheet }, { corner(12), stroke(LINE) }) :: Frame
-		local avatar = new("ImageLabel", { BackgroundColor3 = FIELD, Position = UDim2.fromOffset(16, 16), Size = UDim2.fromOffset(64, 64), Image = "", Parent = head }, { corner(32) }) :: ImageLabel
+		local head = new("Frame", { BackgroundColor3 = CARD, Size = UDim2.new(1, 0, 0, 156), LayoutOrder = nextOrder(), ClipsDescendants = true, Parent = sheet }, { corner(14), stroke(LINE) }) :: Frame
+		local banner = new("Frame", { BackgroundColor3 = BLUE, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 90), Parent = head }) :: Frame
+		new("UIGradient", { Color = ColorSequence.new(C(90, 120, 255), C(170, 90, 255)), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) }), Rotation = 90, Parent = banner })
+		local avatar = new("ImageLabel", { BackgroundColor3 = FIELD, Position = UDim2.fromOffset(16, 14), Size = UDim2.fromOffset(66, 66), Image = "", Parent = head }, { corner(33), new("UIStroke", { Color = TEXT, Thickness = 2, Transparency = 0.2 }) }) :: ImageLabel
 		local nameLabel = new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(94, 20), Size = UDim2.new(1, -110, 0, 26), Text = "", TextSize = 22, FontFace = HEAVY, TextColor3 = TEXT, TextXAlignment = Enum.TextXAlignment.Left, Parent = head }) :: TextLabel
 		local subLabel = new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(94, 50), Size = UDim2.new(1, -110, 0, 18), Text = "", TextSize = 13, FontFace = MEDIUM, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, Parent = head }) :: TextLabel
-		local statRow = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 92), Size = UDim2.new(1, -32, 0, 46), Parent = head }) :: Frame
+		local statRow = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 96), Size = UDim2.new(1, -32, 0, 48), Parent = head }) :: Frame
 		new("UIGridLayout", { CellSize = UDim2.new(1 / 6, -6, 1, 0), CellPadding = UDim2.fromOffset(6, 0), SortOrder = Enum.SortOrder.LayoutOrder, Parent = statRow })
 		local statLabels: { [string]: TextLabel } = {}
-		for i, s in { { "money", "💰 Argent" }, { "force", "💪 Force" }, { "tokens", "🎟 Jetons" }, { "cars", "🚗 Voitures" }, { "rebirths", "🔁 Renaiss." }, { "income", "📈 Revenu/s" } } do
-			local cell = new("Frame", { BackgroundColor3 = FIELD, LayoutOrder = i, Parent = statRow }, { corner(8) })
-			new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(8, 4), Size = UDim2.new(1, -12, 0, 14), Text = s[2], TextSize = 11, FontFace = MEDIUM, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, Parent = cell })
-			statLabels[s[1]] = new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(8, 20), Size = UDim2.new(1, -12, 0, 20), Text = "-", TextSize = 16, FontFace = HEAVY, TextColor3 = TEXT, TextXAlignment = Enum.TextXAlignment.Left, Parent = cell })
+		for i, s in { { "money", "💰 Argent", GREEN }, { "force", "💪 Force", ORANGE }, { "tokens", "🎟 Jetons", PURPLE }, { "cars", "🚗 Voitures", BLUE }, { "rebirths", "🔁 Renaiss.", PINK }, { "income", "📈 Revenu/s", YELLOW } } do
+			local cell = new("Frame", { BackgroundColor3 = s[3]:Lerp(CARD, 0.84), LayoutOrder = i, Parent = statRow }, { corner(9), new("UIStroke", { Color = s[3], Transparency = 0.65, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
+			new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(8, 5), Size = UDim2.new(1, -12, 0, 14), Text = s[2], TextSize = 11, FontFace = MEDIUM, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, Parent = cell })
+			statLabels[s[1]] = new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(8, 21), Size = UDim2.new(1, -12, 0, 22), Text = "-", TextSize = 17, FontFace = HEAVY, TextColor3 = s[3]:Lerp(TEXT, 0.35), TextXAlignment = Enum.TextXAlignment.Left, Parent = cell })
 		end
 
 		-- DONNER : argent, Force, jetons
@@ -632,14 +735,43 @@ local function start()
 		end)
 
 		-- liste des joueurs
-		local function entry(text: string, sub: string, isSelected: boolean, onClick: () -> ())
-			local b = button(list, "", if isSelected then FIELD else CARD, 200, onClick, 46)
-			b.Size = UDim2.new(1, 0, 0, 46)
-			if isSelected then
-				new("Frame", { BackgroundColor3 = ACCENT, Position = UDim2.fromOffset(0, 12), Size = UDim2.fromOffset(3, 22), Parent = b }, { corner(2) })
+		-- photos des joueurs, gardées en cache (une requête par joueur)
+		local heads: { [number]: string } = {}
+		local function headOf(userId: number, img: ImageLabel)
+			if heads[userId] then
+				img.Image = heads[userId]
+				return
 			end
-			new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 5), Size = UDim2.new(1, -20, 0, 20), Text = text, TextSize = 14, FontFace = BOLD, TextColor3 = TEXT, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = b })
-			new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 25), Size = UDim2.new(1, -20, 0, 16), Text = sub, TextSize = 12, FontFace = MEDIUM, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = b })
+			task.spawn(function()
+				local ok, url = pcall(function()
+					return Players:GetUserThumbnailAsync(math.max(1, userId), Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
+				end)
+				if ok then
+					heads[userId] = url
+					img.Image = url
+				end
+			end)
+		end
+		local function entry(text: string, sub: string, isSelected: boolean, onClick: () -> (), userId: number?)
+			local b = button(list, "", if isSelected then BLUE:Lerp(CARD, 0.75) else CARD, 200, onClick, 52)
+			b.Size = UDim2.new(1, 0, 0, 52)
+			local st = b:FindFirstChildOfClass("UIStroke")
+			if st and isSelected then
+				st.Color = BLUE
+				st.Transparency = 0.2
+			end
+			if isSelected then
+				new("Frame", { BackgroundColor3 = BLUE, Position = UDim2.fromOffset(0, 14), Size = UDim2.fromOffset(3, 24), Parent = b }, { corner(2) })
+			end
+			local pic = new("ImageLabel", { BackgroundColor3 = FIELD, Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(36, 36), Image = "", Parent = b }, { corner(18) }) :: ImageLabel
+			if userId then
+				headOf(userId, pic)
+			else
+				new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Text = "🌍", TextSize = 18, FontFace = BOLD, TextColor3 = TEXT, Parent = pic })
+				pic.BackgroundColor3 = GREEN:Lerp(CARD, 0.6)
+			end
+			new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(56, 8), Size = UDim2.new(1, -62, 0, 20), Text = text, TextSize = 14, FontFace = BOLD, TextColor3 = TEXT, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = b })
+			new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(56, 28), Size = UDim2.new(1, -62, 0, 16), Text = sub, TextSize = 12, FontFace = MEDIUM, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Parent = b })
 		end
 
 		local lastThumb: number? = nil
@@ -668,7 +800,7 @@ local function start()
 				return
 			end
 			local q = search.Text:lower()
-			entry("🌍  Tout le serveur", #snapshot.players .. " joueur(s)", everyone, function()
+			entry("Tout le serveur", #snapshot.players .. " joueur(s)", everyone, function()
 				everyone = true
 				selected = nil
 				refreshPlayers()
@@ -682,7 +814,7 @@ local function start()
 						refreshPlayers()
 						showSheet()
 						refreshDetail()
-					end)
+					end, p.userId)
 				end
 			end
 		end
@@ -728,6 +860,7 @@ local function start()
 	------------------------------------------------------------------ VOITURES
 	do
 		local P = pages.cars
+		cardColor = ACCENT
 		local top = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 72), Parent = P }) :: Frame
 		vlist(6).Parent = top
 		local r1 = row(top, 34)
@@ -749,7 +882,7 @@ local function start()
 			setFilter(nil)
 		end, 26)
 		for _, r in RarityConfig.list do
-			rarityButtons[r.id] = button(r2, r.name, GREY, 78, function()
+			rarityButtons[r.id] = button(r2, r.name, GREY, math.max(58, utf8.len(r.name) * 8 + 14), function()
 				setFilter(r.id)
 			end, 26)
 			new("Frame", { BackgroundColor3 = r.color, Position = UDim2.new(0, 6, 1, -4), Size = UDim2.new(1, -12, 0, 2), BorderSizePixel = 0, Parent = rarityButtons[r.id] })
@@ -759,7 +892,7 @@ local function start()
 		end
 
 		local grid = new("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(0, 80), Size = UDim2.new(1, 0, 1, -146), ScrollBarThickness = 5, ScrollBarImageColor3 = LINE, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = P }) :: ScrollingFrame
-		new("UIGridLayout", { CellSize = UDim2.fromOffset(176, 74), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid })
+		new("UIGridLayout", { CellSize = UDim2.new(0.25, -8, 0, 138), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid })
 		pad(2, 2, 10, 6).Parent = grid
 
 		-- barre d'action en bas
@@ -806,27 +939,83 @@ local function start()
 			return a.name < b.name
 		end)
 
+		-- une carte par voiture, construite une fois : aperçu 3D, nom, rareté ; le filtre ne fait que masquer
 		local cells: { [string]: TextButton } = {}
-		renderCars = function()
-			clear(grid)
-			table.clear(cells)
-			local q = search.Text:lower()
+		local function styleCell(id: string)
+			local cell = cells[id]
+			if not cell then
+				return
+			end
+			local r = RarityConfig.byId[CarConfig.byId[id].rarity]
+			local on = id == selectedCar
+			cell.BackgroundColor3 = if on then r.color:Lerp(CARD, 0.7) else CARD
+			local st = cell:FindFirstChildOfClass("UIStroke") :: UIStroke
+			st.Color = if on then r.color else LINE
+			st.Thickness = if on then 2 else 1
+		end
+		local previewQueue: { () -> () } = {}
+		local function buildCells()
 			for i, car in sorted do
-				if (not rarityFilter or car.rarity == rarityFilter) and (q == "" or car.name:lower():find(q, 1, true) or car.id:find(q, 1, true)) then
-					local r = RarityConfig.byId[car.rarity]
-					local on = car.id == selectedCar
-					local cell = new("TextButton", { AutoButtonColor = true, Text = "", BackgroundColor3 = if on then FIELD else CARD, LayoutOrder = i, Parent = grid }, { corner(10), stroke(if on then r.color else LINE, if on then 2 else 1) }) :: TextButton
-					new("Frame", { BackgroundColor3 = r.color, Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(4, 54), BorderSizePixel = 0, Parent = cell }, { corner(2) })
-					new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(22, 10), Size = UDim2.new(1, -30, 0, 34), Text = car.name, TextSize = 14, FontFace = BOLD, TextColor3 = TEXT, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Parent = cell })
-					new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(22, 46), Size = UDim2.new(1, -30, 0, 16), Text = r.name .. (if car.zone > 0 then "  ·  zone " .. car.zone else "  ·  spéciale"), TextSize = 12, FontFace = MEDIUM, TextColor3 = r.color, TextXAlignment = Enum.TextXAlignment.Left, Parent = cell })
-					cell.Activated:Connect(function()
-						selectedCar = car.id
-						pickLabel.Text = car.name
-						pickLabel.TextColor3 = r.color
-						renderCars()
-					end)
-					cells[car.id] = cell
+				local r = RarityConfig.byId[car.rarity]
+				local cell = new("TextButton", { AutoButtonColor = false, Text = "", BackgroundColor3 = CARD, LayoutOrder = i, ClipsDescendants = true, Parent = grid }, { corner(12), stroke(LINE) }) :: TextButton
+				-- halo de rareté derrière la voiture
+				local glow = new("Frame", { BackgroundColor3 = r.color, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 86), Parent = cell }) :: Frame
+				new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 1) }), Rotation = 90, Parent = glow })
+				local view = new("ViewportFrame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(4, 2), Size = UDim2.new(1, -8, 0, 84), Ambient = C(200, 200, 215), LightColor = C(255, 248, 235), LightDirection = Vector3.new(-1, -1.2, -0.8), Parent = cell }) :: ViewportFrame
+				new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 88), Size = UDim2.new(1, -20, 0, 20), Text = car.name, TextSize = 14, FontFace = BOLD, TextColor3 = TEXT, TextTruncate = Enum.TextTruncate.AtEnd, TextXAlignment = Enum.TextXAlignment.Left, Parent = cell })
+				local chip = new("Frame", { BackgroundColor3 = r.color, BackgroundTransparency = 0.75, Position = UDim2.fromOffset(10, 111), Size = UDim2.fromOffset(0, 18), AutomaticSize = Enum.AutomaticSize.X, Parent = cell }, { corner(9), pad(0, 8) })
+				new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 18), AutomaticSize = Enum.AutomaticSize.X, Text = r.name .. (if car.zone > 0 then " · Z" .. car.zone else " · spéciale"), TextSize = 11, FontFace = BOLD, TextColor3 = r.color:Lerp(TEXT, 0.25), Parent = chip })
+				cell.MouseEnter:Connect(function()
+					if car.id ~= selectedCar then
+						TweenService:Create(cell, TweenInfo.new(0.12), { BackgroundColor3 = FIELD }):Play()
+					end
+				end)
+				cell.MouseLeave:Connect(function()
+					styleCell(car.id)
+				end)
+				cell.Activated:Connect(function()
+					local old = selectedCar
+					selectedCar = car.id
+					pickLabel.Text = car.name
+					pickLabel.TextColor3 = r.color
+					if old then
+						styleCell(old)
+					end
+					styleCell(car.id)
+				end)
+				cells[car.id] = cell
+				table.insert(previewQueue, function()
+					local model = CarFactory.build(car.id, false, false)
+					local cf, size = model:GetBoundingBox()
+					model:PivotTo(CFrame.Angles(0, math.rad(-35), 0) * CFrame.new(-cf.Position))
+					model.Parent = view
+					local camera = Instance.new("Camera")
+					camera.FieldOfView = 30
+					camera.Parent = view
+					view.CurrentCamera = camera
+					local dist = (math.max(size.X, size.Z) * 0.5) / math.tan(math.rad(15)) * 0.86
+					camera.CFrame = CFrame.lookAt(Vector3.new(0, dist * 0.33, dist), Vector3.new(0, -size.Y * 0.05, 0))
+				end)
+			end
+			-- les aperçus 3D se construisent par petits paquets pour ne pas figer l'écran
+			task.spawn(function()
+				for i, job in previewQueue do
+					pcall(job)
+					if i % 6 == 0 then
+						task.wait()
+					end
 				end
+				table.clear(previewQueue)
+			end)
+		end
+		renderCars = function()
+			if next(cells) == nil then
+				buildCells()
+			end
+			local q = search.Text:lower()
+			for _, car in sorted do
+				local cell = cells[car.id]
+				cell.Visible = (not rarityFilter or car.rarity == rarityFilter) and (q == "" or car.name:lower():find(q, 1, true) ~= nil or car.id:find(q, 1, true) ~= nil)
 			end
 		end
 		search:GetPropertyChangedSignal("Text"):Connect(renderCars)
@@ -842,6 +1031,7 @@ local function start()
 	local refreshBoosts: () -> () = function() end
 	do
 		local page = scrollPage(pages.boosts)
+		cardColor = YELLOW
 		local KINDS = {
 			{ "luck", "🍀", "Chance", "Multiplie la chance du crochet de tout le monde", C(70, 200, 120), "ServerLuck" },
 			{ "money", "💰", "Argent", "Multiplie l'argent que rapportent les bases", C(255, 200, 60), "ServerMoneyBoost" },
@@ -849,9 +1039,14 @@ local function start()
 		}
 		local states: { [string]: TextLabel } = {}
 		for _, k in KINDS do
-			local c = card(page, k[3], k[2])
+			local c = card(page, k[3], k[2], k[5])
+			local st = c:FindFirstChildOfClass("UIStroke") :: UIStroke
+			st.Color = k[5]
+			st.Transparency = 0.7
 			label(c, k[4], 13, MUTED)
-			states[k[1]] = label(c, "", 15, k[5], BOLD)
+			-- état en pastille : vert vif quand le boost tourne, gris sinon
+			local pill = new("Frame", { BackgroundColor3 = FIELD, Size = UDim2.fromOffset(0, 26), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = nextOrder(), Parent = c }, { corner(13), pad(0, 12) }) :: Frame
+			states[k[1]] = new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 26), AutomaticSize = Enum.AutomaticSize.X, Text = "", TextSize = 13, FontFace = BOLD, TextColor3 = MUTED, Parent = pill }) :: TextLabel
 			local r = row(c)
 			label(r, "Multiplicateur", 13, MUTED, MEDIUM, UDim.new(0, 104), 30)
 			local mult = choices(r, AdminConfig.BOOST_MULTS, function(v)
@@ -877,11 +1072,13 @@ local function start()
 				local m = Workspace:GetAttribute(k[6])
 				local ends = Workspace:GetAttribute(k[6] .. "Ends")
 				if type(m) == "number" and m > 1 and type(ends) == "number" then
-					states[k[1]].Text = string.format("● Actif : ×%s, encore %s", tostring(m), duration(ends - now))
-					states[k[1]].TextColor3 = k[5]
+					states[k[1]].Text = string.format("● ACTIF  ×%s  ·  encore %s", tostring(m), duration(ends - now))
+					states[k[1]].TextColor3 = k[5]:Lerp(TEXT, 0.2);
+					(states[k[1]].Parent :: Frame).BackgroundColor3 = k[5]:Lerp(CARD, 0.78)
 				else
-					states[k[1]].Text = "○ Inactif"
-					states[k[1]].TextColor3 = MUTED
+					states[k[1]].Text = "○ INACTIF"
+					states[k[1]].TextColor3 = MUTED;
+					(states[k[1]].Parent :: Frame).BackgroundColor3 = FIELD
 				end
 			end
 		end
@@ -892,6 +1089,7 @@ local function start()
 	local raceState: TextLabel
 	do
 		local page = scrollPage(pages.events)
+		cardColor = PURPLE
 		local gp = card(page, "Grand Prix", "🏁")
 		raceState = label(gp, "", 14, MUTED)
 		local r = row(gp)
@@ -934,7 +1132,10 @@ local function start()
 				end
 				playCinematic(pool[math.random(1, #pool)])
 			end, 38)
-			new("UIStroke", { Color = rarity.color, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
+			local st = b:FindFirstChildOfClass("UIStroke") :: UIStroke
+			st.Color = rarity.color
+			st.Thickness = 1.5
+			st.Transparency = 0
 		end
 
 		local ann = card(page, "Annonce", "📢")
@@ -958,6 +1159,7 @@ local function start()
 	------------------------------------------------------------------ MOI
 	do
 		local page = scrollPage(pages.me)
+		cardColor = GREEN
 		local body = card(page, "Mon personnage", "🧍")
 		local r1 = row(body)
 		label(r1, "Vitesse", 14, TEXT, BOLD, UDim.new(0, 80), 30)
@@ -984,7 +1186,10 @@ local function start()
 			local b = button(r4, z.index .. ". " .. z.name, z.color:Lerp(C(0, 0, 0), 0.5), 170, function()
 				call("tpZone", { zone = z.index })
 			end)
-			new("UIStroke", { Color = z.color, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = b })
+			local st = b:FindFirstChildOfClass("UIStroke") :: UIStroke
+			st.Color = z.color
+			st.Thickness = 1.5
+			st.Transparency = 0
 			b.TextSize = 13
 		end
 	end
@@ -994,12 +1199,13 @@ local function start()
 	local serverStats: { [string]: TextLabel } = {}
 	do
 		local page = scrollPage(pages.server)
+		cardColor = C(120, 140, 175)
 		local stats = new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 66), LayoutOrder = nextOrder(), Parent = page }) :: Frame
 		new("UIGridLayout", { CellSize = UDim2.new(1 / 6, -8, 1, 0), CellPadding = UDim2.fromOffset(8, 0), SortOrder = Enum.SortOrder.LayoutOrder, Parent = stats })
-		for i, s in { { "players", "Joueurs" }, { "fps", "FPS serveur" }, { "memory", "Mémoire" }, { "uptime", "En ligne depuis" }, { "version", "Version" }, { "job", "Serveur" } } do
-			local cell = new("Frame", { BackgroundColor3 = CARD, LayoutOrder = i, Parent = stats }, { corner(10), stroke(LINE) })
+		for i, s in { { "players", "👥 Joueurs", BLUE }, { "fps", "⚡ FPS serveur", GREEN }, { "memory", "🧠 Mémoire", PURPLE }, { "uptime", "⏱ En ligne", YELLOW }, { "version", "🏷 Version", ORANGE }, { "job", "🖥 Serveur", PINK } } do
+			local cell = new("Frame", { BackgroundColor3 = s[3]:Lerp(CARD, 0.85), LayoutOrder = i, Parent = stats }, { corner(12), new("UIStroke", { Color = s[3], Transparency = 0.6, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
 			new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -16, 0, 14), Text = s[2], TextSize = 12, FontFace = MEDIUM, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, Parent = cell })
-			serverStats[s[1]] = new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 26), Size = UDim2.new(1, -16, 0, 28), Text = "-", TextSize = 20, FontFace = HEAVY, TextColor3 = TEXT, TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, Parent = cell })
+			serverStats[s[1]] = new("TextLabel", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 26), Size = UDim2.new(1, -20, 0, 28), Text = "-", TextSize = 20, FontFace = HEAVY, TextColor3 = s[3]:Lerp(TEXT, 0.4), TextXAlignment = Enum.TextXAlignment.Left, TextScaled = true, Parent = cell })
 		end
 
 		local act = card(page, "Actions", "🛠")
@@ -1052,7 +1258,7 @@ local function start()
 		serverStats.memory.Text = s.memory .. " Mo"
 		serverStats.uptime.Text = duration(s.uptime)
 		serverStats.version.Text = if s.studio then "Studio" else "v" .. s.placeVersion
-		serverStats.job.Text = s.jobId
+		serverStats.job.Text = if s.jobId ~= "" then s.jobId:sub(1, 8) else "local"
 		raceState.Text = if s.raceRunning then "● Un Grand Prix est en cours" else "○ Aucun Grand Prix en cours : lance-le pour tout le serveur"
 		raceState.TextColor3 = if s.raceRunning then GREEN else MUTED
 		if selected and not everyone then
