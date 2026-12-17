@@ -338,7 +338,7 @@ def export():
         json.dump(meta, f, indent=1)
     write_luau()
     for ob in bpy.context.scene.objects:
-        ob.select_set(ob.type == "MESH")
+        ob.select_set(ob.type == "MESH" and ob.name in INFO)
     bpy.ops.export_scene.fbx(filepath=os.path.join(T.OUT_DIR, "scenekit_%s.fbx" % TAG), use_selection=True, object_types={"MESH"},
                              global_scale=1.0, apply_unit_scale=True, apply_scale_options="FBX_SCALE_UNITS",
                              axis_forward="-Z", axis_up="Y", bake_space_transform=True, use_mesh_modifiers=True,
