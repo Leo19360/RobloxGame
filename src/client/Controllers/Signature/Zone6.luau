@@ -1360,9 +1360,9 @@ Z.gargoyle_gt = {
 		local rest = CFrame.lookAt(sc.pos(PX, PH, PZ), sc.pos(0, PH, 3))
 		local LAND = sc.cf(0, 0, -8.5) * FACE
 		local T0, T1 = 1.5, 3.6
-		local fly = spline({ { 1.5, V(PX, PH + 0.6, PZ) }, { 1.85, V(-7, 15, -5) }, { 2.3, V(-1, H + 5, 0) }, { 2.7, V(8, 12.5, -3) }, { 3.05, V(11, 13, -10) }, { 3.35, V(5, 9, -12) }, { 3.6, V(0, 0, -8.5) } })
+		local fly = spline({ { 1.5, V(PX, PH + 0.6, PZ) }, { 1.85, V(-7, 11.5, -5) }, { 2.3, V(-1, H + 4.5, 0) }, { 2.7, V(8, 9.5, -3) }, { 3.05, V(11, 10, -10) }, { 3.35, V(5, 8, -12) }, { 3.6, V(0, 0, -8.5) } })
 		local fold = E.track({ { 1.2, 1.25 }, { 1.5, 0, E.outBack }, { 4.66, 0 }, { 4.92, 1.25, E.inOutSine } })
-		local eyeGlow = sc.light(V(PX, PH + 5, PZ), C(255, 80, 40), 22, 0)
+		local eyeGlow = sc.light(V(PX, PH + 5, PZ), C(255, 80, 40), 9, 0)
 		local gpos = V(PX, PH, PZ)
 		sc.every(function(t: number, dt: number)
 			local awake = sc.smooth(0.5, 0.56, t) * (1 - sc.smooth(4.7, 4.95, t))
@@ -1406,7 +1406,7 @@ Z.gargoyle_gt = {
 			wingL:place(body * CFrame.new(-0.9 * s, 3.3 * s, 0.5 * s) * CFrame.Angles(0, f, 0) * CFrame.Angles(0, 0, -flap), s)
 			wingR:place(body * CFrame.new(0.9 * s, 3.3 * s, 0.5 * s) * CFrame.Angles(0, math.pi, 0) * CFrame.Angles(0, -f, 0) * CFrame.Angles(0, 0, -flap), s)
 			eyeGlow.Parent.CFrame = body * CFrame.new(0, 4 * s, -2.4 * s)
-			eyeGlow.Brightness = 2.4 * awake + 3 * sc.hop(t, 3.8, 0.5, 1)
+			eyeGlow.Brightness = 0.9 * awake + 1.5 * sc.hop(t, 3.8, 0.5, 1)
 			-- la voiture ne la quitte pas des yeux
 			if t > 0.62 and t < 3.86 then
 				local target = sc.near(car.yaw, sc.heading(gpos.X - car.x, gpos.Z - car.z))
@@ -1707,27 +1707,29 @@ Z.jackal_sentinel = {
 -- l'écart et y dessinent son double, noir, qui imite chacun de ses gestes en miroir. Ils se tournent
 -- autour, reculent, se chargent : il traverse son double, qui vole en éclats.
 Z.obsidian_stalker = {
-	ground = { color = C(62, 54, 80), mat = Enum.Material.Slate },
-	sky = { C(10, 6, 24), C(50, 24, 80), C(150, 70, 150) },
+	ground = { color = C(96, 84, 120), mat = Enum.Material.Slate },
+	sky = { C(24, 14, 50), C(90, 50, 130), C(220, 130, 190) },
 	needs = { "ObsidianShard_1", "ObsidianShard_2", "ObsidianShard_3", "ObsidianSpire" },
 	play = function(sc: any)
 		local E, car = sc.E, sc.car
-		sc.mood({ ambient = C(120, 104, 150), outdoor = C(120, 104, 150), ccTint = C(244, 232, 255) })
-		sc.expose(0)
+		sc.mood({ ambient = C(176, 160, 200), outdoor = C(176, 160, 200), ccTint = C(248, 240, 255) })
+		sc.expose(0.15)
 		local L, W, H = carSize(sc)
 		motes(sc, C(200, 150, 255), 8)
 		decor(sc, { { "ObsidianSpire", -15, -10, 1.7, 0 }, { "ObsidianSpire", 15, -11, 2.0, 60 }, { "ObsidianSpire", -5, -15, 1.4, 120 }, { "ObsidianSpire", 8, -14, 1.6, 200 } }, 4.96)
 		local N = 12
 		local CX, CZ = -4.5, 0
 		local hx, hz = math.sin(homeYaw(sc)) * -1, math.cos(homeYaw(sc)) * -1
-		local twin = sc.ghost(C(20, 14, 32), Enum.Material.SmoothPlastic, 1)
+		local twin = sc.ghost(C(84, 40, 170), Enum.Material.Neon, 1)
 		local twinLight = sc.light(V(-9, 2.5, 0), VIOLET, 18, 0)
 		local rim = sc.light(V(0, 4, 3), C(200, 170, 255), 22, 1.2)
 		local shards = {}
 		for i = 1, N do
 			local p = sc.prop("ObsidianShard_" .. ((i - 1) % 3 + 1))
+			p:set({ Material = Enum.Material.Neon })
+			p:tint(C(110, 60, 210))
 			p:alpha(1)
-			shards[i] = { p = p, a = (i - 1) / N * TAU, leave = 2.2 + (i - 1) * 0.045, to = V(-9 + (rnd(i) - 0.5) * L * 0.8, 0.5 + rnd(i, 1) * H, (rnd(i, 2) - 0.5) * W), last = V(0, 0, 0), done = false, s = 0.9 + rnd(i, 3) * 0.5 }
+			shards[i] = { p = p, a = (i - 1) / N * TAU, leave = 2.2 + (i - 1) * 0.045, to = V(-9 + (rnd(i) - 0.5) * L * 0.8, 0.5 + rnd(i, 1) * H, (rnd(i, 2) - 0.5) * W), last = V(0, 0, 0), done = false, s = 1.5 + rnd(i, 3) * 0.7 }
 		end
 		local arrived = 0
 		local broken = false
@@ -1866,7 +1868,7 @@ Z.relic_raider = {
 	play = function(sc: any)
 		local E, car = sc.E, sc.car
 		sc.mood({ ambient = C(150, 126, 104), outdoor = C(150, 126, 104), ccTint = C(255, 240, 220) })
-		sc.expose(0)
+		sc.expose(-0.4)
 		local _, _, H = carSize(sc)
 		motes(sc, C(255, 214, 130), 8)
 		decor(sc, { { "Column", -17, -13, 1.3, 0 }, { "Column", 17, -13, 1.3, 0 }, { "Urn", 13, -8, 2.0, 0 }, { "Urn", 10.5, -10.5, 1.5, 40 }, { "Urn", -15, -5, 1.7, 0 } }, 4.9)
@@ -2038,6 +2040,978 @@ Z.relic_raider = {
 			{ { 0, V(0, 3.2, 21) }, { 0.8, V(-2, 3.4, 23), E.inOutSine }, { 1.3, V(-2, 3.6, 24) }, { 1.6, V(0, 4.6, 27), E.outCubic }, { 2.6, V(0, 5, 27), E.inOutSine }, { 3.6, V(0, 5, 26) }, { 4.3, V(0, 4.6, 23), E.inOutSine }, { 4.7, V(0, 3.6, 23), E.inOutSine }, { 5.6, V(0, 4, 22) } },
 			{ { 0, V(0, 1.6, 0) }, { 0.8, V(-4, 2.4, -3) }, { 1.3, V(-4, 3, -3) }, { 1.6, V(-2, 5, -2) }, { 2.6, V(0, 4.6, 0) }, { 4.3, V(0, 5, 0) }, { 4.7, V(0, 2, 0) }, { 5.2, V(0, 1.6, 0) } },
 			{ { 0, 42 }, { 0.8, 48 }, { 1.6, 58 }, { 3.6, 58 }, { 4.3, 52 }, { 4.8, 46 }, { 5.2, 42 } }
+		)
+	end,
+}
+
+---------------------------------------------------------------------------------------------------
+-- Pharaoh Phantom (Mythique) : un tourbillon de sable d'or, puis le buste spectral d'un pharaon se
+-- lève derrière lui, trois glyphes tournant autour de sa tête. Ses yeux s'allument : il est soulevé,
+-- passé au crible d'un anneau de lumière, jugé digne. Un sarcophage de lumière se dresse alors et
+-- aspire le spectre ; il lutte en marche avant contre l'appel, la porte claque, et il repart libre.
+Z.pharaoh_phantom = {
+	ground = NIGHTG,
+	sky = TOMB,
+	needs = { "Pharaoh", "Sarco", "SarcoLid", "Glyph_1", "Glyph_2", "Glyph_3", "Ring", "Obelisk" },
+	play = function(sc: any)
+		local E, car = sc.E, sc.car
+		sc.mood({ ambient = C(120, 110, 130), outdoor = C(120, 110, 130), ccTint = C(255, 240, 226) })
+		sc.expose(0)
+		local L, _, H = carSize(sc)
+		motes(sc, C(255, 214, 130), 10)
+		decor(sc, { { "Obelisk", -14, -6, 1.5, 0 }, { "Obelisk", 14, -6, 1.5, 0 } }, 5.7)
+		local S = 1.7
+		local PZ = -11
+		local SPEC = C(40, 190, 180)
+		local ph = sc.prop("Pharaoh")
+		ph:set({ Material = Enum.Material.Neon })
+		ph:tint(C(30, 130, 140), "skin")
+		ph:tint(C(24, 70, 150), "nemes")
+		ph:tint(C(200, 150, 40), "gold")
+		ph:tint(C(60, 50, 30), "eyes")
+		ph:alpha(1)
+		local phY = E.track({ { 0.8, -15 }, { 1.8, 0, E.outCubic }, { 3.9, 0 } })
+		local halo = sc.light(V(0, 10, PZ + 4), SPEC, 40, 0)
+		local glyphs = {}
+		for i = 1, 3 do
+			local g = sc.prop("Glyph_" .. i)
+			g:set({ Material = Enum.Material.Neon })
+			g:tint(GOLD)
+			g:alpha(1)
+			glyphs[i] = g
+		end
+		local scan = sc.prop("Ring")
+		scan:tint(C(255, 210, 110))
+		scan:alpha(1)
+		local eyeRays = { ray(sc, C(160, 255, 240), 0.2), ray(sc, C(160, 255, 240), 0.2) }
+		-- le sarcophage de lumière, debout au fond
+		local SS = 1.05
+		local boxCF = sc.cf(0, 6.3 * SS, -7) * CFrame.Angles(0, -math.pi / 2, 0) * CFrame.Angles(0, 0, -math.pi / 2)
+		local box, lid = sc.prop("Sarco"), sc.prop("SarcoLid")
+		for _, p in { box, lid } do
+			p:set({ Material = Enum.Material.Neon })
+			p:tint(C(230, 160, 40))
+			p:alpha(1)
+		end
+		local door = E.track({ { 3.8, -1.9 }, { 4.75, -1.9 }, { 5.05, 0, E.inQuad } })
+		local whirl = sc.dust(V(0, 0.4, 0), C(226, 180, 90), 0, 12, 2.6, 0.7)
+		local pull = sc.sparks(V(0, 3, -2), C(120, 255, 240), 0, 26, 0.5, 0.4, 0)
+		pull.EmissionDirection = Enum.NormalId.Back
+		sc.every(function(t: number)
+			-- sable
+			local a = t * 9
+			whirl.Parent.CFrame = sc.cf(math.cos(a) * 6, 0.4, math.sin(a) * 4)
+			sc.rate(whirl, if t > 0.1 and t < 1.3 then 60 else 0)
+			-- spectre
+			local gone = sc.smooth(4.0, 4.75, t)
+			local vis = sc.smooth(0.8, 1.4, t) * (1 - gone)
+			local y = phY(t) + math.sin(t * 2.2) * 0.3
+			local s = S * (1 - 0.72 * gone)
+			ph:alpha(1 - 0.62 * vis)
+			ph:place(sc.cf(0, y + 5 * gone, PZ + 3 * gone) * FACE * CFrame.Angles(0, math.sin(t * 1.3) * 0.08, 0), V(s * (1 - 0.5 * gone), s, s))
+			local lit = sc.smooth(2.15, 2.25, t) * (1 - gone)
+			ph:tint(C(60, 50, 30):Lerp(C(200, 255, 245), lit), "eyes")
+			halo.Brightness = 2.2 * vis + 2 * sc.hop(t, 3.4, 0.5, 1)
+			for i, g in glyphs do
+				local ga = t * 2.4 + i * TAU / 3
+				g:alpha(1 - 0.9 * vis)
+				g:place(sc.cf(math.cos(ga) * 6.5, y + 11.5 + math.sin(ga * 2) * 0.6, PZ + math.sin(ga) * 3), 1.5)
+			end
+			-- le jugement : rayons des yeux et anneau qui balaie la voiture
+			local judging = sc.smooth(2.2, 2.3, t) * (1 - sc.smooth(3.4, 3.5, t))
+			local target = carCF(sc) * V(0, H * 0.5, 0)
+			for i, r in eyeRays do
+				if judging > 0.02 then
+					aimRay(r, sc.pos((i * 2 - 3) * 0.45 * S, y + 6.62 * S, PZ + 1.5 * S), target, 0.22, 0.25)
+				else
+					r.Transparency = 1
+				end
+			end
+			if judging > 0.02 then
+				scan:alpha(0.1)
+				local sweep = 0.5 + 0.5 * math.sin((t - 2.3) * 9)
+				scan:place(carCF(sc) * CFrame.new(0, -0.3 + sweep * (H + 0.8), 0), V(L * 0.42, 3, L * 0.42))
+			else
+				scan:alpha(1)
+			end
+			-- sarcophage
+			local sv = sc.smooth(3.8, 4.1, t) * (1 - sc.smooth(5.12, 5.3, t))
+			if sv <= 0.01 then
+				box:alpha(1)
+				lid:alpha(1)
+			else
+				local g = SS * (0.4 + 0.6 * sc.smooth(3.8, 4.1, t)) * (1 + 0.5 * sc.smooth(5.12, 5.3, t))
+				box:alpha(1 - 0.55 * sv)
+				lid:alpha(1 - 0.7 * sv)
+				box:place(boxCF, g)
+				lid:place(boxCF * CFrame.new(0, 2.4 * g, 3.3 * g) * CFrame.Angles(door(t), 0, 0) * CFrame.new(0, -2.4 * g, -3.3 * g), g)
+			end
+			local sucking = t > 4.0 and t < 5.05
+			pull.Parent.CFrame = sc.cf(car.x, 2.5, car.z - 1)
+			sc.rate(pull, if sucking then 50 else 0)
+		end)
+		-- la voiture
+		local yF = sc.near(0, sc.heading(0, 1))
+		local lift = E.track({ { 2.2, 0 }, { 2.7, 4.2, E.outCubic }, { 3.4, 4.6, E.linear }, { 3.62, 0, E.inQuad } })
+		local turn = E.track({ { 0.3, 0 }, { 0.6, 0.5, E.inOutSine }, { 1.0, -0.5, E.inOutSine }, { 1.4, 0, E.inOutSine }, { 2.3, 0 }, { 3.4, TAU, E.inOutSine }, { 3.8, TAU }, { 4.1, TAU + yF, E.inOutSine }, { 5.4, TAU + yF } })
+		local drag = E.track({ { 4.0, 0 }, { 4.35, -2.2, E.inOutSine }, { 4.5, -1.2, E.outCubic }, { 4.8, -3.6, E.inOutSine }, { 4.95, -2.6, E.outCubic }, { 5.05, -3.4 }, { 5.3, 5.5, E.outCubic }, { 5.45, 5.5 } })
+		sc.every(function(t: number)
+			if t < 5.45 then
+				car.yaw = turn(t)
+				car.y = lift(t)
+				car.z = drag(t)
+			end
+			local held = sc.smooth(2.3, 2.6, t) * (1 - sc.smooth(3.35, 3.45, t))
+			local fight = sc.smooth(4.0, 4.1, t) * (1 - sc.smooth(5.0, 5.08, t))
+			car.droll = math.sin(t * 3.1) * 0.12 * held + math.sin(t * 44) * 0.025 * fight
+			car.dpitch = math.sin(t * 2.3) * 0.1 * held + 0.07 * fight - 0.12 * sc.hop(t, 5.08, 0.3, 1)
+			car.dy = sc.bounce(t, 3.62, 0.4, 17, 5) + math.sin(t * 50) * 0.04 * fight
+		end)
+		sc.home(5.45, 5.95)
+		sc.on(0.1, function()
+			sc.sfx("whoosh", 0.4, 0.6, 1.2)
+			sc.sfx("riserLong", 0.4, 0.7, 1.7)
+		end)
+		sc.on(0.8, function()
+			sc.sfx("choir", 0.45, 0.8, 2.6)
+			sc.sfx("low", 0.5, 0.6, 1.2)
+			sc.shake(0.8)
+		end)
+		sc.on(2.2, function()
+			sc.sfx("bighit", 0.5, 0.7, 0.8)
+			sc.sfx("shimmer", 0.4, 1.0, 1.2)
+			sc.flash(C(150, 255, 240), 0.3, 0.3)
+		end)
+		sc.on(3.4, function()
+			sc.sfx("triumph", 0.5, 1.0, 1.2)
+			sc.sfx("chimes", 0.45, 1.0, 1.0)
+			sc.flash(C(255, 224, 150), 0.5, 0.35)
+			sc.sparks(V(0, 5 + H * 0.5, 0), PALEGOLD, 80, 30, 0.6, 0.8, 8)
+			sc.ring(V(0, 0.1, 0), GOLD, 2, 24, 0.6, 4)
+		end)
+		sc.on(3.62, function()
+			sc.dust(V(0, 0.3, 0), C(200, 180, 190), 16, 11, 2.8, 0.6)
+			sc.sfx("low", 0.45, 1.1, 0.5)
+			sc.shake(1.1)
+		end)
+		sc.on(3.8, function()
+			sc.sfx("angels", 0.4, 0.9, 1.4)
+			sc.sfx("suck", 0.5, 0.7, 1.3)
+		end)
+		sc.on(5.05, function()
+			sc.sfx("boom", 0.6, 0.9, 1.0)
+			sc.sfx("clack", 0.6, 0.5, 0.4)
+			sc.flash(C(255, 230, 160), 0.6, 0.4)
+			sc.shake(2.2)
+			sc.sparks(V(0, 7, -6), PALEGOLD, 90, 36, 0.7, 0.8, 10)
+			sc.ring(V(0, 0.1, -6), GOLD, 2, 28, 0.6, 4)
+			sc.sfx("zip", 0.5, 0.9, 0.6)
+		end)
+		sc.shots(
+			{ { 0, V(0, 3.2, 21) }, { 0.8, V(0, 3.4, 25), E.inOutSine }, { 1.8, V(0, 3.6, 29), E.inOutSine }, { 2.4, V(0, 4, 27), E.inOutSine }, { 3.4, V(0, 4.4, 27) }, { 3.9, V(0, 3.4, 28), E.inOutSine }, { 5.05, V(0, 3, 26), E.inOutSine }, { 5.4, V(0, 3.6, 25), E.outCubic }, { 6.0, V(0, 4, 22), E.inOutSine } },
+			{ { 0, V(0, 1.6, 0) }, { 0.8, V(0, 4, -3) }, { 1.8, V(0, 8.6, -6) }, { 2.4, V(0, 7, -4) }, { 3.4, V(0, 7, -4) }, { 3.9, V(0, 7.4, -5) }, { 5.05, V(0, 6.6, -4) }, { 5.4, V(0, 2.6, 0) }, { 6.0, V(0, 1.6, 0) } },
+			{ { 0, 42 }, { 0.8, 52 }, { 1.8, 58 }, { 3.4, 56 }, { 3.9, 58 }, { 5.05, 56 }, { 6.0, 42 } }
+		)
+	end,
+}
+
+---------------------------------------------------------------------------------------------------
+-- Sarcophagus V12 (Mythique) : des bandelettes s'enroulent sur lui du nez à la queue, un sarcophage
+-- à sa taille sort du sol autour de lui et le couvercle retombe. Le cercueil s'élève, bascule, trois
+-- coups résonnent de l'intérieur… le couvercle saute, il bondit dehors dans une colonne de lumière
+-- et se débarrasse de ses bandelettes en tournant sur lui-même.
+Z.sarcophagus_v12 = {
+	ground = SANDG,
+	sky = TOMB,
+	needs = { "Sarco", "SarcoLid", "BandageCoil", "BandageSeg", "Column", "Brazier", "Obelisk", "Pillar" },
+	play = function(sc: any)
+		local E, car = sc.E, sc.car
+		sc.mood({ ambient = C(150, 128, 110), outdoor = C(150, 128, 110), ccTint = C(255, 240, 224) })
+		sc.expose(-0.15)
+		local L, W, H = carSize(sc)
+		motes(sc, C(255, 214, 130), 8)
+		decor(sc, { { "Column", -16, -12, 1.3, 0 }, { "Column", 16, -12, 1.3, 0 }, { "Obelisk", -10, -15, 1.6, 0 }, { "Obelisk", 10, -15, 1.6, 0 } }, 5.6)
+		local fires = {}
+		for i, x in { -12, 12 } do
+			local p = sc.prop("Brazier")
+			sc.grow(p, sc.cf(x, 0, -3), 1.5, 0.1 + i * 0.05, 0.35)
+			sc.shrink(p, 5.6, 0.24)
+			fires[i] = sc.flames(V(x, 3.2, -3), 1.4, 20, ColorSequence.new(C(255, 230, 150), C(255, 110, 40)))
+		end
+		local BS = math.max(L / 10.2, W / 4.8)
+		local coil = sc.prop("BandageCoil")
+		coil:set({ Material = Enum.Material.SmoothPlastic })
+		coil:tint(C(170, 152, 112))
+		coil:alpha(1)
+		local wrap = E.track({ { 0.15, 0 }, { 0.9, 1, E.inOutSine }, { 3.9, 1 }, { 5.0, 0, E.inQuad } })
+		local box, lid = sc.prop("Sarco"), sc.prop("SarcoLid")
+		box:alpha(1)
+		lid:alpha(1)
+		local boxUp = E.track({ { 0.9, -2.8 }, { 1.4, 0, E.outBack }, { 3.5, 0 }, { 4.0, -3, E.inCubic } })
+		local lidDrop = E.track({ { 1.35, 14 }, { 1.7, 0, E.inQuad } })
+		local lift = E.track({ { 1.85, 0 }, { 2.4, 3.2, E.inOutSine }, { 2.9, 3.4 }, { 3.05, 0.4, E.inQuad }, { 3.2, 0, E.outCubic } })
+		local tilt = E.track({ { 1.85, 0 }, { 2.4, -0.62, E.inOutSine }, { 2.9, -0.62 }, { 3.15, 0, E.outCubic } })
+		local KNOCKS = { 2.42, 2.6, 2.78 }
+		local pillar = sc.prop("Pillar")
+		pillar:tint(C(255, 210, 110))
+		pillar:alpha(1)
+		local glow = sc.light(V(0, 4, 0), C(255, 200, 100), 34, 0)
+		local lidFly: CFrame? = nil
+		local boxHome = sc.cf(0, 0, 0) * CFrame.Angles(0, homeYaw(sc), 0) * CFrame.Angles(0, math.pi / 2, 0)
+		sc.every(function(t: number)
+			for _, f in fires do
+				sc.rate(f, if t < 5.5 then 20 else 0)
+			end
+			-- bandelettes
+			local g = wrap(t)
+			if g <= 0.01 or t > 5.0 then
+				coil:alpha(1)
+			else
+				coil:alpha(0)
+				local shed = sc.smooth(3.9, 5.0, t)
+				coil:place(fullCF(sc) * CFrame.new(0, H * 0.5, -L * 0.55 + L * 1.1 * shed * 0) * CFrame.Angles(math.pi / 2, t * 6 * shed, 0), V(W * (0.62 + 0.5 * shed), L * 1.1 * g, H * (0.62 + 0.5 * shed)))
+			end
+			-- le cercueil
+			local knock = 0
+			for _, tk in KNOCKS do
+				knock += sc.hop(t, tk, 0.14, 1)
+			end
+			local y, roll = lift(t), tilt(t)
+			local cf = boxHome * CFrame.new(0, boxUp(t) + y + knock * 0.35, 0) * CFrame.Angles(roll + math.sin(t * 70) * 0.03 * knock, 0, 0)
+			if t < 0.9 or t > 4.0 then
+				box:alpha(1)
+			else
+				box:alpha(0)
+				box:place(cf, BS)
+			end
+			if t < 1.35 or t > 3.9 then
+				lid:alpha(1)
+			elseif t < 2.9 then
+				lid:alpha(0)
+				lid:place(cf * CFrame.new(0, lidDrop(t) + 0.3 * knock, 0), BS)
+				lidFly = cf
+			elseif lidFly then
+				local u = t - 2.9
+				lid:alpha(sc.smooth(3.6, 3.9, t))
+				lid:place(CFrame.new(0, 20 * u - 22 * u * u, -9 * u) * (lidFly :: CFrame) * CFrame.Angles(u * 7, u * 2, u * 3), BS)
+			end
+			local beam = sc.smooth(2.9, 2.98, t) * (1 - sc.smooth(3.3, 3.8, t))
+			if beam <= 0.02 then
+				pillar:alpha(1)
+			else
+				pillar:alpha(1 - 0.55 * beam)
+				pillar:place(sc.cf(0, 0.4, 0) * CFrame.Angles(0, homeYaw(sc), 0), V(W * 1.5 * beam, 30, L * 1.1 * beam))
+			end
+			glow.Brightness = 1.4 * knock + 4 * beam
+			-- la voiture : cachée dans le cercueil, puis elle bondit
+			car.hide = if t > 1.7 and t < 2.9 then 1 else 0
+			car.dy = sc.hop(t, 0.5, 0.2, 0.4) + sc.bounce(t, 3.5, 0.4, 17, 5)
+			car.droll = math.sin(t * 34) * 0.03 * sc.smooth(0.2, 0.3, t) * (1 - sc.smooth(0.9, 1.0, t))
+		end)
+		local leap = sc.path({ { 2.9, 0, 0, 3.6 }, { 3.15, 0.6, 2.4, 7 }, { 3.5, 1, 5, 0 }, { 3.7, 2.6, 5.6, 0 }, { 3.9, 5, 3, 0 }, { 4.1, 5, -1, 0 }, { 4.3, 2.4, -3.4, 0 }, { 4.5, -1.5, -3, 0 }, { 4.7, -3.4, 0, 0 }, { 4.9, -2, 3, 0 }, { 5.1, 1, 3.2, 0 }, { 5.3, 1.4, 1, 0 } })
+		sc.drive(leap, 2.9, 5.3, { bank = 0.045, pitch = 0.5, drift = function(t: number)
+			return 0.6 * sc.smooth(3.6, 3.8, t) * (1 - sc.smooth(5.0, 5.25, t))
+		end })
+		sc.home(5.3, 5.85)
+		sc.every(function(t: number)
+			if t >= 1.85 and t < 2.9 then
+				car.y = lift(t)
+			end
+		end)
+		local strips = sc.sparks(V(0, 1.5, 0), C(230, 214, 173), 0, 14, 0.5, 0.6, 14)
+		sc.every(function(t: number)
+			strips.Parent.CFrame = sc.cf(car.x, 1.5, car.z)
+			sc.rate(strips, if t > 3.9 and t < 5.0 then 30 else 0)
+		end)
+		sc.on(0.15, function()
+			sc.sfx("whoosh", 0.4, 1.2, 0.8)
+			sc.sfx("zip", 0.35, 0.7, 0.8)
+		end)
+		sc.on(0.9, function()
+			sc.sfx("low", 0.5, 0.8, 0.8)
+			sc.shake(0.9)
+			sc.dust(V(0, 0.3, 0), C(214, 190, 150), 26, 12, 3.4, 0.8)
+		end)
+		sc.on(1.7, function()
+			sc.sfx("boom", 0.55, 0.8, 0.8)
+			sc.sfx("clack", 0.6, 0.5, 0.4)
+			sc.shake(1.8)
+			sc.dust(V(0, 1.5, 0), C(214, 190, 150), 20, 14, 3, 0.6)
+			sc.flash(C(40, 20, 10), 0.3, 0.3)
+		end)
+		sc.on(1.85, function()
+			sc.sfx("riserLong", 0.45, 0.8, 1.1)
+		end)
+		for i, tk in KNOCKS do
+			sc.on(tk, function()
+				sc.sfx("clack", 0.55, 0.6 + i * 0.08, 0.3)
+				sc.sfx("low", 0.4, 1.2, 0.3)
+				sc.shake(0.7 + i * 0.2)
+				sc.sparks(V(0, 4.5, 1), PALEGOLD, 12, 12, 0.35, 0.35, 16)
+			end)
+		end
+		sc.on(2.9, function()
+			sc.sfx("boom", 0.65, 1.0, 1.0)
+			sc.sfx("bighit", 0.55, 1.0, 0.8)
+			sc.sfx("triumph", 0.5, 1.0, 1.4)
+			sc.flash(C(255, 230, 160), 0.6, 0.4)
+			sc.shake(2.4)
+			sc.sparks(V(0, 5, 0), PALEGOLD, 90, 36, 0.7, 0.8, 16)
+			sc.debris(V(0, 4, 0), 10, { "BandageSeg" }, C(230, 214, 173), 22, 1.6, 0.5)
+		end)
+		sc.on(3.5, function()
+			sc.dust(V(1, 0.3, 5), C(214, 190, 150), 20, 13, 3, 0.6)
+			sc.sfx("low", 0.45, 1.1, 0.5)
+			sc.shake(1.2)
+			sc.sfx("powered", 0.4, 1.0, 1.5)
+		end)
+		sc.on(4.2, function()
+			sc.debris(V(car.x, 2, car.z), 8, { "BandageSeg" }, C(230, 214, 173), 18, 1.6, 0.5)
+		end)
+		sc.on(5.0, function()
+			sc.debris(V(car.x, 2, car.z), 8, { "BandageSeg" }, C(230, 214, 173), 20, 1.6, 0.5)
+			sc.ring(V(car.x, 0.1, car.z), GOLD, 2, 24, 0.6, 4)
+			sc.sparks(V(car.x, 1.5, car.z), PALEGOLD, 50, 24, 0.6, 0.7, 12)
+			sc.sfx("chimes", 0.45, 1.0, 1.0)
+			sc.sfx("ding", 0.4, 1.2, 0.5)
+		end)
+		sc.shots(
+			{ { 0, V(0, 3.2, 21) }, { 0.9, V(0, 3.6, 23), E.inOutSine }, { 1.7, V(0, 4, 25), E.inOutSine }, { 2.4, V(0, 4.4, 26), E.inOutSine }, { 2.9, V(0, 4.4, 25) }, { 3.2, V(0, 5, 29), E.outCubic }, { 4.5, V(0, 5.4, 28), E.inOutSine }, { 5.3, V(0, 4, 24), E.inOutSine }, { 6.0, V(0, 4, 22), E.inOutSine } },
+			{ { 0, V(0, 1.6, 0) }, { 0.9, V(0, 1.8, 0) }, { 1.7, V(0, 2.4, 0) }, { 2.4, V(0, 5, 0) }, { 2.9, V(0, 5.2, 0) }, { 3.2, V(0, 5.6, 1) }, { 4.5, V(0.5, 2.4, 1) }, { 5.9, V(0, 1.6, 0) } },
+			{ { 0, 42 }, { 0.9, 46 }, { 1.7, 52 }, { 2.9, 54 }, { 3.2, 58 }, { 4.5, 56 }, { 5.9, 42 } }
+		)
+	end,
+}
+
+---------------------------------------------------------------------------------------------------
+-- Ancient Guardian (Secret) : le colosse de pierre se lève derrière lui, ses runes passent du noir au
+-- turquoise. Le ciel s'assombrit, les ruines pleuvent : le géant étend le bras et sa main encaisse
+-- les blocs au-dessus de lui. Puis elle se pose, paume ouverte ; il y grimpe, le colosse le lève
+-- jusqu'à son visage, le regarde tourner, et le repose avant de retourner à la terre.
+Z.ancient_guardian = {
+	ground = MOSSG,
+	sky = JUNGLE,
+	needs = { "Colossus", "ColossusHand", "ColossusArm", "RuinBlock_1", "RuinBlock_2", "RuinBlock_3", "ColumnBroken", "Pebble_1", "Pebble_2" },
+	play = function(sc: any)
+		local E, car = sc.E, sc.car
+		sc.expose(0)
+		local _, _, H = carSize(sc)
+		motes(sc, C(190, 255, 230), 10)
+		decor(sc, { { "ColumnBroken", -17, -6, 1.6, 10 }, { "ColumnBroken", 18, -9, 1.9, -20 }, { "RuinBlock_1", -13, -2, 1.7, 30 }, { "RuinBlock_3", 15, -3, 1.6, 70 } }, 6.5)
+		local S = 1.75
+		local GZ = -14
+		local giant = sc.prop("Colossus")
+		local DARK = C(30, 40, 40)
+		giant:tint(DARK, "runes")
+		giant:tint(C(124, 116, 100), "stone")
+		local gY = E.track({ { 0.1, -23.5 }, { 1.5, 0, E.outCubic }, { 6.35, 0 }, { 6.85, -23.5, E.inCubic } })
+		local lean = E.track({ { 2.0, 0 }, { 2.8, 0.14, E.inOutSine }, { 3.7, 0.14 }, { 4.3, 0, E.inOutSine }, { 4.7, 0 }, { 5.4, 0.1, E.inOutSine }, { 5.7, 0.1 }, { 6.2, 0, E.inOutSine } })
+		local hand = sc.prop("ColossusHand")
+		hand:tint(DARK, "runes")
+		hand:tint(C(124, 116, 100), "stone")
+		hand:alpha(1)
+		local HS = 1.5
+		local arm1, arm2 = sc.prop("ColossusArm"), sc.prop("ColossusArm")
+		arm1:tint(C(124, 116, 100))
+		arm2:tint(C(118, 110, 96))
+		arm1:alpha(1)
+		arm2:alpha(1)
+		local over = V(0, H + 3.2, 0.5)
+		local palm = V(9.5, 1.3, 1.5)
+		local handAt = spline({ { 2.0, V(11, 2, -11) }, { 2.4, V(11, 13, -7) }, { 2.8, over }, { 3.7, over }, { 3.95, V(7, 7, 2) }, { 4.2, palm }, { 4.75, palm }, { 5.4, V(4.5, 9.5, -5) }, { 5.75, V(4.5, 9.5, -5) }, { 6.2, V(0, 1.3, 0) }, { 6.3, V(0, 1.3, 0) }, { 6.7, V(0, -5, 0) } })
+		local flip = E.track({ { 3.7, 0 }, { 4.15, math.pi, E.inOutSine } })
+		local HITS = { 2.82, 3.02, 3.2, 3.38, 3.56 }
+		local glow = sc.light(V(0, 9, GZ + 5), TURQ, 40, 0)
+		local eyeL = sc.light(V(0, 6, 0), TURQ, 20, 0)
+		local hpos = V(11, 2, -11)
+		sc.every(function(t: number)
+			local dark = sc.smooth(2.3, 2.8, t) * (1 - sc.smooth(3.7, 4.4, t))
+			local amb = C(176, 196, 176):Lerp(C(84, 96, 110), dark)
+			sc.mood({ ambient = amb, outdoor = amb, ccTint = C(244, 255, 246):Lerp(C(200, 214, 240), dark) })
+			local y = gY(t)
+			local awake = sc.smooth(1.5, 2.0, t) * (1 - sc.smooth(6.2, 6.5, t))
+			local pulse = 1 + 0.5 * sc.hop(t, 5.5, 0.5, 1)
+			local rune = DARK:Lerp(TURQ, awake):Lerp(WHITE, 0.4 * (pulse - 1) * 2)
+			giant:tint(rune, "runes")
+			hand:tint(rune, "runes")
+			giant:alpha(if t > 6.84 then 1 else 0)
+			local gcf = sc.cf(math.sin(t * 48) * 0.06 * (1 - sc.smooth(1.3, 1.5, t)), y, GZ) * FACE * CFrame.Angles(-lean(t), 0, 0)
+			giant:place(gcf, S)
+			glow.Brightness = 0.7 * awake * pulse
+			-- la main et le bras
+			local on = t >= 2.0 and t < 6.7
+			hand:alpha(if on then 0 else 1)
+			arm1:alpha(if on then 0 else 1)
+			arm2:alpha(if on then 0 else 1)
+			if on then
+				local dip = 0
+				for _, th in HITS do
+					dip += sc.hop(t, th, 0.16, 0.9)
+				end
+				hpos = handAt(t) - V(0, dip, 0)
+				local hcf = sc.cf(hpos.X, hpos.Y, hpos.Z) * FACE * CFrame.Angles(0, 0, flip(t)) * CFrame.Angles(0.12 * sc.smooth(2.4, 2.8, t) * (1 - sc.smooth(3.7, 3.9, t)), 0, 0)
+				hand:place(hcf, HS)
+				local wrist = hcf * V(0, 0, 3.2 * HS)
+				local shoulder = gcf * V(-6.0 * S, 6.2 * S, 0)
+				local d = wrist - shoulder
+				local len = math.min(d.Magnitude, 27.6)
+				local A, B = 14, 14
+				local along = (A * A - B * B + len * len) / (2 * len)
+				local off = math.sqrt(math.max(0, A * A - along * along))
+				local dir = d.Unit
+				local side = (V(0.5, 1, 0.3) - dir * dir:Dot(V(0.5, 1, 0.3))).Unit
+				local elbow = shoulder + dir * along + side * off
+				col(arm1, shoulder, elbow, 3.4)
+				col(arm2, elbow, wrist, 3.0)
+				eyeL.Parent.CFrame = sc.cf(hpos.X, hpos.Y + 2, hpos.Z)
+				eyeL.Brightness = 0.6 * awake
+			else
+				eyeL.Brightness = 0
+			end
+		end)
+		-- les blocs qui tombent sur la main
+		for i, th in HITS do
+			local p = sc.prop("RuinBlock_" .. ((i - 1) % 3 + 1))
+			p:alpha(1)
+			local ox, oz = (rnd(i) - 0.5) * 6, (rnd(i, 1) - 0.5) * 4 - 1
+			sc.span(th - 0.36, th, function(k: number)
+				p:alpha(0)
+				p:place(sc.cf(ox, over.Y + 1.6 + 26 * (1 - k), over.Z + oz) * CFrame.Angles(k * 5 + i, k * 3, i), 1.9)
+			end, E.inQuad)
+			sc.on(th, function()
+				p:alpha(1)
+				local at = V(ox, over.Y + 1.5, over.Z + oz)
+				sc.debris(at, 7, { "Pebble_1", "Pebble_2", "RuinBlock_2" }, C(140, 132, 116), 20, 0.8, 0.4)
+				sc.dust(at, C(170, 166, 150), 16, 14, 3.2, 0.7)
+				sc.sfx("boom", 0.5, 0.8 + i * 0.08, 0.6)
+				sc.sfx("clack", 0.45, 0.6, 0.3)
+				sc.shake(1.2 + i * 0.15)
+			end)
+		end
+		-- la voiture
+		local toPalm = sc.path({ { 4.25, 0, 0, 0 }, { 4.45, 4, 2.6, 0 }, { 4.6, 7.4, 2, 1.2 }, { 4.75, palm.X, palm.Z, 2.1 } })
+		sc.drive(toPalm, 4.25, 4.75, { bank = 0.03, pitch = 0.6 })
+		local spin = E.track({ { 4.9, 0 }, { 5.75, TAU, E.inOutSine } })
+		local yaw0 = 0
+		local peek = E.track({ { 1.0, 0 }, { 1.5, 0.9, E.inOutSine }, { 2.2, 0.9 }, { 2.6, 0, E.inOutSine } })
+		sc.every(function(t: number)
+			if t < 2.6 then
+				car.yaw = peek(t)
+			end
+			if t >= 4.75 and t < 6.7 then
+				if yaw0 == 0 then
+					yaw0 = car.yaw
+				end
+				car.pitch, car.roll = 0, 0
+				car.x, car.z = hpos.X, hpos.Z
+				car.y = math.max(0, hpos.Y + 0.8)
+				car.yaw = yaw0 + spin(t) + (sc.near(yaw0, 0) - yaw0) * sc.smooth(5.75, 6.2, t)
+			end
+			local cower = sc.smooth(2.5, 2.7, t) * (1 - sc.smooth(3.7, 3.9, t))
+			local dy = -0.14 * cower
+			for _, th in HITS do
+				dy -= 0.1 * sc.hop(t, th, 0.2, 1)
+			end
+			car.dy = dy + sc.hop(t, 0.2, 0.25, 0.7) + sc.hop(t, 4.0, 0.2, 0.5) + sc.bounce(t, 6.55, 0.2, 18)
+			car.droll = math.sin(t * 46) * 0.025 * (cower + (1 - sc.smooth(1.3, 1.5, t)))
+			car.dpitch = -0.05 * cower
+		end)
+		sc.on(0.1, function()
+			sc.sfx("low", 0.55, 0.6, 1.5)
+			sc.sfx("riserLong", 0.4, 0.6, 1.5)
+			sc.shake(1.2)
+			sc.dust(V(-6, 0.3, GZ + 3), C(150, 160, 130), 24, 12, 4, 1.0)
+			sc.dust(V(6, 0.3, GZ + 3), C(150, 160, 130), 24, 12, 4, 1.0)
+		end)
+		sc.on(1.5, function()
+			sc.sfx("bighit", 0.55, 0.6, 0.9)
+			sc.sfx("powered", 0.45, 0.7, 1.0)
+			sc.shake(1.6)
+			sc.flash(C(120, 255, 240), 0.3, 0.4)
+		end)
+		sc.on(2.3, function()
+			sc.sfx("thunder", 0.45, 0.8, 1.6)
+			sc.sfx("whoosh", 0.5, 0.5, 0.8)
+		end)
+		sc.on(4.18, function()
+			sc.sfx("boom", 0.5, 0.7, 0.7)
+			sc.shake(1.4)
+			sc.dust(V(palm.X, 0.3, palm.Z), C(150, 160, 130), 20, 12, 3.4, 0.7)
+		end)
+		sc.on(4.75, function()
+			sc.sfx("riserLong", 0.4, 0.9, 0.9)
+			sc.sfx("choir", 0.4, 0.9, 1.6)
+		end)
+		sc.on(5.5, function()
+			sc.sfx("triumph", 0.5, 0.9, 1.4)
+			sc.sfx("shimmer", 0.45, 1.0, 1.0)
+			sc.flash(C(140, 255, 240), 0.4, 0.4)
+			sc.sparks(V(4.5, 11, -5), TURQ, 70, 26, 0.6, 0.8, 6)
+		end)
+		sc.on(6.2, function()
+			sc.sfx("low", 0.5, 0.8, 0.6)
+			sc.dust(V(0, 0.3, 0), C(150, 160, 130), 20, 12, 3.2, 0.7)
+			sc.shake(1.0)
+		end)
+		sc.on(6.35, function()
+			sc.sfx("low", 0.5, 0.6, 0.9)
+			sc.shake(1.0)
+		end)
+		sc.shots(
+			{ { 0, V(0, 3.2, 21) }, { 1.5, V(0, 3, 30), E.inOutSine }, { 2.4, V(0, 3.4, 29) }, { 2.8, V(-2, 3, 25), E.inOutSine }, { 3.7, V(-2, 3, 25) }, { 4.3, V(1, 4.4, 29), E.inOutSine }, { 5.5, V(2, 5.6, 29), E.inOutSine }, { 6.2, V(0, 4, 26), E.inOutSine }, { 6.8, V(0, 4, 22), E.inOutSine } },
+			{ { 0, V(0, 1.6, 0) }, { 1.5, V(0, 10.5, -7) }, { 2.4, V(0, 10.5, -7) }, { 2.8, V(0, 6.5, -1) }, { 3.7, V(0, 6.5, -1) }, { 4.3, V(4, 6, -1) }, { 5.5, V(3, 10, -5) }, { 6.2, V(0, 3, 0) }, { 6.8, V(0, 1.6, 0) } },
+			{ { 0, 42 }, { 1.5, 60 }, { 2.4, 60 }, { 2.8, 56 }, { 4.3, 58 }, { 5.5, 58 }, { 6.8, 42 } }
+		)
+	end,
+}
+
+---------------------------------------------------------------------------------------------------
+-- Colossus of Ash (Secret) : sous une pluie de cendres, des blocs calcinés roulent de partout, le
+-- frôlent et s'empilent derrière lui en une silhouette qui se soude en géant. Ses fissures s'embrasent,
+-- il saute, retombe (la voiture part en salto), rugit. Elle lui tourne entre les jambes ; il se tord,
+-- s'étire et se défait en une tornade de cendres et de braises qui se disperse.
+Z.colossus_of_ash = {
+	ground = ASHG,
+	sky = ASHSKY,
+	needs = { "AshGiant", "AshClump_1", "AshClump_2", "ColumnBroken", "RuinBlock_1" },
+	play = function(sc: any)
+		local E, car = sc.E, sc.car
+		sc.mood({ ambient = C(150, 130, 124), outdoor = C(150, 130, 124), ccTint = C(255, 236, 224) })
+		sc.expose(0)
+		local ash = motes(sc, C(190, 186, 186), 26)
+		ash.EmissionDirection = Enum.NormalId.Bottom
+		ash.Parent.CFrame = sc.cf(0, 22, -4)
+		decor(sc, { { "ColumnBroken", -18, -8, 1.7, 10, { all = C(70, 64, 64) } }, { "ColumnBroken", 19, -10, 1.9, -20, { all = C(70, 64, 64) } }, { "RuinBlock_1", 14, -3, 1.6, 40, { all = C(70, 64, 64) } } }, 6.6)
+		local GZ, S = -10, 1.0
+		local anchors: { Vector3 } = {}
+		for _, sx in { -3.2, 3.2 } do
+			for k = 0, 3 do
+				table.insert(anchors, V(sx, 1 + k * 2, 0))
+			end
+		end
+		for _, ty in { 9, 11.5 } do
+			for _, tx in { -2.6, 0, 2.6 } do
+				table.insert(anchors, V(tx, ty, 0))
+			end
+		end
+		for _, a in { V(-6, 10.5, 0), V(-6.6, 7.5, 0), V(6, 10.5, 0), V(6.6, 7.5, 0), V(-4.6, 13, 0), V(4.6, 13, 0), V(0, 14, 0), V(0, 16, 0) } do
+			table.insert(anchors, a)
+		end
+		local N = #anchors
+		local clumps = {}
+		for i = 1, N do
+			local p = sc.prop("AshClump_" .. (i % 2 + 1))
+			p:alpha(1)
+			local side = if i % 2 == 0 then 1 else -1
+			clumps[i] = { p = p, t0 = 0.25 + i * 0.085, from = V(side * (24 + rnd(i) * 6), 1, 6 - rnd(i, 1) * 12), s = 1.5 + rnd(i, 2) * 0.7, to = anchors[i] + V(0, 0, GZ) }
+		end
+		local FUSE, MELT = 2.6, 4.7
+		local giant = sc.prop("AshGiant")
+		local COLD = C(60, 30, 20)
+		giant:tint(COLD, "embers")
+		giant:alpha(1)
+		local glow = sc.light(V(0, 11, GZ + 5), EMBER, 44, 0)
+		local embers = sc.sparks(V(0, 8, GZ), EMBER, 0, 16, 0.5, 0.9, -6)
+		embers.Parent.Size = V(8, 14, 4)
+		local hopY = E.track({ { 3.0, 0 }, { 3.18, 3, E.outQuad }, { 3.3, 0, E.inQuad } })
+		local lean = E.track({ { 3.45, 0 }, { 3.6, 0.3, E.outBack }, { 3.95, 0.3 }, { 4.2, 0, E.inOutSine } })
+		local carAng = 0
+		sc.every(function(t: number)
+			-- les blocs qui roulent et s'empilent
+			for i, m in clumps do
+				if t < m.t0 then
+					continue
+				end
+				if t < FUSE then
+					local k = math.clamp((t - m.t0) / 0.85, 0, 1)
+					local roll = math.min(1, k / 0.6)
+					local ground = (m.from :: Vector3):Lerp(V(m.to.X, 1, m.to.Z + 1.5), E.outQuad(roll))
+					local pos = ground
+					if k > 0.6 then
+						local u = (k - 0.6) / 0.4
+						pos = ground:Lerp(m.to, E.outCubic(u)) + V(0, 2.5 * math.sin(math.pi * u), 0)
+					end
+					m.p:alpha(0)
+					m.p:place(sc.cf(pos.X, pos.Y, pos.Z) * CFrame.Angles(0, 0, -t * 7 * (if m.from.X > 0 then -1 else 1) * (1 - k)), m.s * (1 + 0.15 * sc.hop(t, m.t0 + 0.85, 0.2, 1)))
+				elseif t < MELT + 0.1 then
+					m.p:alpha(1)
+				else
+					-- la tornade
+					local k = math.clamp((t - MELT) / 1.9, 0, 1)
+					local out = sc.smooth(5.9, 6.6, t)
+					local a = i * 2.4 + (t - MELT) * (5 + 6 * k)
+					local r = (5.5 - 3.6 * sc.smooth(MELT, 5.8, t)) * (0.4 + 0.6 * i / N) + 16 * out
+					local h = (i / N) * 15 + 5 * k + 9 * out
+					m.p:alpha(sc.smooth(MELT + 0.1, MELT + 0.4, t) * 0 + out)
+					m.p:place(sc.cf(math.cos(a) * r, h, GZ + math.sin(a) * r * 0.7) * CFrame.Angles(a, a * 0.7, 0), m.s * (1 - 0.5 * k) * (1 - out))
+				end
+			end
+			-- le géant
+			local alive = t >= FUSE and t < 5.5
+			if not alive then
+				giant:alpha(1)
+			else
+				local melt = sc.smooth(MELT, 5.45, t)
+				giant:alpha(melt)
+				local hot = sc.smooth(FUSE, 3.0, t)
+				giant:tint(COLD:Lerp(EMBER, hot):Lerp(C(255, 220, 150), 0.6 * sc.hop(t, 3.6, 0.5, 1)), "embers")
+				local twist = carAng * 0.25 * (1 - melt) + melt * melt * 9
+				local pop = 1 + 0.12 * sc.hop(t, FUSE, 0.3, 1)
+				giant:place(sc.cf(0, hopY(t), GZ) * FACE * CFrame.Angles(0, twist, 0) * CFrame.Angles(-lean(t), 0, 0), V(S * pop * (1 - 0.6 * melt), S * pop * (1 + 0.35 * melt), S * pop * (1 - 0.6 * melt)))
+			end
+			glow.Brightness = if alive then 2.6 * sc.smooth(FUSE, 3.0, t) * (1 - sc.smooth(MELT, 5.4, t)) + 3 * sc.hop(t, 3.6, 0.5, 1) else 0
+			sc.rate(embers, if t > MELT and t < 6.2 then 70 elseif alive then 14 else 0)
+		end)
+		-- la voiture
+		local dodge = E.track({ { 0.4, 0 }, { 0.7, 1.6, E.outCubic }, { 1.1, -1.4, E.inOutSine }, { 1.6, 1.0, E.inOutSine }, { 2.1, 0, E.inOutSine } })
+		local look = E.track({ { 0.4, 0 }, { 0.8, 0.4, E.inOutSine }, { 1.3, -0.5, E.inOutSine }, { 2.0, 0, E.inOutSine }, { 2.4, 0 }, { 2.8, sc.near(0, sc.heading(0, -1)), E.inOutSine } })
+		local pushed = E.track({ { 3.3, 0 }, { 3.5, 2.4, E.outCubic }, { 3.95, 3.2, E.linear } })
+		local lap: { any } = { { 3.95, 0, 3.2 }, { 4.1, 3, -1 } }
+		for k = 0, 8 do
+			local a = -math.pi / 2 + math.pi + k / 8 * TAU
+			table.insert(lap, { 4.22 + 0.62 * k / 8, 0 + 6.5 * math.sin(a + math.pi), GZ + 6.5 * math.cos(a + math.pi) * -1 })
+		end
+		table.insert(lap, { 4.98, -2, -1 })
+		table.insert(lap, { 5.15, -0.4, 0.4 })
+		sc.drive(sc.path(lap), 3.95, 5.15, { bank = 0.045 })
+		sc.home(5.15, 5.5)
+		sc.every(function(t: number)
+			if t < 3.3 then
+				car.x = dodge(t)
+				car.yaw = look(t)
+			elseif t < 3.95 then
+				car.z = pushed(t)
+			end
+			carAng = math.atan2(car.x, car.z - GZ)
+			local kflip = math.clamp((t - 3.3) / 0.55, 0, 1)
+			car.dpitch = (if kflip > 0 and kflip < 1 then TAU * E.outQuad(kflip) else 0)
+			local roar = sc.smooth(3.5, 3.6, t) * (1 - sc.smooth(3.9, 4.0, t))
+			local wind = sc.smooth(MELT + 0.3, 5.2, t) * (1 - sc.smooth(6.0, 6.5, t))
+			car.droll = math.sin(t * 44) * 0.03 * roar + math.sin(t * 5) * 0.07 * wind
+			car.dyaw = math.sin(t * 3.3) * 0.16 * wind
+			car.dz = -1.2 * wind * (0.6 + 0.4 * math.sin(t * 4))
+			car.dy = sc.hop(t, 0.62, 0.3, 1.5) + sc.hop(t, 1.5, 0.26, 1.0) + sc.hop(t, 3.3, 0.55, 4) + sc.bounce(t, 3.85, 0.4, 17, 5)
+		end)
+		sc.on(0.2, function()
+			sc.sfx("low", 0.5, 0.7, 2.2)
+			sc.sfx("riserLong", 0.4, 0.6, 2.3)
+		end)
+		for i = 1, 6 do
+			sc.on(0.9 + i * 0.28, function()
+				sc.sfx("clack", 0.35, 0.5 + i * 0.07, 0.3)
+				sc.dust(V((i % 2 * 2 - 1) * 3, 1 + i * 1.5, GZ + 1), C(90, 84, 84), 8, 7, 2.4, 0.5)
+			end)
+		end
+		sc.on(FUSE, function()
+			sc.sfx("boom", 0.6, 0.6, 1.0)
+			sc.sfx("bighit", 0.55, 0.6, 0.9)
+			sc.flash(C(255, 150, 70), 0.45, 0.35)
+			sc.shake(2.0)
+			sc.dust(V(0, 8, GZ + 2), C(90, 84, 84), 40, 22, 5, 1.0)
+			sc.sparks(V(0, 10, GZ + 3), EMBER, 60, 28, 0.6, 0.8, 10)
+		end)
+		sc.on(3.3, function()
+			sc.sfx("boom", 0.65, 0.5, 1.0)
+			sc.shake(2.6)
+			sc.ring(V(0, 0.1, GZ + 3), EMBER, 3, 30, 0.6, 4)
+			sc.dust(V(-4, 0.3, GZ + 3), C(90, 84, 84), 24, 18, 4, 0.8)
+			sc.dust(V(4, 0.3, GZ + 3), C(90, 84, 84), 24, 18, 4, 0.8)
+		end)
+		sc.on(3.55, function()
+			sc.sfx("thunder", 0.55, 0.6, 1.2)
+			sc.sfx("low", 0.6, 0.5, 0.9)
+			sc.shake(1.8)
+			sc.sparks(V(0, 14, GZ + 4), EMBER, 60, 34, 0.6, 0.7, 4)
+		end)
+		sc.on(3.85, function()
+			sc.dust(V(0, 0.3, 3), C(90, 84, 84), 14, 10, 2.6, 0.5)
+			sc.sfx("low", 0.4, 1.1, 0.4)
+		end)
+		sc.on(3.95, function()
+			sc.sfx("zip", 0.45, 0.9, 0.7)
+			sc.sfx("powered", 0.4, 0.9, 1.0)
+		end)
+		sc.on(MELT, function()
+			sc.sfx("whoosh", 0.6, 0.5, 1.8)
+			sc.sfx("suck", 0.45, 0.6, 1.5)
+		end)
+		sc.on(5.9, function()
+			sc.sfx("boom", 0.5, 1.0, 0.8)
+			sc.sfx("shimmer", 0.4, 0.8, 1.0)
+			sc.flash(C(255, 170, 90), 0.4, 0.4)
+			sc.ring(V(0, 0.1, GZ), EMBER, 3, 34, 0.7, 4)
+			sc.sparks(V(0, 12, GZ), EMBER, 90, 40, 0.6, 0.9, 10)
+		end)
+		sc.shots(
+			{ { 0, V(0, 3.2, 21) }, { 1.2, V(0, 4, 27), E.inOutSine }, { 2.6, V(0, 5, 31), E.inOutSine }, { 3.3, V(0, 4, 30) }, { 3.6, V(0, 3, 28), E.inOutSine }, { 4.6, V(0, 5.4, 31), E.inOutSine }, { 5.9, V(0, 5.4, 31) }, { 6.7, V(0, 4, 22), E.inOutSine } },
+			{ { 0, V(0, 1.6, 0) }, { 1.2, V(0, 4, -4) }, { 2.6, V(0, 9.4, -7) }, { 3.6, V(0, 9, -6) }, { 4.6, V(0, 9.4, -7) }, { 5.9, V(0, 10.5, -7) }, { 6.7, V(0, 1.6, 0) } },
+			{ { 0, 42 }, { 1.2, 54 }, { 2.6, 60 }, { 5.9, 60 }, { 6.7, 42 } }
+		)
+	end,
+}
+
+---------------------------------------------------------------------------------------------------
+-- Chronos Relic (Divin) : il part trop vite, percute une colonne qui s'effondre en blocs, part en
+-- tête-à-queue… et le temps se fige. Un cadran d'or s'assemble dans le ciel, ses aiguilles repartent
+-- à l'envers : les blocs remontent, la colonne se redresse, il refait son trajet en marche arrière,
+-- suivi de ses images bleues. Le temps reprend ; il refait la course en maître, escorté de ses
+-- reflets d'or, saute au travers du cadran, qui se brise en éclats tournant autour de lui.
+Z.chronos_relic = {
+	ground = STONEG,
+	sky = TIME,
+	needs = { "DialShard", "HandLong", "HandShort", "Gear_1", "Gear_2", "Hourglass", "Column", "RuinBlock_1", "RuinBlock_2", "RuinBlock_3", "Obelisk" },
+	play = function(sc: any)
+		local E, car = sc.E, sc.car
+		sc.expose(0)
+		motes(sc, C(255, 224, 150), 10)
+		decor(sc, { { "Obelisk", -17, -14, 1.7, 0 }, { "Obelisk", 17, -14, 1.7, 0 } }, 7.3)
+		-- l'horloge du monde
+		local function tau(t: number): number
+			if t <= 2.3 then
+				return t
+			elseif t <= 3.0 then
+				return 2.3 + 0.02 * (t - 2.3) / 0.7
+			elseif t <= 5.0 then
+				return sc.lerp(2.32, 0.5, E.inOutSine((t - 3.0) / 2.0))
+			end
+			return 0.5
+		end
+		-- le trajet raté : table des poses en fonction du temps du monde
+		local road = sc.path({ { 0.5, 0, 0 }, { 0.8, 6, 0.5 }, { 1.1, 9, -5 }, { 1.35, 3.5, -9 }, { 1.55, -2.6, -8.6 }, { 1.9, -8, -5.5 }, { 2.3, -10.5, -2.5 } })
+		local STEP = 0.02
+		local poses: { any } = {}
+		do
+			local yaw = 0
+			local w = 0.5
+			while w <= 2.34 do
+				local x, _, z = road(w)
+				local x2, _, z2 = road(w + 0.03)
+				if math.abs(x2 - x) + math.abs(z2 - z) > 0.004 then
+					yaw = sc.near(yaw, sc.heading(x2 - x, z2 - z))
+				end
+				local spin = if w > 1.55 then TAU * 2 * E.outCubic(math.min(1, (w - 1.55) / 0.75)) else 0
+				table.insert(poses, { x, z, yaw * sc.smooth(0.5, 0.62, w) + spin })
+				w += STEP
+			end
+		end
+		local function poseAt(w: number): (number, number, number)
+			local f = math.clamp((w - 0.5) / STEP, 0, #poses - 1.001)
+			local i = math.floor(f)
+			local u = f - i
+			local a, b = poses[i + 1], poses[i + 2]
+			return a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u
+		end
+		-- la colonne et ses blocs
+		local CX, CZ = -4.6, -10.4
+		local column = sc.prop("Column")
+		sc.grow(column, sc.cf(CX, 0, CZ), 1, 0.05, 0.35)
+		local blocks = {}
+		for i = 1, 5 do
+			local p = sc.prop("RuinBlock_" .. ((i - 1) % 3 + 1))
+			p:alpha(1)
+			local vy = 9 + i * 2
+			blocks[i] = { p = p, p0 = V(CX - 1.2 - i * 1.5, 0.8, CZ), v = V(-3 - i, vy, (i - 3) * 2.6), land = (vy + math.sqrt(vy * vy + 16)) / 40 }
+		end
+		-- le cadran
+		local DC, DS = V(0, 11.5, -14), 1.9
+		local shards = {}
+		for i = 1, 6 do
+			local p = sc.prop("DialShard")
+			p:alpha(1)
+			shards[i] = { p = p, a = (i - 1) * TAU / 6, from = V((rnd(i) - 0.5) * 30, -7, -6 - rnd(i, 1) * 10), t0 = 2.32 + i * 0.07 }
+		end
+		local long, short = sc.prop("HandLong"), sc.prop("HandShort")
+		long:alpha(1)
+		short:alpha(1)
+		local gears = {}
+		for i, g in { { "Gear_1", -13, 6, 2.6, 1 }, { "Gear_2", -10.2, 9.4, 2.6, -1.5 }, { "Gear_1", 13, 7, 2.2, -1 }, { "Gear_2", 10.6, 4.4, 2.4, 1.5 } } do
+			local p = sc.prop(g[1])
+			p:alpha(1)
+			gears[i] = { p = p, x = g[2], y = g[3], s = g[4], w = g[5] }
+		end
+		local glass = sc.prop("Hourglass")
+		glass:alpha(1)
+		local blue = { sc.ghost(C(90, 170, 255), Enum.Material.Neon, 1), sc.ghost(C(90, 170, 255), Enum.Material.Neon, 1), sc.ghost(C(90, 170, 255), Enum.Material.Neon, 1) }
+		local gold = { sc.ghost(C(255, 200, 80), Enum.Material.Neon, 1), sc.ghost(C(255, 200, 80), Enum.Material.Neon, 1), sc.ghost(C(255, 200, 80), Enum.Material.Neon, 1) }
+		local history: { any } = {}
+		local dialLight = sc.light(DC + V(0, 0, 4), C(255, 210, 120), 46, 0)
+		local BREAK = 6.38
+		sc.every(function(t: number)
+			local w = tau(t)
+			local clock = if t < 5 then w else 0.5 + (t - 5)
+			local frozen = sc.smooth(2.3, 2.4, t) * (1 - sc.smooth(4.95, 5.1, t))
+			local amb = C(170, 156, 150):Lerp(C(96, 116, 176), frozen)
+			sc.mood({ ambient = amb, outdoor = amb, ccTint = C(255, 244, 230):Lerp(C(190, 214, 255), frozen) })
+			-- colonne : debout, qui bascule, ou en morceaux
+			local broken = w >= 2.05
+			if t > 0.4 and t < 7.3 then
+				column:alpha(if broken then 1 else 0)
+				local ang = math.pi / 2 * E.inQuad(math.clamp((w - 1.55) / 0.5, 0, 1))
+				column:place(sc.cf(CX, 0, CZ) * CFrame.Angles(0, 0, ang), 1)
+			end
+			for i, b in blocks do
+				if not broken then
+					b.p:alpha(1)
+				else
+					local u = math.min(w - 2.05, b.land)
+					local pos = b.p0 + b.v * u - V(0, 20 * u * u, 0)
+					b.p:alpha(0)
+					b.p:place(sc.cf(pos.X, pos.Y, pos.Z) * CFrame.Angles(u * 3 * i, u * 2, i), 1.5)
+				end
+			end
+			-- cadran
+			local whole = t < BREAK
+			local cpos = V(car.x, car.y + 2, car.z)
+			for i, m in shards do
+				if t < m.t0 or t > 7.35 then
+					m.p:alpha(1)
+					continue
+				end
+				m.p:alpha(0)
+				if whole then
+					local k = E.outBack(math.clamp((t - m.t0) / 0.45, 0, 1))
+					local pos = (m.from :: Vector3):Lerp(DC, k)
+					m.p:place(sc.cf(pos.X, pos.Y, pos.Z) * CFrame.Angles(0, 0, m.a + (1 - k) * 3), DS * (0.4 + 0.6 * k))
+				else
+					local k = math.clamp((t - BREAK) / 0.95, 0, 1)
+					local oa = m.a + (t - BREAK) * 7
+					local orbit = cpos + V(math.cos(oa) * 7 * (1 - k * 0.85), 1 + math.sin(oa * 1.7) * 2 * (1 - k), math.sin(oa) * 6 * (1 - k * 0.85))
+					local burst = DC + V(math.cos(m.a + math.pi / 2) * 9, math.sin(m.a + math.pi / 2) * 6, 3)
+					local pos = burst:Lerp(orbit, E.outCubic(math.min(1, k * 2.2)))
+					if k < 0.2 then
+						pos = DC:Lerp(burst, k / 0.2)
+					end
+					m.p:place(sc.cf(pos.X, pos.Y, pos.Z) * CFrame.Angles(oa, oa * 0.6, m.a), DS * (0.55 - 0.5 * k))
+				end
+			end
+			local hv = sc.smooth(2.85, 3.0, t) * (1 - sc.smooth(BREAK, BREAK + 0.15, t))
+			long:alpha(1 - hv)
+			short:alpha(1 - hv)
+			long:place(sc.cf(DC.X, DC.Y, DC.Z + 0.5) * CFrame.Angles(0, 0, -6 * clock), DS)
+			short:place(sc.cf(DC.X, DC.Y, DC.Z + 0.7) * CFrame.Angles(0, 0, -0.8 * clock), DS)
+			dialLight.Brightness = 2.4 * hv + 4 * sc.hop(t, BREAK, 0.4, 1)
+			local gv = sc.smooth(2.5, 2.9, t) * (1 - sc.smooth(7.0, 7.4, t))
+			for _, g in gears do
+				g.p:alpha(if gv <= 0.01 then 1 else 0)
+				g.p:place(sc.cf(g.x, g.y, -15) * CFrame.Angles(0, 0, 3 * clock * g.w), g.s * gv)
+			end
+			glass:alpha(if gv <= 0.01 then 1 else 0)
+			glass:place(sc.cf(0, DC.Y - 0.2, DC.Z + 1) * CFrame.Angles(0, 0, math.pi * E.inOutSine(math.clamp((t - 3.0) / 0.6, 0, 1)) + math.pi * E.inOutSine(math.clamp((t - 5.0) / 0.4, 0, 1))), 1.5 * gv * (1 - sc.smooth(BREAK - 0.2, BREAK, t)))
+			-- la voiture sur l'horloge du monde
+			if t >= 0.5 and t < 5.3 then
+				local x, z, yaw = poseAt(w)
+				car.x, car.z, car.yaw = x, z, yaw
+				car.y, car.pitch = 0, 0
+				car.roll = 0.14 * sc.smooth(1.55, 1.7, w) * (1 - sc.smooth(2.1, 2.3, w))
+				car.dy = sc.hop(w, 1.55, 0.3, 0.9)
+			end
+			-- images bleues pendant le retour
+			for i, g in blue do
+				if t > 3.05 and t < 4.95 then
+					local x, z, yaw = poseAt(math.min(2.32, w + i * 0.1))
+					sc.poseGhost(g, x, 0, z, yaw)
+					sc.ghostAlpha(g, 0.5 + i * 0.13)
+				else
+					sc.ghostAlpha(g, 1)
+				end
+			end
+			-- reflets d'or pendant la course parfaite
+			table.insert(history, { t, car.x + car.dx, car.y + car.dy, car.z + car.dz, car.yaw + car.dyaw, car.pitch + car.dpitch, car.roll + car.droll })
+			while #history > 2 and history[2][1] < t - 0.4 do
+				table.remove(history, 1)
+			end
+			for i, g in gold do
+				local want = t - i * 0.08
+				local h = history[1]
+				for _, e in history do
+					if e[1] <= want then
+						h = e
+					end
+				end
+				if t > 5.4 and t < 7.0 then
+					sc.poseGhost(g, h[2], h[3], h[4], h[5], h[6], h[7])
+					sc.ghostAlpha(g, 0.55 + i * 0.12)
+				else
+					sc.ghostAlpha(g, 1)
+				end
+			end
+		end)
+		-- la course parfaite
+		local master = sc.path({ { 5.3, 0, 0, 0 }, { 5.55, 6, 0.5, 0 }, { 5.8, 10, -6, 0 }, { 6.02, 6, -15, 0 }, { 6.2, 0, -19, 0 }, { 6.3, 0, -17, 5 }, { 6.38, 0, -14, 10.5 }, { 6.62, 0, -5, 7 }, { 6.86, 0, 1.6, 0 }, { 7.0, 0.3, 1.2, 0 }, { 7.12, 0, 0.2, 0 } })
+		sc.drive(master, 5.3, 7.12, { bank = 0.04, pitch = 0.7 })
+		sc.home(7.12, 7.4)
+		sc.every(function(t: number)
+			if t >= 5.3 then
+				car.dy = sc.bounce(t, 6.86, 0.5, 16, 5)
+			end
+		end)
+		sc.on(0.5, function()
+			sc.sfx("zip", 0.5, 1.0, 0.8)
+			sc.sfx("powered", 0.4, 1.1, 1.0)
+		end)
+		sc.on(1.55, function()
+			sc.sfx("boom", 0.55, 1.0, 0.7)
+			sc.sfx("clack", 0.6, 0.6, 0.4)
+			sc.shake(1.8)
+			sc.dust(V(CX, 1, CZ), C(170, 160, 150), 20, 14, 3, 0.6)
+		end)
+		sc.on(2.05, function()
+			sc.sfx("boom", 0.5, 0.7, 0.6)
+			sc.dust(V(CX - 5, 0.5, CZ), C(170, 160, 150), 20, 14, 3.4, 0.25)
+			sc.shake(1.4)
+		end)
+		sc.on(2.3, function()
+			sc.sfx("suck", 0.5, 0.6, 0.8)
+			sc.sfx("sub", 0.5, 0.8, 0.8)
+			sc.flash(C(120, 170, 255), 0.4, 0.4)
+		end)
+		sc.on(2.4, function()
+			sc.sfx("chimes", 0.45, 0.7, 1.0)
+			sc.sfx("choir", 0.4, 0.8, 2.6)
+		end)
+		sc.on(3.0, function()
+			sc.sfx("riserLong", 0.5, 1.3, 2.0)
+			sc.sfx("tick", 0.5, 0.8, 0.3)
+		end)
+		for i = 1, 9 do
+			sc.on(3.0 + i * 0.2, function()
+				sc.sfx("tick", 0.4, 0.8 + i * 0.06, 0.15)
+			end)
+		end
+		sc.on(5.0, function()
+			sc.sfx("bighit", 0.6, 1.0, 0.9)
+			sc.sfx("triumph", 0.5, 1.0, 1.6)
+			sc.flash(C(255, 226, 150), 0.6, 0.4)
+			sc.ring(V(0, 0.1, 0), GOLD, 2, 30, 0.6, 4)
+			sc.shake(1.6)
+		end)
+		sc.on(5.3, function()
+			sc.sfx("zip", 0.5, 1.1, 0.8)
+			sc.sfx("angels", 0.4, 1.0, 2.0)
+		end)
+		sc.on(BREAK, function()
+			sc.sfx("boom", 0.65, 1.1, 1.0)
+			sc.sfx("chimes", 0.5, 1.2, 1.0)
+			sc.sfx("sparkle", 0.45, 1.0, 1.2)
+			sc.flash(C(255, 236, 170), 0.6, 0.4)
+			sc.shake(2.2)
+			sc.sparks(DC, PALEGOLD, 110, 40, 0.7, 0.9, 10)
+			sc.sparks(DC, TURQ, 40, 30, 0.5, 0.7, 10)
+		end)
+		sc.on(6.86, function()
+			sc.dust(V(0, 0.3, 1.6), C(190, 180, 170), 22, 14, 3, 0.6)
+			sc.ring(V(0, 0.1, 1.6), GOLD, 2, 22, 0.55, 3)
+			sc.sfx("low", 0.5, 1.0, 0.5)
+			sc.shake(1.4)
+		end)
+		sc.on(7.3, function()
+			sc.sfx("ding", 0.45, 1.3, 0.6)
+			sc.sparks(V(0, 2, 0), PALEGOLD, 50, 22, 0.5, 0.7, 8)
+		end)
+		sc.shots(
+			{ { 0, V(0, 3.2, 21) }, { 1.0, V(1, 4.4, 26), E.inOutSine }, { 2.3, V(-3, 4.4, 27), E.inOutSine }, { 3.0, V(0, 4, 30), E.inOutSine }, { 5.0, V(0, 4.4, 30) }, { 5.9, V(2, 4.6, 29), E.inOutSine }, { 6.38, V(0, 4, 28), E.inOutSine }, { 6.86, V(0, 3, 25), E.inOutSine }, { 7.5, V(0, 4, 22), E.inOutSine } },
+			{ { 0, V(0, 1.6, 0) }, { 1.0, V(2, 2.4, -3) }, { 2.3, V(-5, 3, -5) }, { 3.0, V(0, 8.6, -8) }, { 5.0, V(0, 8, -7) }, { 5.9, V(2, 6, -6) }, { 6.38, V(0, 9, -8) }, { 6.86, V(0, 3, 0) }, { 7.5, V(0, 1.6, 0) } },
+			{ { 0, 42 }, { 1.0, 54 }, { 2.3, 54 }, { 3.0, 60 }, { 5.0, 60 }, { 6.38, 60 }, { 6.86, 54 }, { 7.5, 42 } }
 		)
 	end,
 }
