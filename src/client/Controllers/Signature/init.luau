@@ -503,10 +503,15 @@ function Signature.start(host: Host): Handle?
 	function sc.ghost(color: Color3, material: Enum.Material, transparency: number): Model
 		local g = host.car:Clone()
 		for _, d in g:GetDescendants() do
-			if d:IsA("BasePart") then
+			if d.Name == "UnderGlow" then
+				d:Destroy() -- plaque de lumière sous la caisse, éteinte sur la vraie voiture
+			elseif d:IsA("BasePart") then
+				if d.Transparency > 0.99 then
+					d:SetAttribute("GhostOff", true) -- pièce invisible de la voiture (Root) : le reste aussi sur le fantôme
+				end
 				d.Color = color
 				d.Material = material
-				d.Transparency = transparency
+				d.Transparency = if d:GetAttribute("GhostOff") then 1 else transparency
 				d.LocalTransparencyModifier = 0
 				d.CastShadow = false
 				d.Anchored = true
@@ -533,7 +538,7 @@ function Signature.start(host: Host): Handle?
 	function sc.ghostAlpha(g: Model, transparency: number)
 		for _, d in g:GetDescendants() do
 			if d:IsA("BasePart") then
-				d.Transparency = transparency
+				d.Transparency = if d:GetAttribute("GhostOff") then 1 else transparency
 			end
 		end
 	end

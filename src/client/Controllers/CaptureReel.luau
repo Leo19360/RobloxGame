@@ -1950,9 +1950,14 @@ local function update(s: Session, dt: number)
 			rig.car:PivotTo(at(x + c.x, POD_TOP + pod + bob + c.y, c.z) * CFrame.Angles(0, yaw + c.yaw, 0) * CFrame.Angles(pitch + c.pitch, 0, 0) * CFrame.Angles(0, 0, c.roll))
 			if c.hide ~= (rig :: any).sceneHide then
 				(rig :: any).sceneHide = c.hide
-				for _, p in rig.parts do
-					p.LocalTransparencyModifier = c.hide
+				-- toutes les pièces du modèle, y compris celles ajoutées après coup (UnderGlow de rareté)
+				for _, p in rig.car:GetDescendants() do
+					if p:IsA("BasePart") then
+						p.LocalTransparencyModifier = c.hide
+					end
 				end
+				-- voiture escamotée par la scène : ses effets de rareté (faisceaux, particules) s'éteignent avec elle
+				rig.car:SetAttribute("Silhouette", c.hide > 0.5)
 			end
 		end
 		-- rim de la plaque : s'allume au centre
