@@ -8,7 +8,7 @@ import math
 
 from mathutils import Matrix, Vector
 
-from carmesh import (AMBER, BLACK, CHROME, DARK, GLASS, GOLD, GREY, HEAD, TAIL, TYRE, WHITE, Body, Cabin, Car,
+from carmesh import (DETAIL, AMBER, BLACK, CHROME, DARK, GLASS, GOLD, GREY, HEAD, TAIL, TYRE, WHITE, Body, Cabin, Car,
                      chaikin, ellipse, mix, rot_about, rrect, stroke, tone, torus, wheel, xform)
 import random
 
@@ -95,7 +95,11 @@ def sports(c, **kw):
         poly = chaikin([(0.9, zn - 0.08), (W / 2 - 0.25, zn + 0.18), (W / 2 - 0.3, zn - 0.18), (1.1, zn - 0.32)], 2)
         b.patch(poly, "xz", yb(0) - 1, yb(0.07), "dark", lift=0.012, th=0.05, mirror=True)
         poly2 = chaikin([(1.05, zn - 0.1), (W / 2 - 0.4, zn + 0.1), (W / 2 - 0.42, zn - 0.08), (1.2, zn - 0.22)], 2)
-        b.patch(poly2, "xz", yb(0) - 1, yb(0.07), "light", lift=0.03, th=0.03, mirror=True)
+        if P.get("finish", DETAIL):  # phare à LED : réflecteur chromé, signature lumineuse en sourcil
+            b.patch(poly2, "xz", yb(0) - 1, yb(0.07), "metal" if "metal" in c.roles else "light", lift=0.026, th=0.03, mirror=True)
+            b.patch(stroke([(1.0, zn - 0.02), (W / 2 - 0.42, zn + 0.13)], 0.09), "xz", yb(0) - 1, yb(0.07), "light", lift=0.045, th=0.03, mirror=True)
+        else:
+            b.patch(poly2, "xz", yb(0) - 1, yb(0.07), "light", lift=0.03, th=0.03, mirror=True)
     elif P["head"] == "round":
         b.patch(ellipse(W / 2 - 1.0, zn - 0.15, 0.48, 0.42, 20), "xz", yb(0) - 1, yb(0.12), "metal", lift=0.012, th=0.05, mirror=True)
         b.patch(ellipse(W / 2 - 1.0, zn - 0.15, 0.36, 0.31, 20), "xz", yb(0) - 1, yb(0.12), "light", lift=0.035, th=0.03, mirror=True)
@@ -103,7 +107,11 @@ def sports(c, **kw):
         poly = chaikin([(0.85, zn + 0.02), (W / 2 - 0.2, zn + 0.22), (W / 2 - 0.28, zn - 0.05), (1.4, zn - 0.18), (0.9, zn - 0.2)], 2)
         b.patch(poly, "xz", yb(0) - 1, yb(0.14), "dark", lift=0.012, th=0.05, mirror=True)
         poly2 = chaikin([(1.0, zn - 0.0), (W / 2 - 0.36, zn + 0.13), (W / 2 - 0.4, zn - 0.0), (1.4, zn - 0.1)], 2)
-        b.patch(poly2, "xz", yb(0) - 1, yb(0.14), "light", lift=0.03, th=0.03, mirror=True)
+        if P.get("finish", DETAIL):
+            b.patch(poly2, "xz", yb(0) - 1, yb(0.14), "metal" if "metal" in c.roles else "light", lift=0.026, th=0.03, mirror=True)
+            b.patch(stroke([(0.95, zn + 0.06), (W / 2 - 0.3, zn + 0.2)], 0.09), "xz", yb(0) - 1, yb(0.14), "light", lift=0.045, th=0.03, mirror=True)
+        else:
+            b.patch(poly2, "xz", yb(0) - 1, yb(0.14), "light", lift=0.03, th=0.03, mirror=True)
     # calandre / prises d'air avant
     if P["grille"]:
         g = rrect(0, ride + 0.62, W * 0.42, 0.55, 0.22)
@@ -178,6 +186,9 @@ def sports(c, **kw):
         c.wing(yb(0.95), zt_ + P["wing_h"], W * 0.94, 1.15, P["wing_role"], posts_role="dark", post_h=P["wing_h"] + 0.1, swan=True)
     elif P["wing"] == "duck":
         c.prism(chaikin([(yb(0.9), zt_ - 0.05), (yb(1.0) + 0.15, zt_ + 0.25), (yb(1.0) + 0.1, zt_ - 0.1)], 1), "yz", -W * 0.42, W * 0.42, P["wing_role"], bevel=0.06)
+    # finitions (18/12) : joints de vitres, essuie-glaces, poignées, ligne de caisse, plaques, projecteurs...
+    if P.get("finish", DETAIL):
+        finish_sport(c, b, cab, P, dict(W=W, r=r, ride=ride, yb=yb, zt=zt, hw=hw, a0=a0, a1=a1, ws=ws, ty=ty, rw=rw))
     # roues
     rr = P["rr"] or r
     for (t, rad) in ((a0, r), (a1, rr)):
@@ -186,6 +197,124 @@ def sports(c, **kw):
     b.cleanup()
     cab.cleanup()
     return b, cab, P
+
+
+# ------------------------------------------------------------------ finitions réalistes (18/12)
+PLATE = (236, 236, 226)
+
+
+def ensure_role(c, name, rgb, mat="P"):
+    if name not in c.roles:
+        c.role(name, rgb, mat)
+    return name
+
+
+def grow(poly, d):
+    """Agrandit un polygone 2D de d autour de son centre (joints autour des vitres)."""
+    cx = sum(p[0] for p in poly) / len(poly)
+    cy = sum(p[1] for p in poly) / len(poly)
+    out = []
+    for (u, v) in poly:
+        du, dv = u - cx, v - cy
+        n = math.hypot(du, dv) or 1.0
+        out.append((u + du / n * d, v + dv / n * d))
+    return out
+
+
+def surf_y(b, x, z, front=True, normal=False):
+    """Point de la caisse en (x, z), vu de l'avant ou de l'arrière (None si rien)."""
+    o = (x, b.y(0) - 8, z) if front else (x, b.y(1) + 8, z)
+    loc, nor = b.hit(o, (0, 1, 0) if front else (0, -1, 0), 30)
+    return (loc, nor) if normal else loc
+
+
+def plate(c, x, y, z, front, w=1.5, h=0.44):
+    """Plaque d'immatriculation verticale : cadre sombre, fond clair, cinq caractères en relief."""
+    ensure_role(c, "plate", PLATE, "P")
+    s = -1 if front else 1   # vers l'extérieur
+    c.box((x, y + s * 0.03, z), (w + 0.12, 0.08, h + 0.1), "dark", bevel=0.03, seg=1)
+    c.box((x, y + s * 0.07, z), (w, 0.05, h), "plate", bevel=0.02, seg=1)
+    for k in range(6):
+        c.box((x - w * 0.35 + k * w * 0.14 + (0.04 if k > 1 else 0), y + s * 0.095, z - 0.01), (w * 0.07, 0.025, h * 0.46), "dark", bevel=0.0)
+
+
+def lens(c, loc, nor, rad, ring="metal", glow="light", lift=0.05):
+    """Projecteur : bague chromée et lentille lumineuse, posés à plat sur la surface (normale nor)."""
+    R = nor.to_track_quat("Z", "Y").to_matrix()
+    c.cyl(tuple(loc + nor * (lift + 0.03)), rad * 1.45, 0.07, ring, "Z", 12, 0.02, R=R)
+    c.cyl(tuple(loc + nor * (lift + 0.07)), rad, 0.05, glow, "Z", 12, 0.0, R=R)
+
+
+def wipers(c, cab, y, xs=(-0.95, 0.45), span=1.3):
+    for x in xs:
+        loc, _ = cab.hit((x, y, 30), (0, 0, -1))
+        if loc:
+            c.box((x, loc.y, loc.z + 0.05), (span, 0.07, 0.06), "dark", R=RY(7), bevel=0.02, seg=1)
+
+
+def finish_sport(c, b, cab, P, g):
+    W, r, ride, yb = g["W"], g["r"], g["ride"], g["yb"]
+    cw0, cw1, cw2, cw3 = P["cab_t"]
+    roof, zn, ztl, belt = P["roof"], P["nose"], P["tail"], P["belt"]
+    metal = "metal" if "metal" in c.roles else "dark"
+    light = "light" if "light" in c.roles else None
+    # joints sombres autour des vitres (pare-brise, latérales, lunette)
+    cab.patch(chaikin(grow(g["ws"], 0.09), 1), "xz", yb(cw0 - 0.03), yb((cw0 + cw1) / 2 + 0.06), "dark", lift=0.006, th=0.03)
+    cab.patch(chaikin(grow(g["ty"], 0.08), 1), "yz", 0.2, W, "dark", lift=0.006, th=0.03, mirror=True)
+    cab.patch(chaikin(grow(g["rw"], 0.08), 1), "xz", yb(cw2 + 0.02), yb(cw3 + 0.02), "dark", lift=0.006, th=0.03)
+    # lignes d'ouvrant : capot et coffre (fins joints sombres)
+    xo = min(g["hw"](0.12), g["hw"](cw0)) * 0.7
+    if P["cowl"] > 0.2:
+        b.patch(stroke([(xo, yb(0.035)), (xo, yb(cw0) - 0.25), (-xo, yb(cw0) - 0.25), (-xo, yb(0.035))], 0.05), "xy", 0, 10, "dark", lift=0.012, th=0.035)
+    if 1 - cw3 > 0.08:
+        xr = g["hw"](cw3 + 0.04) * 0.68
+        b.patch(stroke([(xr, yb(0.985)), (xr, yb(cw3) + 0.3), (-xr, yb(cw3) + 0.3), (-xr, yb(0.985))], 0.05), "xy", 0, 10, "dark", lift=0.012, th=0.035)
+    # essuie-glaces au pied du pare-brise
+    wipers(c, cab, yb(cw0) + 0.22)
+    # poignées de porte
+    tdoor = (cw1 + cw2) / 2 + 0.03
+    zh = belt - 0.32
+    xh = b.x_at(tdoor, zh)
+    c.box((xh + 0.02, yb(tdoor), zh), (0.1, 0.5, 0.11), metal, bevel=0.04, seg=2, mirror=True)
+    # ligne de caisse en relief sur les flancs (accroche la lumière)
+    y0, y1 = yb(g["a0"]) + r + 0.7, yb(g["a1"]) - r - 0.7
+    if y1 - y0 > 1.5:
+        zl = (ride + belt) / 2 + 0.3
+        b.patch(rrect((y0 + y1) / 2, zl, y1 - y0, 0.07, 0.03), "yz", 0, W, "paint", lift=0.02, th=0.035, mirror=True)
+    # phares : projecteurs
+    if light:
+        spots = []
+        if P["head"] == "slit":
+            spots = [(W / 2 - 0.75, zn - 0.03, 0.075), (1.45, zn - 0.12, 0.07)]
+        elif P["head"] == "angry":
+            spots = [(W / 2 - 0.75, zn + 0.06, 0.075), (1.5, zn - 0.05, 0.07)]
+        for (x, z, rad) in spots:
+            for sx in (1, -1):
+                loc, nor = surf_y(b, sx * x, z, normal=True)
+                if loc and nor.y < -0.3:
+                    lens(c, loc, nor, rad, metal, light)
+    # calandre : lames chromées et écusson
+    if P["grille"]:
+        for k in (-1, 1):
+            b.patch(rrect(0, ride + 0.62 + k * 0.13, W * 0.38, 0.05, 0.02), "xz", yb(0) - 1, yb(0.06), metal, lift=0.07, th=0.03)
+        b.patch(ellipse(0, ride + 1.02, 0.24, 0.15, 14), "xz", yb(0) - 1, yb(0.06), metal, lift=0.02, th=0.03)
+    # plaques avant et arrière
+    loc = surf_y(b, 0, ride + 0.4)
+    if loc:
+        plate(c, 0, loc.y, ride + 0.4, True)
+    zr = (ride + 0.45 + ztl - 0.5) / 2
+    loc = surf_y(b, 0, zr, False)
+    if loc:
+        plate(c, 0, loc.y, zr, False)
+    # troisième feu stop en haut de la lunette, feux de recul
+    if "tail" in c.roles:
+        cab.patch(rrect(0, roof - 0.1, 0.9, 0.07, 0.03), "xz", yb(cw2 + 0.02), yb(cw3 + 0.02), "tail", lift=0.05, th=0.02)
+    if light and P["tail_light"] == "bar":
+        b.patch(rrect(W / 2 - 1.3, ztl - 0.6, 0.45, 0.1, 0.04), "xz", yb(0.85), yb(1) + 1, light, lift=0.02, th=0.03, mirror=True)
+    # antenne « aileron de requin »
+    tA = cw2 - 0.03
+    zA = cab.z_at(0, tA)
+    c.prism(chaikin([(yb(tA) - 0.3, zA - 0.03), (yb(tA) + 0.25, zA - 0.03), (yb(tA) + 0.18, zA + 0.2)], 1), "yz", -0.06, 0.06, "dark", bevel=0.02)
 
 
 # ------------------------------------------------------------------ voitures
@@ -293,6 +422,26 @@ def pickup(c, P):
     c.box((W / 2 - 0.1, yb((a0 + a1) / 2), ride + 0.05), (0.5, yb(a1) - yb(a0) - 2.6 * r, 0.16), "dark", bevel=0.06, mirror=True)
     tm = t0 + 0.03
     c.box((hw(tm) * 0.95 + 0.45, yb(tm), zt(tm) + 0.45), (0.25, 0.4, 0.6), "dark", bevel=0.1, mirror=True)
+    # finitions (18/12) : joints de vitres, essuie-glaces, poignées, plaques, projecteurs, 3e feu stop
+    if P.get("finish", DETAIL):
+        metal = "metal" if "metal" in c.roles else "dark"
+        cab.patch(chaikin(grow(ws, 0.09), 1), "xz", yb(t0 - 0.03), yb((t0 + t1) / 2 + 0.03), "dark", lift=0.006, th=0.03)
+        for (u0, u1) in ((t1 + 0.012, (t1 + t2) / 2 - 0.012), ((t1 + t2) / 2 + 0.012, t2 + (t3 - t2) * 0.55)):
+            poly = rrect((yb(u0) + yb(u1)) / 2, (zt(t1) + 0.15 + roof - 0.15) / 2, yb(u1) - yb(u0) + 0.16, roof - zt(t1) - 0.24, 0.14)
+            cab.patch(poly, "yz", 0.2, W, "dark", lift=0.006, th=0.03, mirror=True)
+        wipers(c, cab, yb(t0) + 0.25, xs=(-1.05, 0.5), span=1.5)
+        for tdoor in ((t1 + t2) / 2 - 0.02, t2 + (t3 - t2) * 0.35):
+            zh = belt - 0.35
+            c.box((b.x_at(tdoor, zh) + 0.02, yb(tdoor), zh), (0.1, 0.5, 0.12), metal, bevel=0.04, seg=2, mirror=True)
+        if P.get("face", True) and "light" in c.roles:
+            for sx in (1, -1):
+                loc, nor = surf_y(b, sx * (W / 2 - 0.85), zf + 0.05, normal=True)
+                if loc and nor.y < -0.3:
+                    lens(c, loc, nor, 0.12, metal, "light", lift=0.06)
+        plate(c, 0, yb(0) - 0.5, ride + 0.42, True)
+        plate(c, 0, yb(1) + 0.5, ride + 0.42, False)
+        if "tail" in c.roles:
+            cab.patch(rrect(0, roof - 0.12, 0.9, 0.08, 0.03), "xz", yb(t3 - 0.04), yb(t3) + 1, "tail", lift=0.05, th=0.02)
     # roues tout-terrain (wheels=False : la voiture pose ses propres roues)
     for t in ((a0, a1) if P.get("wheels", True) else ()):
         for sx in (-1, 1):

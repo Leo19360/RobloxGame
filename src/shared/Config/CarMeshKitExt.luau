@@ -10,9 +10,9 @@ local C = Color3.fromRGB
 local M = Enum.Material
 return {
 	sand_scooter = {
-		size = Vector3.new(6.2, 6.459, 11.227),
-		bounds = { Vector3.new(-3.1, -0.156, -5.517), Vector3.new(3.1, 6.303, 5.71) },
-		tris = 17944,
+		size = Vector3.new(6.29, 6.459, 11.227),
+		bounds = { Vector3.new(-3.145, -0.156, -5.517), Vector3.new(3.145, 6.303, 5.71) },
+		tris = 18344,
 		roles = {
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
 			flag = { color = C(230, 70, 50), material = M.SmoothPlastic },
@@ -36,9 +36,9 @@ return {
 		},
 	},
 	cactus_cruiser = {
-		size = Vector3.new(7.04, 6.076, 14.6),
-		bounds = { Vector3.new(-3.52, -0.176, -7.3), Vector3.new(3.52, 5.9, 7.3) },
-		tris = 20694,
+		size = Vector3.new(7.13, 6.076, 14.815),
+		bounds = { Vector3.new(-3.565, -0.176, -7.407), Vector3.new(3.565, 5.9, 7.407) },
+		tris = 26770,
 		roles = {
 			cactus = { color = C(60, 140, 70), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -47,6 +47,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(96, 168, 84), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			pot = { color = C(200, 110, 60), material = M.SmoothPlastic },
 			rim = { color = C(236, 220, 170), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
@@ -62,9 +63,9 @@ return {
 		},
 	},
 	mesa_wagon = {
-		size = Vector3.new(7.04, 6.47, 14),
-		bounds = { Vector3.new(-3.52, -0.17, -7), Vector3.new(3.52, 6.3, 7) },
-		tris = 20959,
+		size = Vector3.new(7.13, 6.47, 14.215),
+		bounds = { Vector3.new(-3.565, -0.17, -7.107), Vector3.new(3.565, 6.3, 7.107) },
+		tris = 28631,
 		roles = {
 			can = { color = C(60, 110, 70), material = M.SmoothPlastic },
 			cream = { color = C(240, 220, 180), material = M.SmoothPlastic },
@@ -73,6 +74,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(196, 98, 60), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(220, 210, 190), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -85,9 +87,9 @@ return {
 		},
 	},
 	tumbleweed_kart = {
-		size = Vector3.new(5.8, 3.757, 9.683),
-		bounds = { Vector3.new(-2.9, -0.116, -5.025), Vector3.new(2.9, 3.641, 4.658) },
-		tris = 16104,
+		size = Vector3.new(5.89, 3.757, 9.683),
+		bounds = { Vector3.new(-2.945, -0.116, -5.025), Vector3.new(2.945, 3.641, 4.658) },
+		tris = 16504,
 		roles = {
 			accent = { color = C(150, 96, 50), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -107,9 +109,9 @@ return {
 		},
 	},
 	scorpion_rider = {
-		size = Vector3.new(6.16, 5.367, 14.994),
-		bounds = { Vector3.new(-3.08, 0, -8.2), Vector3.new(3.08, 5.367, 6.794) },
-		tris = 18289,
+		size = Vector3.new(6.25, 5.367, 14.994),
+		bounds = { Vector3.new(-3.125, 0, -8.2), Vector3.new(3.125, 5.367, 6.794) },
+		tris = 31826,
 		roles = {
 			accent = { color = C(240, 140, 40), material = M.SmoothPlastic },
 			caliper = { color = C(240, 140, 40), material = M.SmoothPlastic },
@@ -118,6 +120,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(34, 30, 30), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(240, 140, 40), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -134,9 +137,9 @@ return {
 		},
 	},
 	oasis_rover = {
-		size = Vector3.new(7.04, 7.935, 13.6),
-		bounds = { Vector3.new(-3.52, -0.17, -6.8), Vector3.new(3.52, 7.766, 6.8) },
-		tris = 21216,
+		size = Vector3.new(7.13, 7.935, 13.815),
+		bounds = { Vector3.new(-3.565, -0.17, -6.907), Vector3.new(3.565, 7.766, 6.907) },
+		tris = 29503,
 		roles = {
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
 			glass = { color = C(30, 42, 60), material = M.Glass, transparency = 0.15, reflectance = 0.25 },
@@ -144,6 +147,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(40, 170, 170), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(240, 230, 200), material = M.SmoothPlastic },
 			sand = { color = C(236, 214, 160), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
@@ -159,15 +163,16 @@ return {
 		},
 	},
 	sunbaked_coupe = {
-		size = Vector3.new(6.32, 3.61, 13.999),
-		bounds = { Vector3.new(-3.16, 0, -6.829), Vector3.new(3.16, 3.61, 7.17) },
-		tris = 13002,
+		size = Vector3.new(6.32, 3.653, 14.041),
+		bounds = { Vector3.new(-3.16, 0, -6.871), Vector3.new(3.16, 3.653, 7.17) },
+		tris = 25964,
 		roles = {
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
 			glass = { color = C(30, 42, 60), material = M.Glass, transparency = 0.15, reflectance = 0.25 },
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(250, 170, 60), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(250, 240, 220), material = M.SmoothPlastic },
 			s1 = { color = C(240, 110, 40), material = M.SmoothPlastic },
 			s2 = { color = C(200, 60, 50), material = M.SmoothPlastic },
@@ -186,9 +191,9 @@ return {
 		},
 	},
 	dust_devil = {
-		size = Vector3.new(6.16, 5.016, 11.97),
-		bounds = { Vector3.new(-3.08, -0.136, -5.9), Vector3.new(3.08, 4.88, 6.07) },
-		tris = 25956,
+		size = Vector3.new(6.25, 5.016, 11.97),
+		bounds = { Vector3.new(-3.125, -0.136, -5.9), Vector3.new(3.125, 4.88, 6.07) },
+		tris = 36273,
 		roles = {
 			caliper = { color = C(220, 40, 40), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -197,6 +202,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(222, 196, 150), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(60, 50, 44), material = M.SmoothPlastic },
 			swirl = { color = C(150, 104, 60), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
@@ -215,9 +221,9 @@ return {
 		},
 	},
 	sandstorm_raider = {
-		size = Vector3.new(7.64, 6.74, 16),
-		bounds = { Vector3.new(-3.82, -0.21, -8), Vector3.new(3.82, 6.53, 8) },
-		tris = 20964,
+		size = Vector3.new(7.73, 6.74, 16.215),
+		bounds = { Vector3.new(-3.865, -0.21, -8.108), Vector3.new(3.865, 6.53, 8.108) },
+		tris = 27584,
 		roles = {
 			accent = { color = C(60, 60, 66), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -225,6 +231,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(180, 140, 90), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(40, 40, 44), material = M.SmoothPlastic },
 			stripe = { color = C(220, 80, 40), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
@@ -238,9 +245,9 @@ return {
 		},
 	},
 	golden_mirage = {
-		size = Vector3.new(6.36, 3.715, 13.37),
-		bounds = { Vector3.new(-3.18, 0, -6.6), Vector3.new(3.18, 3.715, 6.77) },
-		tris = 21022,
+		size = Vector3.new(6.45, 3.715, 13.37),
+		bounds = { Vector3.new(-3.225, 0, -6.6), Vector3.new(3.225, 3.715, 6.77) },
+		tris = 34068,
 		roles = {
 			caliper = { color = C(255, 120, 40), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -250,6 +257,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(236, 190, 80), material = M.Metal },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(255, 236, 170), material = M.Metal },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -267,9 +275,9 @@ return {
 		},
 	},
 	snowball_buggy = {
-		size = Vector3.new(6.4, 5.293, 11.287),
-		bounds = { Vector3.new(-3.2, -0.163, -5.717), Vector3.new(3.2, 5.13, 5.57) },
-		tris = 18372,
+		size = Vector3.new(6.49, 5.293, 11.287),
+		bounds = { Vector3.new(-3.245, -0.163, -5.717), Vector3.new(3.245, 5.13, 5.57) },
+		tris = 18772,
 		roles = {
 			cage = { color = C(60, 130, 210), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -293,9 +301,9 @@ return {
 		},
 	},
 	penguin_puff = {
-		size = Vector3.new(6.28, 4.46, 10.871),
-		bounds = { Vector3.new(-3.14, 0, -5.701), Vector3.new(3.14, 4.46, 5.17) },
-		tris = 16002,
+		size = Vector3.new(6.28, 4.467, 10.871),
+		bounds = { Vector3.new(-3.14, 0, -5.701), Vector3.new(3.14, 4.467, 5.17) },
+		tris = 26947,
 		roles = {
 			beak = { color = C(255, 160, 40), material = M.SmoothPlastic },
 			caliper = { color = C(220, 40, 40), material = M.SmoothPlastic },
@@ -304,6 +312,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(30, 32, 40), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(250, 250, 252), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -321,9 +330,9 @@ return {
 		},
 	},
 	sled_runner = {
-		size = Vector3.new(6, 2.622, 11.114),
-		bounds = { Vector3.new(-3, 0, -6.064), Vector3.new(3, 2.622, 5.05) },
-		tris = 8992,
+		size = Vector3.new(6.09, 2.622, 11.114),
+		bounds = { Vector3.new(-3.045, 0, -6.064), Vector3.new(3.045, 2.622, 5.05) },
+		tris = 10064,
 		roles = {
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
 			light = { color = C(255, 250, 226), material = M.Neon },
@@ -343,9 +352,9 @@ return {
 		},
 	},
 	icicle_coupe = {
-		size = Vector3.new(6.16, 3.81, 12.57),
-		bounds = { Vector3.new(-3.08, 0, -6.2), Vector3.new(3.08, 3.81, 6.37) },
-		tris = 16586,
+		size = Vector3.new(6.25, 3.84, 12.57),
+		bounds = { Vector3.new(-3.125, 0, -6.2), Vector3.new(3.125, 3.84, 6.37) },
+		tris = 28523,
 		roles = {
 			caliper = { color = C(60, 160, 230), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -354,6 +363,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(170, 220, 245), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(240, 246, 252), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -370,9 +380,9 @@ return {
 		},
 	},
 	yeti_hauler = {
-		size = Vector3.new(7.58, 6.887, 15.7),
-		bounds = { Vector3.new(-3.788, -0.176, -8.1), Vector3.new(3.792, 6.71, 7.6) },
-		tris = 21825,
+		size = Vector3.new(7.58, 6.887, 15.415),
+		bounds = { Vector3.new(-3.788, -0.176, -7.707), Vector3.new(3.792, 6.71, 7.707) },
+		tris = 28371,
 		roles = {
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
 			face = { color = C(90, 140, 200), material = M.SmoothPlastic },
@@ -382,6 +392,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(236, 240, 246), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(70, 110, 170), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -394,9 +405,9 @@ return {
 		},
 	},
 	aurora_glide = {
-		size = Vector3.new(6.16, 3.81, 13.17),
-		bounds = { Vector3.new(-3.08, 0, -6.5), Vector3.new(3.08, 3.81, 6.67) },
-		tris = 20461,
+		size = Vector3.new(6.25, 3.841, 13.17),
+		bounds = { Vector3.new(-3.125, 0, -6.5), Vector3.new(3.125, 3.841, 6.67) },
+		tris = 33584,
 		roles = {
 			a1 = { color = C(80, 255, 170), material = M.Neon },
 			a2 = { color = C(190, 110, 255), material = M.Neon },
@@ -406,6 +417,7 @@ return {
 			light = { color = C(200, 255, 230), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(20, 30, 70), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(20, 30, 70), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -423,9 +435,9 @@ return {
 		},
 	},
 	frostbite_gt = {
-		size = Vector3.new(6.36, 3.625, 13.37),
-		bounds = { Vector3.new(-3.18, 0, -6.6), Vector3.new(3.18, 3.625, 6.77) },
-		tris = 19692,
+		size = Vector3.new(6.45, 3.625, 13.37),
+		bounds = { Vector3.new(-3.225, 0, -6.6), Vector3.new(3.225, 3.625, 6.77) },
+		tris = 34144,
 		roles = {
 			caliper = { color = C(40, 150, 190), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -434,6 +446,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(246, 250, 255), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(40, 150, 190), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			teal = { color = C(40, 150, 190), material = M.SmoothPlastic },
@@ -452,9 +465,9 @@ return {
 		},
 	},
 	polar_crawler = {
-		size = Vector3.new(7.64, 6.883, 16.9),
-		bounds = { Vector3.new(-3.82, -0.183, -8.6), Vector3.new(3.82, 6.7, 8.3) },
-		tris = 28814,
+		size = Vector3.new(7.73, 6.883, 17.008),
+		bounds = { Vector3.new(-3.865, -0.183, -8.6), Vector3.new(3.865, 6.7, 8.408) },
+		tris = 35730,
 		roles = {
 			chain = { color = C(150, 154, 162), material = M.Metal },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -464,6 +477,7 @@ return {
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			nose = { color = C(30, 30, 36), material = M.SmoothPlastic },
 			paint = { color = C(240, 242, 246), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(40, 44, 54), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -478,9 +492,9 @@ return {
 		},
 	},
 	blizzard_phantom = {
-		size = Vector3.new(6.36, 3.715, 13.37),
-		bounds = { Vector3.new(-3.18, 0, -6.6), Vector3.new(3.18, 3.715, 6.77) },
-		tris = 20820,
+		size = Vector3.new(6.45, 3.715, 13.37),
+		bounds = { Vector3.new(-3.225, 0, -6.6), Vector3.new(3.225, 3.715, 6.77) },
+		tris = 34050,
 		roles = {
 			caliper = { color = C(120, 220, 255), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -490,6 +504,7 @@ return {
 			light = { color = C(200, 240, 255), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(190, 225, 245), material = M.Ice },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(230, 240, 250), material = M.Metal },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -509,7 +524,7 @@ return {
 	glacial_sovereign = {
 		size = Vector3.new(7.121, 5.13, 13.37),
 		bounds = { Vector3.new(-3.561, 0, -6.6), Vector3.new(3.561, 5.13, 6.77) },
-		tris = 19178,
+		tris = 32580,
 		roles = {
 			caliper = { color = C(60, 230, 255), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -519,6 +534,7 @@ return {
 			light = { color = C(200, 250, 255), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(120, 200, 240), material = M.Foil },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(230, 240, 250), material = M.Metal },
 			silver = { color = C(230, 236, 246), material = M.Metal },
 			tail = { color = C(255, 36, 44), material = M.Neon },
@@ -537,9 +553,9 @@ return {
 		},
 	},
 	ash_crawler = {
-		size = Vector3.new(6.6, 5.3, 11.487),
-		bounds = { Vector3.new(-3.3, -0.17, -5.817), Vector3.new(3.3, 5.13, 5.67) },
-		tris = 18400,
+		size = Vector3.new(6.69, 5.3, 11.487),
+		bounds = { Vector3.new(-3.345, -0.17, -5.817), Vector3.new(3.345, 5.13, 5.67) },
+		tris = 18800,
 		roles = {
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
 			lava = { color = C(255, 110, 20), material = M.Neon },
@@ -563,9 +579,9 @@ return {
 		},
 	},
 	ember_hatch = {
-		size = Vector3.new(6.06, 4.36, 10.799),
-		bounds = { Vector3.new(-3.03, 0, -5.229), Vector3.new(3.03, 4.36, 5.57) },
-		tris = 15404,
+		size = Vector3.new(6.15, 4.367, 10.856),
+		bounds = { Vector3.new(-3.075, 0, -5.286), Vector3.new(3.075, 4.367, 5.57) },
+		tris = 25535,
 		roles = {
 			caliper = { color = C(220, 40, 40), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -574,6 +590,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(150, 36, 30), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(36, 34, 38), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -590,9 +607,9 @@ return {
 		},
 	},
 	lava_lurker = {
-		size = Vector3.new(6.36, 3.36, 13.37),
-		bounds = { Vector3.new(-3.18, 0, -6.6), Vector3.new(3.18, 3.36, 6.77) },
-		tris = 17937,
+		size = Vector3.new(6.45, 3.39, 13.37),
+		bounds = { Vector3.new(-3.225, 0, -6.6), Vector3.new(3.225, 3.39, 6.77) },
+		tris = 31813,
 		roles = {
 			caliper = { color = C(255, 110, 20), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -601,6 +618,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(30, 30, 34), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(30, 30, 34), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -619,15 +637,17 @@ return {
 		},
 	},
 	scoria_ram = {
-		size = Vector3.new(7.04, 5.626, 16.053),
-		bounds = { Vector3.new(-3.52, -0.176, -8.453), Vector3.new(3.52, 5.45, 7.6) },
-		tris = 19562,
+		size = Vector3.new(7.13, 5.626, 16.16),
+		bounds = { Vector3.new(-3.565, -0.176, -8.453), Vector3.new(3.565, 5.45, 7.707) },
+		tris = 25881,
 		roles = {
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
 			glass = { color = C(30, 42, 60), material = M.Glass, transparency = 0.15, reflectance = 0.25 },
 			lava = { color = C(255, 110, 20), material = M.Neon },
 			light = { color = C(255, 250, 226), material = M.Neon },
+			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(80, 60, 56), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(40, 38, 40), material = M.SmoothPlastic },
 			rock = { color = C(64, 58, 56), material = M.Basalt },
 			tail = { color = C(255, 36, 44), material = M.Neon },
@@ -641,9 +661,9 @@ return {
 		},
 	},
 	smokestack_hauler = {
-		size = Vector3.new(7.44, 8.761, 16.2),
-		bounds = { Vector3.new(-3.72, -0.176, -8.1), Vector3.new(3.72, 8.584, 8.1) },
-		tris = 20022,
+		size = Vector3.new(7.53, 8.761, 16.415),
+		bounds = { Vector3.new(-3.765, -0.176, -8.207), Vector3.new(3.765, 8.584, 8.207) },
+		tris = 26762,
 		roles = {
 			chrome = { color = C(226, 230, 238), material = M.Metal },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -651,7 +671,9 @@ return {
 			lava = { color = C(255, 110, 20), material = M.Neon },
 			lava2 = { color = C(255, 200, 60), material = M.Neon },
 			light = { color = C(255, 250, 226), material = M.Neon },
+			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(180, 50, 30), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(220, 220, 226), material = M.Metal },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -670,9 +692,9 @@ return {
 		},
 	},
 	fire_salamander = {
-		size = Vector3.new(6.6, 3.05, 14.975),
-		bounds = { Vector3.new(-3.3, 0, -7.5), Vector3.new(3.3, 3.05, 7.475) },
-		tris = 13808,
+		size = Vector3.new(6.69, 3.05, 14.975),
+		bounds = { Vector3.new(-3.345, 0, -7.5), Vector3.new(3.345, 3.05, 7.475) },
+		tris = 20174,
 		roles = {
 			accent = { color = C(30, 30, 34), material = M.SmoothPlastic },
 			caliper = { color = C(255, 210, 60), material = M.SmoothPlastic },
@@ -690,9 +712,9 @@ return {
 		},
 	},
 	vulcan_fang = {
-		size = Vector3.new(6.36, 3.815, 13.389),
-		bounds = { Vector3.new(-3.18, 0, -6.619), Vector3.new(3.18, 3.815, 6.77) },
-		tris = 19311,
+		size = Vector3.new(6.45, 3.815, 13.389),
+		bounds = { Vector3.new(-3.225, 0, -6.619), Vector3.new(3.225, 3.815, 6.77) },
+		tris = 32653,
 		roles = {
 			caliper = { color = C(255, 140, 30), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -702,6 +724,7 @@ return {
 			light = { color = C(255, 200, 120), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(120, 20, 24), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(30, 30, 34), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tooth = { color = C(250, 246, 236), material = M.SmoothPlastic },
@@ -720,9 +743,9 @@ return {
 		},
 	},
 	eruption_rover = {
-		size = Vector3.new(7.04, 8.37, 14.4),
-		bounds = { Vector3.new(-3.52, -0.17, -7.2), Vector3.new(3.52, 8.2, 7.2) },
-		tris = 20191,
+		size = Vector3.new(7.13, 8.37, 14.615),
+		bounds = { Vector3.new(-3.565, -0.17, -7.307), Vector3.new(3.565, 8.2, 7.307) },
+		tris = 27292,
 		roles = {
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
 			glass = { color = C(30, 42, 60), material = M.Glass, transparency = 0.15, reflectance = 0.25 },
@@ -731,6 +754,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(60, 56, 56), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(40, 38, 40), material = M.SmoothPlastic },
 			rock = { color = C(90, 70, 62), material = M.Basalt },
 			tail = { color = C(255, 36, 44), material = M.Neon },
@@ -750,7 +774,7 @@ return {
 	phoenix_blaze = {
 		size = Vector3.new(7.24, 4.734, 14.75),
 		bounds = { Vector3.new(-3.62, 0, -6.6), Vector3.new(3.62, 4.734, 8.15) },
-		tris = 21385,
+		tris = 34774,
 		roles = {
 			caliper = { color = C(255, 220, 60), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -761,6 +785,7 @@ return {
 			light = { color = C(255, 240, 200), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(240, 100, 20), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			red = { color = C(200, 30, 20), material = M.SmoothPlastic },
 			rim = { color = C(255, 210, 80), material = M.Metal },
 			tail = { color = C(255, 36, 44), material = M.Neon },
@@ -786,9 +811,9 @@ return {
 		},
 	},
 	molten_monarch = {
-		size = Vector3.new(6.36, 4.355, 14.95),
-		bounds = { Vector3.new(-3.18, 0, -6.6), Vector3.new(3.18, 4.355, 8.35) },
-		tris = 21018,
+		size = Vector3.new(6.45, 4.355, 14.95),
+		bounds = { Vector3.new(-3.225, 0, -6.6), Vector3.new(3.225, 4.355, 8.35) },
+		tris = 34064,
 		roles = {
 			basalt = { color = C(34, 32, 36), material = M.Basalt },
 			caliper = { color = C(255, 220, 60), material = M.SmoothPlastic },
@@ -801,6 +826,7 @@ return {
 			light = { color = C(255, 250, 220), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(255, 110, 20), material = M.Neon },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(30, 28, 30), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -825,9 +851,9 @@ return {
 		},
 	},
 	toadstool_kart = {
-		size = Vector3.new(5.8, 5.193, 9.881),
-		bounds = { Vector3.new(-2.9, 0, -5.125), Vector3.new(2.9, 5.193, 4.756) },
-		tris = 9684,
+		size = Vector3.new(5.89, 5.193, 9.881),
+		bounds = { Vector3.new(-2.945, 0, -5.125), Vector3.new(2.945, 5.193, 4.756) },
+		tris = 10756,
 		roles = {
 			accent = { color = C(200, 40, 40), material = M.SmoothPlastic },
 			cap = { color = C(220, 40, 40), material = M.SmoothPlastic },
@@ -850,9 +876,9 @@ return {
 		},
 	},
 	moss_mover = {
-		size = Vector3.new(7.04, 6.57, 13.8),
-		bounds = { Vector3.new(-3.52, -0.17, -6.9), Vector3.new(3.52, 6.4, 6.9) },
-		tris = 21795,
+		size = Vector3.new(7.13, 6.57, 14.015),
+		bounds = { Vector3.new(-3.565, -0.17, -7.007), Vector3.new(3.565, 6.4, 7.007) },
+		tris = 28929,
 		roles = {
 			cap = { color = C(240, 150, 40), material = M.SmoothPlastic },
 			cream = { color = C(250, 240, 220), material = M.SmoothPlastic },
@@ -862,6 +888,7 @@ return {
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			moss = { color = C(90, 170, 70), material = M.Plastic },
 			paint = { color = C(110, 80, 56), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(60, 50, 40), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -877,9 +904,9 @@ return {
 		},
 	},
 	firefly_buggy = {
-		size = Vector3.new(6.6, 6.724, 11.687),
-		bounds = { Vector3.new(-3.3, -0.17, -5.917), Vector3.new(3.3, 6.555, 5.77) },
-		tris = 19336,
+		size = Vector3.new(6.69, 6.724, 11.687),
+		bounds = { Vector3.new(-3.345, -0.17, -5.917), Vector3.new(3.345, 6.555, 5.77) },
+		tris = 19736,
 		roles = {
 			cage = { color = C(70, 110, 80), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -903,9 +930,9 @@ return {
 		},
 	},
 	fungal_racer = {
-		size = Vector3.new(6.6, 4.17, 14.975),
-		bounds = { Vector3.new(-3.3, 0, -7.5), Vector3.new(3.3, 4.17, 7.475) },
-		tris = 13540,
+		size = Vector3.new(6.69, 4.17, 14.975),
+		bounds = { Vector3.new(-3.345, 0, -7.5), Vector3.new(3.345, 4.17, 7.475) },
+		tris = 18960,
 		roles = {
 			accent = { color = C(60, 30, 100), material = M.SmoothPlastic },
 			caliper = { color = C(180, 255, 120), material = M.SmoothPlastic },
@@ -925,9 +952,9 @@ return {
 		},
 	},
 	glowcap_coupe = {
-		size = Vector3.new(6.16, 3.81, 12.77),
-		bounds = { Vector3.new(-3.08, 0, -6.3), Vector3.new(3.08, 3.81, 6.47) },
-		tris = 18832,
+		size = Vector3.new(6.25, 3.841, 12.77),
+		bounds = { Vector3.new(-3.125, 0, -6.3), Vector3.new(3.125, 3.841, 6.47) },
+		tris = 30626,
 		roles = {
 			caliper = { color = C(90, 230, 255), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -937,6 +964,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(40, 70, 140), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(40, 70, 140), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -953,9 +981,9 @@ return {
 		},
 	},
 	truffle_tank = {
-		size = Vector3.new(7.44, 5.833, 16),
-		bounds = { Vector3.new(-3.72, -0.183, -8), Vector3.new(3.72, 5.65, 8) },
-		tris = 28293,
+		size = Vector3.new(7.53, 5.833, 16.215),
+		bounds = { Vector3.new(-3.765, -0.183, -8.108), Vector3.new(3.765, 5.65, 8.108) },
+		tris = 34577,
 		roles = {
 			cap = { color = C(150, 100, 60), material = M.SmoothPlastic },
 			cap2 = { color = C(230, 80, 60), material = M.SmoothPlastic },
@@ -966,6 +994,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(96, 64, 44), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(60, 44, 32), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -984,9 +1013,9 @@ return {
 		},
 	},
 	spore_stinger = {
-		size = Vector3.new(6.36, 3.625, 13.37),
-		bounds = { Vector3.new(-3.18, 0, -6.6), Vector3.new(3.18, 3.625, 6.77) },
-		tris = 18990,
+		size = Vector3.new(6.45, 3.625, 13.37),
+		bounds = { Vector3.new(-3.225, 0, -6.6), Vector3.new(3.225, 3.625, 6.77) },
+		tris = 32036,
 		roles = {
 			caliper = { color = C(200, 255, 80), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -995,6 +1024,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(150, 40, 170), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(30, 30, 34), material = M.SmoothPlastic },
 			spike = { color = C(220, 255, 120), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
@@ -1013,9 +1043,9 @@ return {
 		},
 	},
 	mycelium_wraith = {
-		size = Vector3.new(6.36, 3.715, 13.37),
-		bounds = { Vector3.new(-3.18, 0, -6.6), Vector3.new(3.18, 3.715, 6.77) },
-		tris = 23547,
+		size = Vector3.new(6.45, 3.715, 13.37),
+		bounds = { Vector3.new(-3.225, 0, -6.6), Vector3.new(3.225, 3.715, 6.77) },
+		tris = 38806,
 		roles = {
 			caliper = { color = C(80, 255, 220), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1023,6 +1053,7 @@ return {
 			light = { color = C(160, 255, 240), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(24, 22, 30), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(24, 22, 30), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -1041,9 +1072,9 @@ return {
 		},
 	},
 	shroom_sovereign = {
-		size = Vector3.new(7.2, 6.11, 11.399),
-		bounds = { Vector3.new(-3.6, 0, -5.529), Vector3.new(3.6, 6.11, 5.87) },
-		tris = 16044,
+		size = Vector3.new(7.2, 6.11, 11.45),
+		bounds = { Vector3.new(-3.6, 0, -5.58), Vector3.new(3.6, 6.11, 5.87) },
+		tris = 26389,
 		roles = {
 			caliper = { color = C(220, 40, 40), material = M.SmoothPlastic },
 			cap = { color = C(200, 50, 160), material = M.SmoothPlastic },
@@ -1055,6 +1086,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(250, 240, 225), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(200, 160, 60), material = M.Metal },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -1074,7 +1106,7 @@ return {
 	lumina_morel = {
 		size = Vector3.new(10.119, 3.625, 13.37),
 		bounds = { Vector3.new(-5.06, 0, -6.6), Vector3.new(5.06, 3.625, 6.77) },
-		tris = 22702,
+		tris = 36734,
 		roles = {
 			caliper = { color = C(120, 255, 200), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1084,6 +1116,7 @@ return {
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(230, 200, 150), material = M.Foil },
 			pit = { color = C(110, 70, 140), material = M.Neon },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(40, 30, 50), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -1102,9 +1135,9 @@ return {
 		},
 	},
 	gumdrop_buggy = {
-		size = Vector3.new(6.4, 5.213, 11.287),
-		bounds = { Vector3.new(-3.2, -0.163, -5.717), Vector3.new(3.2, 5.05, 5.57) },
-		tris = 17668,
+		size = Vector3.new(6.49, 5.213, 11.287),
+		bounds = { Vector3.new(-3.245, -0.163, -5.717), Vector3.new(3.245, 5.05, 5.57) },
+		tris = 18068,
 		roles = {
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
 			g1 = { color = C(255, 90, 120), material = M.SmoothPlastic },
@@ -1131,9 +1164,9 @@ return {
 		},
 	},
 	lollipop_racer = {
-		size = Vector3.new(6.16, 6.45, 12.37),
-		bounds = { Vector3.new(-3.08, 0, -6.1), Vector3.new(3.08, 6.45, 6.27) },
-		tris = 17472,
+		size = Vector3.new(6.25, 6.45, 12.37),
+		bounds = { Vector3.new(-3.125, 0, -6.1), Vector3.new(3.125, 6.45, 6.27) },
+		tris = 28778,
 		roles = {
 			caliper = { color = C(220, 40, 40), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1141,6 +1174,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(255, 120, 180), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(255, 246, 232), material = M.SmoothPlastic },
 			stick = { color = C(250, 246, 236), material = M.SmoothPlastic },
 			swirl = { color = C(255, 255, 255), material = M.SmoothPlastic },
@@ -1159,9 +1193,9 @@ return {
 		},
 	},
 	jellybean_jeep = {
-		size = Vector3.new(7.04, 6.07, 13.4),
-		bounds = { Vector3.new(-3.52, -0.17, -6.7), Vector3.new(3.52, 5.9, 6.7) },
-		tris = 20292,
+		size = Vector3.new(7.13, 6.07, 13.615),
+		bounds = { Vector3.new(-3.565, -0.17, -6.807), Vector3.new(3.565, 5.9, 6.807) },
+		tris = 26792,
 		roles = {
 			cream = { color = C(255, 246, 232), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1174,6 +1208,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(120, 200, 255), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(255, 246, 232), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -1186,9 +1221,9 @@ return {
 		},
 	},
 	marshmallow_mobile = {
-		size = Vector3.new(6.16, 4.46, 11.17),
-		bounds = { Vector3.new(-3.08, 0, -5.8), Vector3.new(3.08, 4.46, 5.37) },
-		tris = 15588,
+		size = Vector3.new(6.25, 4.466, 11.17),
+		bounds = { Vector3.new(-3.125, 0, -5.8), Vector3.new(3.125, 4.466, 5.37) },
+		tris = 24986,
 		roles = {
 			caliper = { color = C(220, 40, 40), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1197,6 +1232,7 @@ return {
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(255, 246, 246), material = M.SmoothPlastic },
 			pink = { color = C(255, 190, 210), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(255, 180, 200), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -1215,7 +1251,7 @@ return {
 	licorice_lightning = {
 		size = Vector3.new(6.58, 3.625, 13.37),
 		bounds = { Vector3.new(-3.29, 0, -6.6), Vector3.new(3.29, 3.625, 6.77) },
-		tris = 22228,
+		tris = 35370,
 		roles = {
 			caliper = { color = C(220, 30, 50), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1223,6 +1259,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(26, 24, 26), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			red = { color = C(220, 30, 50), material = M.SmoothPlastic },
 			rim = { color = C(220, 30, 50), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
@@ -1241,9 +1278,9 @@ return {
 		},
 	},
 	cupcake_cruiser = {
-		size = Vector3.new(7.04, 6.296, 15.7),
-		bounds = { Vector3.new(-3.52, -0.176, -8.1), Vector3.new(3.52, 6.12, 7.6) },
-		tris = 21102,
+		size = Vector3.new(7.13, 6.296, 15.415),
+		bounds = { Vector3.new(-3.565, -0.176, -7.707), Vector3.new(3.565, 6.12, 7.707) },
+		tris = 27421,
 		roles = {
 			cream = { color = C(255, 246, 232), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1251,7 +1288,9 @@ return {
 			glass = { color = C(30, 42, 60), material = M.Glass, transparency = 0.15, reflectance = 0.25 },
 			icing = { color = C(255, 160, 200), material = M.SmoothPlastic },
 			light = { color = C(255, 250, 226), material = M.Neon },
+			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(180, 220, 255), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(255, 246, 232), material = M.SmoothPlastic },
 			spr1 = { color = C(90, 200, 255), material = M.SmoothPlastic },
 			spr2 = { color = C(255, 230, 90), material = M.SmoothPlastic },
@@ -1268,9 +1307,9 @@ return {
 		},
 	},
 	bubblegum_bolt = {
-		size = Vector3.new(6.36, 5.55, 13.37),
-		bounds = { Vector3.new(-3.18, 0, -6.6), Vector3.new(3.18, 5.55, 6.77) },
-		tris = 18964,
+		size = Vector3.new(6.45, 5.55, 13.37),
+		bounds = { Vector3.new(-3.225, 0, -6.6), Vector3.new(3.225, 5.55, 6.77) },
+		tris = 32216,
 		roles = {
 			bolt = { color = C(130, 220, 255), material = M.SmoothPlastic },
 			bubble = { color = C(255, 170, 220), material = M.Glass, transparency = 0.35, reflectance = 0.2 },
@@ -1280,6 +1319,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(255, 130, 200), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(255, 246, 250), material = M.SmoothPlastic },
 			spr1 = { color = C(90, 200, 255), material = M.SmoothPlastic },
 			spr2 = { color = C(255, 230, 90), material = M.SmoothPlastic },
@@ -1299,9 +1339,9 @@ return {
 		},
 	},
 	choco_lava_gt = {
-		size = Vector3.new(6.36, 3.625, 13.37),
-		bounds = { Vector3.new(-3.18, 0, -6.6), Vector3.new(3.18, 3.625, 6.77) },
-		tris = 21004,
+		size = Vector3.new(6.45, 3.625, 13.37),
+		bounds = { Vector3.new(-3.225, 0, -6.6), Vector3.new(3.225, 3.625, 6.77) },
+		tris = 37390,
 		roles = {
 			caliper = { color = C(240, 160, 60), material = M.SmoothPlastic },
 			caramel = { color = C(240, 160, 60), material = M.SmoothPlastic },
@@ -1311,6 +1351,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(92, 52, 30), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(240, 200, 130), material = M.Metal },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -1328,9 +1369,9 @@ return {
 		},
 	},
 	sundae_supreme = {
-		size = Vector3.new(6.32, 4.973, 13.999),
-		bounds = { Vector3.new(-3.16, 0, -6.829), Vector3.new(3.16, 4.973, 7.17) },
-		tris = 12888,
+		size = Vector3.new(6.32, 4.973, 14.041),
+		bounds = { Vector3.new(-3.16, 0, -6.871), Vector3.new(3.16, 4.973, 7.17) },
+		tris = 23758,
 		roles = {
 			cherry = { color = C(220, 20, 40), material = M.SmoothPlastic },
 			choco = { color = C(92, 52, 30), material = M.SmoothPlastic },
@@ -1341,6 +1382,7 @@ return {
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			mint = { color = C(170, 240, 210), material = M.SmoothPlastic },
 			paint = { color = C(255, 236, 220), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(240, 200, 130), material = M.Metal },
 			spr1 = { color = C(90, 200, 255), material = M.SmoothPlastic },
 			spr2 = { color = C(255, 230, 90), material = M.SmoothPlastic },
@@ -1362,9 +1404,9 @@ return {
 		},
 	},
 	rainbow_gobstopper = {
-		size = Vector3.new(6.16, 6.67, 11.97),
-		bounds = { Vector3.new(-3.08, 0, -5.9), Vector3.new(3.08, 6.67, 6.07) },
-		tris = 25048,
+		size = Vector3.new(6.25, 6.67, 11.97),
+		bounds = { Vector3.new(-3.125, 0, -5.9), Vector3.new(3.125, 6.67, 6.07) },
+		tris = 42516,
 		roles = {
 			caliper = { color = C(255, 80, 120), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1372,6 +1414,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(255, 255, 255), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rb0 = { color = C(255, 80, 100), material = M.Neon },
 			rb1 = { color = C(255, 170, 60), material = M.Neon },
 			rb2 = { color = C(255, 230, 80), material = M.Neon },
@@ -1394,9 +1437,9 @@ return {
 		},
 	},
 	rubble_runner = {
-		size = Vector3.new(6.6, 5.3, 11.487),
-		bounds = { Vector3.new(-3.3, -0.17, -5.817), Vector3.new(3.3, 5.13, 5.67) },
-		tris = 18048,
+		size = Vector3.new(6.69, 5.3, 11.487),
+		bounds = { Vector3.new(-3.345, -0.17, -5.817), Vector3.new(3.345, 5.13, 5.67) },
+		tris = 18448,
 		roles = {
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
 			light = { color = C(255, 250, 226), material = M.Neon },
@@ -1421,9 +1464,9 @@ return {
 		},
 	},
 	vine_wagon = {
-		size = Vector3.new(7.04, 5.32, 14),
-		bounds = { Vector3.new(-3.52, -0.17, -7), Vector3.new(3.52, 5.15, 7) },
-		tris = 21500,
+		size = Vector3.new(7.13, 5.32, 14.215),
+		bounds = { Vector3.new(-3.565, -0.17, -7.107), Vector3.new(3.565, 5.15, 7.107) },
+		tris = 28230,
 		roles = {
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
 			glass = { color = C(30, 42, 60), material = M.Glass, transparency = 0.15, reflectance = 0.25 },
@@ -1432,6 +1475,7 @@ return {
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			moss = { color = C(96, 150, 70), material = M.Plastic },
 			paint = { color = C(176, 150, 110), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(90, 80, 60), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -1445,15 +1489,16 @@ return {
 		},
 	},
 	totem_trekker = {
-		size = Vector3.new(7.04, 6.926, 15.7),
-		bounds = { Vector3.new(-3.52, -0.176, -8.1), Vector3.new(3.52, 6.75, 7.6) },
-		tris = 21418,
+		size = Vector3.new(7.13, 6.926, 15.415),
+		bounds = { Vector3.new(-3.565, -0.176, -7.707), Vector3.new(3.565, 6.75, 7.707) },
+		tris = 27737,
 		roles = {
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
 			glass = { color = C(30, 42, 60), material = M.Glass, transparency = 0.15, reflectance = 0.25 },
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(60, 120, 110), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			red = { color = C(200, 60, 40), material = M.SmoothPlastic },
 			rim = { color = C(200, 170, 110), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
@@ -1469,9 +1514,9 @@ return {
 		},
 	},
 	scarab_scout = {
-		size = Vector3.new(7.363, 4.16, 11.92),
-		bounds = { Vector3.new(-3.681, 0, -6.25), Vector3.new(3.681, 4.16, 5.67) },
-		tris = 16207,
+		size = Vector3.new(7.363, 4.167, 11.92),
+		bounds = { Vector3.new(-3.681, 0, -6.25), Vector3.new(3.681, 4.167, 5.67) },
+		tris = 26460,
 		roles = {
 			caliper = { color = C(220, 40, 40), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1480,6 +1525,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(20, 110, 110), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(220, 180, 80), material = M.Metal },
 			sheen = { color = C(60, 200, 170), material = M.Foil },
 			tail = { color = C(255, 36, 44), material = M.Neon },
@@ -1497,9 +1543,9 @@ return {
 		},
 	},
 	jade_idol = {
-		size = Vector3.new(6.36, 3.51, 13.37),
-		bounds = { Vector3.new(-3.18, 0, -6.6), Vector3.new(3.18, 3.51, 6.77) },
-		tris = 20473,
+		size = Vector3.new(6.45, 3.546, 13.37),
+		bounds = { Vector3.new(-3.225, 0, -6.6), Vector3.new(3.225, 3.546, 6.77) },
+		tris = 33916,
 		roles = {
 			caliper = { color = C(220, 180, 80), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1508,6 +1554,7 @@ return {
 			light = { color = C(220, 255, 220), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(60, 170, 110), material = M.Foil },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(220, 180, 80), material = M.Metal },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -1524,9 +1571,9 @@ return {
 		},
 	},
 	sunstone_cruiser = {
-		size = Vector3.new(6.32, 3.61, 13.999),
-		bounds = { Vector3.new(-3.16, 0, -6.829), Vector3.new(3.16, 3.61, 7.17) },
-		tris = 11560,
+		size = Vector3.new(6.32, 3.653, 14.041),
+		bounds = { Vector3.new(-3.16, 0, -6.871), Vector3.new(3.16, 3.653, 7.17) },
+		tris = 22786,
 		roles = {
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
 			glass = { color = C(30, 42, 60), material = M.Glass, transparency = 0.15, reflectance = 0.25 },
@@ -1534,6 +1581,7 @@ return {
 			light = { color = C(255, 230, 160), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(214, 176, 120), material = M.Slate },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(180, 120, 60), material = M.SmoothPlastic },
 			stone2 = { color = C(112, 106, 96), material = M.Slate },
 			sun = { color = C(255, 190, 60), material = M.Neon },
@@ -1554,7 +1602,7 @@ return {
 	gargoyle_gt = {
 		size = Vector3.new(8.922, 5.239, 13.37),
 		bounds = { Vector3.new(-4.461, 0, -6.6), Vector3.new(4.461, 5.239, 6.77) },
-		tris = 18082,
+		tris = 31128,
 		roles = {
 			caliper = { color = C(255, 60, 40), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1563,6 +1611,7 @@ return {
 			light = { color = C(255, 120, 80), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(120, 118, 116), material = M.Slate },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(60, 58, 60), material = M.Slate },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -1580,9 +1629,9 @@ return {
 		},
 	},
 	jackal_sentinel = {
-		size = Vector3.new(6.36, 5.05, 13.37),
-		bounds = { Vector3.new(-3.18, 0, -6.6), Vector3.new(3.18, 5.05, 6.77) },
-		tris = 21485,
+		size = Vector3.new(6.45, 5.05, 13.37),
+		bounds = { Vector3.new(-3.225, 0, -6.6), Vector3.new(3.225, 5.05, 6.77) },
+		tris = 37216,
 		roles = {
 			caliper = { color = C(220, 180, 80), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1592,6 +1641,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(24, 22, 26), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(220, 180, 80), material = M.Metal },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -1609,9 +1659,9 @@ return {
 		},
 	},
 	pharaoh_phantom = {
-		size = Vector3.new(6.36, 3.715, 13.57),
-		bounds = { Vector3.new(-3.18, 0, -6.8), Vector3.new(3.18, 3.715, 6.77) },
-		tris = 20134,
+		size = Vector3.new(6.45, 3.715, 13.57),
+		bounds = { Vector3.new(-3.225, 0, -6.8), Vector3.new(3.225, 3.715, 6.77) },
+		tris = 33866,
 		roles = {
 			caliper = { color = C(40, 80, 180), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1621,6 +1671,7 @@ return {
 			light = { color = C(255, 240, 200), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(230, 190, 80), material = M.Metal },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(40, 80, 180), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -1638,15 +1689,17 @@ return {
 		},
 	},
 	ancient_guardian = {
-		size = Vector3.new(7.9, 6.547, 16.144),
-		bounds = { Vector3.new(-3.95, -0.197, -8.144), Vector3.new(3.95, 6.35, 8) },
-		tris = 26925,
+		size = Vector3.new(7.93, 6.547, 16.251),
+		bounds = { Vector3.new(-3.965, -0.197, -8.144), Vector3.new(3.965, 6.35, 8.108) },
+		tris = 33955,
 		roles = {
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
 			glass = { color = C(30, 42, 60), material = M.Glass, transparency = 0.15, reflectance = 0.25 },
 			light = { color = C(120, 255, 240), material = M.Neon },
+			metal = { color = C(214, 220, 230), material = M.Metal },
 			moss = { color = C(96, 150, 70), material = M.Plastic },
 			paint = { color = C(150, 146, 134), material = M.Slate },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(120, 116, 106), material = M.Slate },
 			rune = { color = C(80, 255, 230), material = M.Neon },
 			stone = { color = C(150, 144, 128), material = M.Slate },
@@ -1662,9 +1715,9 @@ return {
 		},
 	},
 	moonbeam_buggy = {
-		size = Vector3.new(6.6, 5.72, 11.487),
-		bounds = { Vector3.new(-3.3, -0.17, -5.817), Vector3.new(3.3, 5.55, 5.67) },
-		tris = 19364,
+		size = Vector3.new(6.69, 5.72, 11.487),
+		bounds = { Vector3.new(-3.345, -0.17, -5.817), Vector3.new(3.345, 5.55, 5.67) },
+		tris = 19764,
 		roles = {
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
 			light = { color = C(255, 250, 226), material = M.Neon },
@@ -1688,9 +1741,9 @@ return {
 		},
 	},
 	night_owl = {
-		size = Vector3.new(6.16, 5.3, 11.278),
-		bounds = { Vector3.new(-3.08, 0, -5.708), Vector3.new(3.08, 5.3, 5.57) },
-		tris = 15999,
+		size = Vector3.new(6.25, 5.3, 11.278),
+		bounds = { Vector3.new(-3.125, 0, -5.708), Vector3.new(3.125, 5.3, 5.57) },
+		tris = 27593,
 		roles = {
 			belly = { color = C(220, 196, 160), material = M.SmoothPlastic },
 			caliper = { color = C(220, 40, 40), material = M.SmoothPlastic },
@@ -1700,6 +1753,7 @@ return {
 			light = { color = C(255, 220, 90), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(110, 80, 60), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(40, 40, 60), material = M.SmoothPlastic },
 			ring = { color = C(250, 246, 236), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
@@ -1717,9 +1771,9 @@ return {
 		},
 	},
 	comet_dash = {
-		size = Vector3.new(6.16, 3.81, 15.939),
-		bounds = { Vector3.new(-3.08, 0, -6.739), Vector3.new(3.08, 3.81, 9.201) },
-		tris = 17838,
+		size = Vector3.new(6.25, 3.84, 15.939),
+		bounds = { Vector3.new(-3.125, 0, -6.739), Vector3.new(3.125, 3.84, 9.201) },
+		tris = 30339,
 		roles = {
 			caliper = { color = C(120, 220, 255), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1727,6 +1781,7 @@ return {
 			light = { color = C(220, 240, 255), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(40, 90, 220), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(220, 226, 240), material = M.Metal },
 			star = { color = C(255, 250, 220), material = M.Neon },
 			tail = { color = C(255, 36, 44), material = M.Neon },
@@ -1745,9 +1800,9 @@ return {
 		},
 	},
 	lunar_rover = {
-		size = Vector3.new(6.8, 5.873, 12.087),
-		bounds = { Vector3.new(-3.4, 0, -6.117), Vector3.new(3.4, 5.873, 5.97) },
-		tris = 11088,
+		size = Vector3.new(6.89, 5.873, 12.087),
+		bounds = { Vector3.new(-3.445, 0, -6.117), Vector3.new(3.445, 5.873, 5.97) },
+		tris = 12160,
 		roles = {
 			cage = { color = C(150, 156, 170), material = M.Metal },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1773,9 +1828,9 @@ return {
 		},
 	},
 	eclipse_gt = {
-		size = Vector3.new(6.36, 5.97, 13.37),
-		bounds = { Vector3.new(-3.18, 0, -6.6), Vector3.new(3.18, 5.97, 6.77) },
-		tris = 19502,
+		size = Vector3.new(6.45, 5.97, 13.37),
+		bounds = { Vector3.new(-3.225, 0, -6.6), Vector3.new(3.225, 5.97, 6.77) },
+		tris = 32872,
 		roles = {
 			caliper = { color = C(255, 210, 90), material = M.SmoothPlastic },
 			corona = { color = C(255, 200, 80), material = M.Neon },
@@ -1784,6 +1839,7 @@ return {
 			light = { color = C(255, 230, 160), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(14, 14, 20), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(240, 200, 90), material = M.Metal },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -1801,9 +1857,9 @@ return {
 		},
 	},
 	meteor_crusher = {
-		size = Vector3.new(7.44, 6.097, 15.2),
-		bounds = { Vector3.new(-3.72, -0.197, -7.6), Vector3.new(3.72, 5.9, 7.6) },
-		tris = 20246,
+		size = Vector3.new(7.53, 6.097, 15.415),
+		bounds = { Vector3.new(-3.765, -0.197, -7.707), Vector3.new(3.765, 5.9, 7.707) },
+		tris = 26731,
 		roles = {
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
 			glass = { color = C(30, 42, 60), material = M.Glass, transparency = 0.15, reflectance = 0.25 },
@@ -1811,6 +1867,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(60, 50, 90), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(40, 40, 50), material = M.SmoothPlastic },
 			rock = { color = C(80, 70, 76), material = M.Basalt },
 			tail = { color = C(255, 36, 44), material = M.Neon },
@@ -1824,9 +1881,9 @@ return {
 		},
 	},
 	constellation_coupe = {
-		size = Vector3.new(6.16, 3.81, 12.97),
-		bounds = { Vector3.new(-3.08, 0, -6.4), Vector3.new(3.08, 3.81, 6.57) },
-		tris = 20155,
+		size = Vector3.new(6.25, 3.84, 12.97),
+		bounds = { Vector3.new(-3.125, 0, -6.4), Vector3.new(3.125, 3.84, 6.57) },
+		tris = 32987,
 		roles = {
 			caliper = { color = C(255, 240, 200), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1835,6 +1892,7 @@ return {
 			line = { color = C(170, 200, 255), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(18, 24, 70), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(220, 226, 240), material = M.Metal },
 			star = { color = C(255, 250, 220), material = M.Neon },
 			tail = { color = C(255, 36, 44), material = M.Neon },
@@ -1854,7 +1912,7 @@ return {
 	galaxy_glider = {
 		size = Vector3.new(10.418, 3.715, 13.37),
 		bounds = { Vector3.new(-5.209, 0, -6.6), Vector3.new(5.209, 3.715, 6.77) },
-		tris = 22930,
+		tris = 36390,
 		roles = {
 			caliper = { color = C(230, 190, 90), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1864,6 +1922,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(70, 30, 120), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(230, 190, 90), material = M.Metal },
 			ring = { color = C(255, 210, 120), material = M.Neon },
 			star = { color = C(255, 250, 220), material = M.Neon },
@@ -1886,7 +1945,7 @@ return {
 	dark_matter = {
 		size = Vector3.new(10.662, 6.005, 13.37),
 		bounds = { Vector3.new(-5.331, 0, -6.6), Vector3.new(5.331, 6.005, 6.77) },
-		tris = 22579,
+		tris = 36916,
 		roles = {
 			caliper = { color = C(170, 80, 255), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1894,6 +1953,7 @@ return {
 			light = { color = C(200, 140, 255), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(6, 6, 10), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(6, 6, 10), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -1915,7 +1975,7 @@ return {
 	moonlit_empress = {
 		size = Vector3.new(7.132, 7.048, 13.715),
 		bounds = { Vector3.new(-3.566, 0, -6.6), Vector3.new(3.566, 7.048, 7.115) },
-		tris = 24306,
+		tris = 37352,
 		roles = {
 			caliper = { color = C(160, 190, 255), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1926,6 +1986,7 @@ return {
 			moon = { color = C(210, 225, 255), material = M.Neon },
 			navy = { color = C(30, 40, 100), material = M.SmoothPlastic },
 			paint = { color = C(236, 238, 250), material = M.Foil },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(210, 216, 236), material = M.Metal },
 			silver = { color = C(220, 226, 240), material = M.Metal },
 			star = { color = C(255, 250, 220), material = M.Neon },
@@ -1947,9 +2008,9 @@ return {
 		},
 	},
 	cloud_hopper = {
-		size = Vector3.new(6.4, 5.713, 11.287),
-		bounds = { Vector3.new(-3.2, -0.163, -5.717), Vector3.new(3.2, 5.55, 5.57) },
-		tris = 18688,
+		size = Vector3.new(6.49, 5.713, 11.287),
+		bounds = { Vector3.new(-3.245, -0.163, -5.717), Vector3.new(3.245, 5.55, 5.57) },
+		tris = 19088,
 		roles = {
 			cloud = { color = C(252, 252, 255), material = M.Plastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1976,9 +2037,9 @@ return {
 		},
 	},
 	feather_flyer = {
-		size = Vector3.new(6.7, 3.81, 12.57),
-		bounds = { Vector3.new(-3.35, 0, -6.2), Vector3.new(3.35, 3.81, 6.37) },
-		tris = 17686,
+		size = Vector3.new(6.7, 3.84, 12.57),
+		bounds = { Vector3.new(-3.35, 0, -6.2), Vector3.new(3.35, 3.84, 6.37) },
+		tris = 29803,
 		roles = {
 			caliper = { color = C(130, 200, 255), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -1987,6 +2048,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(246, 248, 255), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(240, 196, 80), material = M.Metal },
 			sky = { color = C(130, 200, 255), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
@@ -2004,9 +2066,9 @@ return {
 		},
 	},
 	sky_chariot = {
-		size = Vector3.new(6.2, 2.9, 11.637),
-		bounds = { Vector3.new(-3.1, 0, -5.625), Vector3.new(3.1, 2.9, 6.012) },
-		tris = 10224,
+		size = Vector3.new(6.29, 2.9, 11.637),
+		bounds = { Vector3.new(-3.145, 0, -5.625), Vector3.new(3.145, 2.9, 6.012) },
+		tris = 11296,
 		roles = {
 			cloud = { color = C(252, 252, 255), material = M.Plastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -2029,9 +2091,9 @@ return {
 		},
 	},
 	zephyr_gt = {
-		size = Vector3.new(6.36, 3.715, 13.37),
-		bounds = { Vector3.new(-3.18, 0, -6.6), Vector3.new(3.18, 3.715, 6.77) },
-		tris = 20795,
+		size = Vector3.new(6.45, 3.715, 13.37),
+		bounds = { Vector3.new(-3.225, 0, -6.6), Vector3.new(3.225, 3.715, 6.77) },
+		tris = 34308,
 		roles = {
 			caliper = { color = C(255, 255, 255), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -2039,6 +2101,7 @@ return {
 			light = { color = C(255, 250, 226), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(150, 215, 250), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(250, 250, 255), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -2057,9 +2120,9 @@ return {
 		},
 	},
 	halo_runner = {
-		size = Vector3.new(6.16, 4.88, 12.77),
-		bounds = { Vector3.new(-3.08, 0, -6.3), Vector3.new(3.08, 4.88, 6.47) },
-		tris = 17484,
+		size = Vector3.new(6.25, 4.88, 12.77),
+		bounds = { Vector3.new(-3.125, 0, -6.3), Vector3.new(3.125, 4.88, 6.47) },
+		tris = 30017,
 		roles = {
 			caliper = { color = C(240, 196, 80), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -2069,6 +2132,7 @@ return {
 			light = { color = C(255, 250, 220), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(250, 250, 255), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(240, 196, 80), material = M.Metal },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -2086,9 +2150,9 @@ return {
 		},
 	},
 	thunder_titan = {
-		size = Vector3.new(7.44, 9.336, 15.2),
-		bounds = { Vector3.new(-3.72, -0.197, -7.6), Vector3.new(3.72, 9.139, 7.6) },
-		tris = 21244,
+		size = Vector3.new(7.53, 9.336, 15.415),
+		bounds = { Vector3.new(-3.765, -0.197, -7.707), Vector3.new(3.765, 9.139, 7.707) },
+		tris = 28019,
 		roles = {
 			bolt = { color = C(255, 230, 60), material = M.Neon },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -2096,6 +2160,7 @@ return {
 			light = { color = C(255, 250, 200), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(30, 50, 110), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(250, 220, 60), material = M.SmoothPlastic },
 			storm = { color = C(110, 116, 130), material = M.Plastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
@@ -2114,7 +2179,7 @@ return {
 	seraph_streak = {
 		size = Vector3.new(6.671, 4.993, 13.37),
 		bounds = { Vector3.new(-3.336, 0, -6.6), Vector3.new(3.336, 4.993, 6.77) },
-		tris = 22218,
+		tris = 35264,
 		roles = {
 			caliper = { color = C(240, 196, 80), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -2123,6 +2188,7 @@ return {
 			light = { color = C(255, 252, 230), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(250, 250, 255), material = M.SmoothPlastic },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(240, 196, 80), material = M.Metal },
 			sky = { color = C(130, 200, 255), material = M.SmoothPlastic },
 			tail = { color = C(255, 36, 44), material = M.Neon },
@@ -2146,7 +2212,7 @@ return {
 	pegasus_prime = {
 		size = Vector3.new(6.953, 5.261, 14.376),
 		bounds = { Vector3.new(-3.477, 0, -7.606), Vector3.new(3.477, 5.261, 6.77) },
-		tris = 21818,
+		tris = 34864,
 		roles = {
 			caliper = { color = C(200, 170, 255), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -2157,6 +2223,7 @@ return {
 			mane2 = { color = C(130, 200, 255), material = M.SmoothPlastic },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(252, 252, 255), material = M.Foil },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(200, 170, 255), material = M.Metal },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -2177,7 +2244,7 @@ return {
 	celestial_oracle = {
 		size = Vector3.new(9.759, 6.37, 13.37),
 		bounds = { Vector3.new(-4.88, 0, -6.6), Vector3.new(4.88, 6.37, 6.77) },
-		tris = 23078,
+		tris = 36124,
 		roles = {
 			caliper = { color = C(120, 220, 255), material = M.SmoothPlastic },
 			dark = { color = C(24, 24, 28), material = M.SmoothPlastic },
@@ -2189,6 +2256,7 @@ return {
 			light = { color = C(255, 252, 230), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(240, 230, 210), material = M.Foil },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(240, 196, 80), material = M.Metal },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },
@@ -2210,7 +2278,7 @@ return {
 	heavenly_throne = {
 		size = Vector3.new(7.45, 5.676, 13.508),
 		bounds = { Vector3.new(-3.725, 0, -6.6), Vector3.new(3.725, 5.676, 6.908) },
-		tris = 27520,
+		tris = 41972,
 		roles = {
 			caliper = { color = C(255, 255, 255), material = M.SmoothPlastic },
 			cloud = { color = C(252, 252, 255), material = M.Plastic },
@@ -2221,6 +2289,7 @@ return {
 			light = { color = C(255, 252, 230), material = M.Neon },
 			metal = { color = C(214, 220, 230), material = M.Metal },
 			paint = { color = C(240, 196, 80), material = M.Metal },
+			plate = { color = C(236, 236, 226), material = M.SmoothPlastic },
 			rim = { color = C(255, 236, 170), material = M.Metal },
 			tail = { color = C(255, 36, 44), material = M.Neon },
 			tyre = { color = C(34, 34, 38), material = M.Plastic },

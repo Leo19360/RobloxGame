@@ -51,6 +51,9 @@ GLASS = (30, 42, 60)
 HEAD = (255, 250, 226)
 TAIL = (255, 36, 44)
 AMBER = (255, 158, 36)
+DETAIL = os.environ.get("CAR_DETAIL", "1") != "0"  # finitions réalistes (18/12) : écrous, flancs de pneu, détails de carrosserie
+SUBD = int(os.environ.get("CAR_SUBD", "1" if DETAIL else "0"))  # caisses lissées (subdivision, arêtes vives gardées)
+CAB_SUBD = int(os.environ.get("CAR_CAB_SUBD", "0"))  # cabines : vitrage net (la subdivision déborde les vitres sur le toit)
 GOLD = (240, 190, 70)
 WHITE = (246, 246, 250)
 
@@ -531,6 +534,7 @@ class Body:
                  role="paint", well="well", rings=None, crease=0.6, cuts=(), extra_arches=(), arch_r=None,
                  front_round=1.0, sections=None, subd=0, fender_h=0.0, fender_w=0.085, well_x=None, fender_max=1.0, rs=None, mat_role=None):
         self.car, self.L, self.W, self.r = car, L, W, r
+        subd = max(subd, SUBD)
         self.rs = rs or (r, r)
         self.axles = axles
         self.ride = ride
@@ -805,6 +809,7 @@ class Cabin(Body):
     """
 
     def __init__(self, car, body, secs, role="paint", round_=0.7, crease=0.4, subd=0):
+        subd = max(subd, CAB_SUBD)
         self.car, self.parent = car, body
         self.L, self.W = body.L, body.W
         self.secs = secs
@@ -900,6 +905,16 @@ def wheel(car, x, y, r, w, rim="rim", tyre="tyre", style="sport", spokes=5, hub=
                 p = Vector((face + sd * 0.02, y, z)) + R @ Vector((0, 0, rim_r * 0.52))
                 car.box(tuple(p), (0.16, ww * rim_r, rim_r * 0.95), rim, R=R @ Matrix.Rotation(0.0, 3, "Y"), bevel=0.05, seg=2)
         car.lathe([(a, b * sd) for (a, b) in [(0, 0.12), (rim_r * 0.2, 0.1), (rim_r * 0.26, 0.0), (rim_r * 0.26, -0.1)]], (face, y, z), hub or rim, segs=16)
+        if DETAIL:  # écrous de roue autour du moyeu
+            nut = "metal" if "metal" in car.roles else rim
+            for k in range(5):
+                a = 2 * math.pi * (k + 0.5) / 5
+                car.cyl((face + sd * 0.13, y + rim_r * 0.17 * math.cos(a), z + rim_r * 0.17 * math.sin(a)), max(0.045, rim_r * 0.035), 0.07, nut, "X", 6, 0.0)
+    if DETAIL and style not in ("offroad", "truck"):
+        # flanc du pneu : bourrelet en relief (accroche la lumière)
+        rb = (rim_r + r) / 2
+        bead = [(rb - 0.07, w / 2 - 0.03), (rb, w / 2 + 0.03), (rb + 0.07, w / 2 - 0.03), (rb - 0.07, w / 2 - 0.03)]
+        car.lathe([(a, b * sd) for (a, b) in bead], (x, y, z), tyre, segs=wsegs)
     # Disque et étrier (visibles entre les rayons)
     if disc and style not in ("dish", "truck"):
         car.cyl((face - sd * 0.25, y, z), rim_r * 0.8, 0.08, disc if disc in car.roles else rim, "X", wsegs, 0.0)
@@ -1043,7 +1058,7 @@ def render(car, path, samples=48, res=(900, 700), angle=-38):
     target = Vector((0, 0, H * 0.34))
     cam.location = Vector((dist * math.sin(-a), -dist * math.cos(a), dist * 0.36 + H * 0.3))
     cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
-    cd.lens = 50
+    cd.lens = 50 * float(os.environ.get("CAR_ZOOM", "1"))
     for ob in car.final.values():
         if ob.name not in scene.collection.objects and ob.users_collection == ():
             pass
