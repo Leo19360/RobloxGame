@@ -1,9 +1,10 @@
 --!strict
 -- Anime en douceur, côté client, les voitures qui roulent :
---   * sur le circuit de chaque base (modèles "TrackCar", attribut S0) ;
---   * dans les zones de l'allée (dossier Traffic, attributs Zone / S0 / Speed / Epoch).
--- Les positions viennent de l'heure du serveur : tous les joueurs voient la même chose,
--- et le serveur sait où est chaque voiture sans la déplacer lui-même.
+--   * sur le circuit de chaque base (modèles "TrackCar", attributs S0 / Speed) : chaque voiture veut rouler
+--     à sa propre vitesse (Shared.CarSpeed : zone et rareté) ; elles se suivent sur 2 voies et les plus
+--     rapides doublent (Shared.TrackLanes). C'est du décor : chaque client simule pour lui, à partir de S0 ;
+--   * dans les zones de l'allée (dossier Traffic, attributs Zone / S0 / Speed / Epoch) : positions tirées
+--     de l'heure du serveur, pareilles pour tous, et le serveur sait où est chaque voiture.
 
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,10 +13,12 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared.Config.GameConfig)
 local WorldLayout = require(Shared.WorldLayout)
+local TrackLanes = require(Shared.TrackLanes)
 
 local RacetrackController = {}
 
-local trackCars: { [Model]: CFrame } = {} -- voiture -> repère de sa base
+type TrackInfo = { pivot: CFrame, car: TrackLanes.Car }
+local trackCars: { [Model]: TrackInfo } = {} -- voiture -> repère de sa base et son état sur le circuit
 local trafficCars: { [Model]: boolean } = {}
 
 local function track(model: Instance)
@@ -27,7 +30,11 @@ local function track(model: Instance)
 		local base = folder and folder.Parent
 		local pivot = base and base:GetAttribute("Pivot")
 		if typeof(pivot) == "CFrame" then
-			trackCars[model] = pivot
+			local speed = (model:GetAttribute("Speed") :: number?) or GameConfig.TRACK_SPEED
+			local len = (model:GetAttribute("Length") :: number?) or 12
+			local width = (model:GetAttribute("Width") :: number?) or 6
+			local s0 = (model:GetAttribute("S0") :: number?) or 0
+			trackCars[model] = { pivot = pivot, car = TrackLanes.new(s0, speed, len, width, -1, GameConfig.TRACK_LANE) }
 		end
 	elseif model:GetAttribute("Epoch") then
 		trafficCars[model] = true
@@ -87,15 +94,31 @@ task.spawn(function()
 	zones.ChildAdded:Connect(watchZone)
 end)
 
-RunService.RenderStepped:Connect(function()
+local LOOP = WorldLayout.trackLength()
+
+RunService.RenderStepped:Connect(function(dt: number)
 	local t = Workspace:GetServerTimeNow()
-	for model, pivot in trackCars do
-		if model.Parent then
-			local s0 = model:GetAttribute("S0") :: number
-			model:PivotTo(pivot * WorldLayout.trackLocal(s0 + GameConfig.TRACK_SPEED * t))
+	-- circuits des bases : une simulation par circuit (voies, dépassements), puis placement
+	local groups: { [Instance]: { TrackLanes.Car } } = {}
+	for model, info in trackCars do
+		local parent = model.Parent
+		if parent then
+			local list = groups[parent]
+			if not list then
+				list = {}
+				groups[parent] = list
+			end
+			table.insert(list, info.car)
 		else
 			trackCars[model] = nil
 		end
+	end
+	for _, list in groups do
+		TrackLanes.step(list, LOOP, GameConfig.TRACK_LANE, dt)
+	end
+	for model, info in trackCars do
+		local c = info.car
+		model:PivotTo(info.pivot * WorldLayout.trackLocal(c.s) * CFrame.new(-c.off, 0, 0) * CFrame.Angles(0, c.yaw, 0))
 	end
 	for model in trafficCars do
 		if model.Parent then

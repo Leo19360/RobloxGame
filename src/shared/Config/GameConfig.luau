@@ -69,7 +69,13 @@ local GameConfig = {
 	CAR_LIMIT = Economy.CAR_LIMIT, -- voitures possédées au maximum
 	-- vrai : seules les voitures posées sur la base rapportent ; faux : tout le garage rapporte (équilibrage actuel)
 	INCOME_ONLY_IN_BASE = false,
-	TRACK_SPEED = 22, -- vitesse des voitures sur le circuit (studs/s)
+	TRACK_SPEED = 22, -- vitesse sur le circuit d'une voiture commune de la zone 1 (studs/s)
+	-- Vitesse propre à chaque voiture (Shared.CarSpeed) : vitesse de base × (1 + SPEED_ZONE_STEP × (zone − 1))
+	-- × (1 + bonus de sa rareté). Plus la zone est haute et la voiture rare, plus elle va vite.
+	SPEED_ZONE_STEP = 0.1, -- +10 % par zone : zone 8 = × 1,7
+	SPEED_RARITY_BONUS = { 0, 0.05, 0.1, 0.18, 0.28, 0.4, 0.55, 0.75 }, -- Commun … Divin
+	SPEED_KMH = 120, -- vitesse affichée d'une voiture commune de la zone 1 (km/h, pour l'affichage)
+	TRACK_LANE = 4.2, -- circuit de la base : 2 voies, à ±4,2 studs du milieu (Shared.TrackLanes)
 	INCOME_INTERVAL = 1, -- versement du revenu passif (secondes)
 }
 

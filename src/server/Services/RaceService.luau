@@ -64,12 +64,13 @@ function RaceService.bestCar(profile: PlayerDataService.Profile): string?
 	return best
 end
 
--- Voiture d'un pilote de la ville : même rareté que la meilleure voiture en course, ou une en dessous.
-local function botCar(topRank: number): string
+-- Voiture d'un pilote de la ville : même rareté que la meilleure voiture en course, ou une en dessous,
+-- et d'une zone proche (la zone compte dans la vitesse : Shared.CarSpeed).
+local function botCar(topRank: number, topZone: number): string
 	local options = {}
 	for _, car in CarConfig.list do
 		local rank = RarityConfig.byId[car.rarity].index
-		if car.zone > 0 and rank <= topRank and rank >= topRank - 1 then
+		if car.zone > 0 and rank <= topRank and rank >= topRank - 1 and math.abs(car.zone - topZone) <= RaceConfig.BOT_ZONE_SPREAD then
 			table.insert(options, car.id)
 		end
 	end
@@ -106,14 +107,16 @@ function RaceService.start(lightsAt: number): boolean
 	if #entries == 0 then
 		return false
 	end
-	local topRank = 1
+	local topRank, topZone = 1, 1
 	for _, e in entries do
-		topRank = math.max(topRank, RarityConfig.byId[CarConfig.byId[e.carId].rarity].index)
+		local car = CarConfig.byId[e.carId]
+		topRank = math.max(topRank, RarityConfig.byId[car.rarity].index)
+		topZone = math.max(topZone, car.zone)
 	end
 	local names = table.clone(RaceConfig.BOT_NAMES)
 	while #entries < RaceConfig.MIN_CARS and #names > 0 do
 		local name = table.remove(names, random:NextInteger(1, #names)) :: string
-		table.insert(entries, { id = "bot" .. #entries, name = name, carId = botCar(topRank), slot = 0, s0 = 0, delay = 0, speeds = {} })
+		table.insert(entries, { id = "bot" .. #entries, name = name, carId = botCar(topRank, topZone), slot = 0, s0 = 0, delay = 0, speeds = {} })
 	end
 	-- grille tirée au sort
 	local slots = {}

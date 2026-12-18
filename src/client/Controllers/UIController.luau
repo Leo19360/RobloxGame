@@ -14,6 +14,7 @@ local ZoneConfig = require(Shared.Config.ZoneConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local GameConfig = require(Shared.Config.GameConfig)
 local Odds = require(Shared.Odds)
+local CarSpeed = require(Shared.CarSpeed)
 local Remotes = require(Shared.Remotes)
 
 local Ui = require(script.Parent.Ui)
@@ -415,7 +416,7 @@ function UI.showCard(result: any, tokenCount: number)
 	nameLabel.Text = result.name
 	oddsLabel.Text = Odds.oneIn(result.chance)
 	oddsLabel.TextColor3 = rarity.color
-	valueLabel.Text = string.format("+%s $/s sur ta base  ·  valeur %s", Ui.formatRate(result.income), Ui.formatMoney(result.value))
+	valueLabel.Text = string.format("+%s $/s sur ta base  ·  valeur %s  ·  %d km/h", Ui.formatRate(result.income), Ui.formatMoney(result.value), CarSpeed.kmh(result.carId))
 	sellButton.Text = "VENDRE " .. Ui.formatMoney(result.value)
 	rerollButton.Text = string.format("RELANCER x%d (%d)", GameConfig.REROLL_LUCK, tokenCount)
 	rerollButton.BackgroundColor3 = if tokenCount > 0 then Color3.fromRGB(150, 90, 255) else Color3.fromRGB(80, 80, 96)

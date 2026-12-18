@@ -13,6 +13,7 @@ local CarConfig = require(Shared.Config.CarConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local ZoneConfig = require(Shared.Config.ZoneConfig)
 local CarFactory = require(Shared.CarFactory)
+local CarSpeed = require(Shared.CarSpeed)
 local Remotes = require(Shared.Remotes)
 
 local CarShowcase = require(script.Parent.CarShowcase)
@@ -120,7 +121,7 @@ local detail = Ui.panel({ Name = "Detail", AnchorPoint = Vector2.new(1, 0), Posi
 local view = Ui.new("ViewportFrame", { Position = UDim2.fromOffset(8, 8), Size = UDim2.new(1, -16, 0, 140), BackgroundColor3 = Color3.fromRGB(22, 24, 32), BackgroundTransparency = 0.3, Ambient = Color3.fromRGB(150, 150, 165), LightColor = Color3.fromRGB(255, 245, 230), LightDirection = Vector3.new(-1, -1.2, -0.8), ZIndex = 43, Parent = detail }, { Ui.corner(10) }) :: ViewportFrame
 local dName = Ui.label({ Position = UDim2.fromOffset(10, 154), Size = UDim2.new(1, -20, 0, 28), Text = "Choisis une voiture", ZIndex = 43, Parent = detail })
 local dRarity = Ui.label({ Position = UDim2.fromOffset(10, 184), Size = UDim2.new(1, -20, 0, 18), Text = "", Font = Ui.BODY, ZIndex = 43, Parent = detail })
-local dInfo = Ui.label({ Position = UDim2.fromOffset(10, 206), Size = UDim2.new(1, -20, 0, 60), Text = "", Font = Ui.BODY, TextColor3 = Color3.fromRGB(210, 214, 228), TextWrapped = true, TextScaled = false, TextSize = 16, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 43, Parent = detail })
+local dInfo = Ui.label({ Position = UDim2.fromOffset(10, 206), Size = UDim2.new(1, -20, 0, 80), Text = "", Font = Ui.BODY, TextColor3 = Color3.fromRGB(210, 214, 228), TextWrapped = true, TextScaled = false, TextSize = 16, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 43, Parent = detail })
 local placeButton = Ui.button({ Name = "Place", Position = UDim2.new(0, 10, 1, -146), Size = UDim2.new(1, -20, 0, 40), Text = "", BackgroundColor3 = GREEN, ZIndex = 44, Parent = detail }, function()
 	local data = State.data
 	if not selected or not data then
@@ -233,7 +234,7 @@ local function renderDetail(owned: any?)
 	dName.Text = car.name
 	dRarity.Text = rarity.name .. "  ·  " .. (if car.zone > 0 and zone then "zone " .. car.zone .. " " .. zone.name else "hors collection")
 	dRarity.TextColor3 = rarity.color
-	dInfo.Text = string.format("Revenu : +%s $/s\nVente : %s\nObtenue %s", Ui.formatRate(car.income), money(car.value), ago(owned.t))
+	dInfo.Text = string.format("Revenu : +%s $/s\nVitesse : %d km/h\nVente : %s\nObtenue %s", Ui.formatRate(car.income), CarSpeed.kmh(car.id), money(car.value), ago(owned.t))
 	placeButton.Visible, lockButton.Visible, sellButton.Visible = true, true, true
 	placeButton.Text = if owned.b then "RANGER AU GARAGE" else "METTRE SUR LA BASE"
 	placeButton.BackgroundColor3 = if owned.b then DARKGREY else GREEN

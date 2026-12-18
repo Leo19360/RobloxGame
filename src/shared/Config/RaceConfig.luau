@@ -21,10 +21,12 @@ local RaceConfig = {
 	HOLD_MAX = 2.6,
 	RESULTS_TIME = 12, -- secondes d'affichage du podium après l'arrivée du dernier
 
-	-- Vitesse moyenne d'une voiture sur un tour (studs/s) : BASE + PER_RARITY × (rang de rareté − 1),
-	-- puis × (1 ± VARIANCE) tirée à chaque tour. Une voiture plus rare gagne souvent, pas toujours.
+	-- Vitesse moyenne d'une voiture sur un tour (studs/s) : BASE × (multiplicateur de vitesse de la voiture,
+	-- Shared.CarSpeed : zone et rareté) ^ SPEED_POWER, puis × (1 ± VARIANCE) tirée à chaque tour.
+	-- Une voiture d'une zone plus haute ou plus rare gagne souvent, pas toujours.
 	BASE_SPEED = 62,
-	PER_RARITY = 2.5, -- testé sur 2 000 courses : la voiture la plus rare gagne ~63 % du temps
+	SPEED_POWER = 0.6, -- adoucit l'écart pour que les courses restent serrées (Divin zone 8 : × 1,9)
+	BOT_ZONE_SPREAD = 1, -- pilotes de la ville : voitures de la zone de la meilleure voiture en course, à 1 près
 	VARIANCE = 0.12,
 	START_STAGGER = 0.15, -- secondes d'écart au départ entre deux cases de la grille
 

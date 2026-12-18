@@ -10,8 +10,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local RaceConfig = require(Shared.Config.RaceConfig)
-local CarConfig = require(Shared.Config.CarConfig)
-local RarityConfig = require(Shared.Config.RarityConfig)
+local CarSpeed = require(Shared.CarSpeed)
 
 local Race = {}
 
@@ -30,12 +29,9 @@ export type Entry = {
 
 export type Knot = { t: number, s: number, v: number }
 
--- Vitesse de base d'une voiture : selon sa rareté.
+-- Vitesse de base d'une voiture : selon sa zone et sa rareté (Shared.CarSpeed), adoucie par SPEED_POWER.
 function Race.baseSpeed(carId: string): number
-	local car = CarConfig.byId[carId]
-	local rarity = car and RarityConfig.byId[car.rarity]
-	local rank = if rarity then rarity.index else 1
-	return RaceConfig.BASE_SPEED + RaceConfig.PER_RARITY * (rank - 1)
+	return RaceConfig.BASE_SPEED * CarSpeed.mult(carId) ^ RaceConfig.SPEED_POWER
 end
 
 -- Tire la vitesse de chaque tour (serveur).

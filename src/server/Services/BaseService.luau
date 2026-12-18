@@ -15,6 +15,7 @@ local RebirthConfig = require(Shared.Config.RebirthConfig)
 local PilotConfig = require(Shared.Config.PilotConfig)
 local WorldLayout = require(Shared.WorldLayout)
 local CarFactory = require(Shared.CarFactory)
+local CarSpeed = require(Shared.CarSpeed)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
@@ -146,9 +147,11 @@ local function rebuild(player: Player)
 		local model = CarFactory.build(sorted[i].carId, false, true)
 		model.Name = "TrackCar"
 		local s0 = (i - 1) * loop / onTrack
+		local speed = CarSpeed.track(sorted[i].carId) -- selon la zone et la rareté ; les plus rapides doublent
 		model:SetAttribute("S0", s0)
+		model:SetAttribute("Speed", speed)
 		model:SetAttribute("Base", base:GetAttribute("Index"))
-		model:PivotTo(baseCf * WorldLayout.trackLocal(s0 + GameConfig.TRACK_SPEED * now))
+		model:PivotTo(baseCf * WorldLayout.trackLocal(s0 + speed * now))
 		model.Parent = folder
 	end
 	for slot = 1, math.min(#sorted - onTrack, GameConfig.PARKING_SLOTS) do
