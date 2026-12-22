@@ -1,5 +1,5 @@
 --!strict
--- Interface : argent et Force en bas à droite, voitures et jetons à gauche, indicateur de lieu, jauge de chance en arc avec
+-- Interface : argent et Force en bas à gauche, voitures et jetons à gauche, indicateur de lieu, jauge de chance en arc avec
 -- « CLIQUE POUR LANCER ! », compteur de distance pendant le vol, suspense de la révélation,
 -- carte de la voiture (GARDER / VENDRE / RELANCER), lancer automatique, déplacements et messages.
 -- Maquette pensée pour 1280 x 720, mise à l'échelle pour les téléphones et les grands écrans.
@@ -52,13 +52,13 @@ local function pop(target: GuiObject, from: number?)
 	end)
 end
 
------------------------------------------------------------------- tableau de bord (bas droite) : argent et Force
+------------------------------------------------------------------ tableau de bord (bas gauche) : argent et Force
 local HudIcons = require(Shared.Config.HudIcons)
 local NIGHT = Color3.fromRGB(56, 62, 92)
 local CASH = Color3.fromRGB(70, 215, 90)
 local POWER = Color3.fromRGB(255, 125, 45)
 
-local stats = Ui.new("Frame", { Name = "Stats", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -10), Size = UDim2.fromOffset(298, 150), BackgroundTransparency = 1, Parent = gui }) :: Frame
+local stats = Ui.new("Frame", { Name = "Stats", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -10), Size = UDim2.fromOffset(298, 150), BackgroundTransparency = 1, Parent = gui }) :: Frame
 
 -- Plaque sombre avec un médaillon coloré à gauche ; rend la plaque et l'échelle du médaillon (rebond)
 local function dash(name: string, x: number, width: number, color: Color3, icon: string): (ImageLabel, UIScale)
@@ -329,14 +329,14 @@ refreshAuto()
 
 -- Écran tactile : LANCER et AUTO à gauche du bouton Courir, à droite de la jauge (en bas à droite, le
 -- bouton de saut de Roblox les recouvrait). Ordinateur : AUTO en bas à droite de la jauge.
--- Argent et Force : l'un sur l'autre dans le coin ; écran tactile : côte à côte, à gauche du bouton de saut.
+-- Argent et Force : l'un sur l'autre dans le coin ; écran tactile : côte à côte, à droite du joystick.
 local function placeLaunchButtons()
 	local touch = UserInputService.TouchEnabled
 	-- tablette : le bouton de saut de Roblox est plus grand et plus haut
 	local up = if math.min(gui.AbsoluteSize.X, gui.AbsoluteSize.Y) > 500 then 44 else 0
-	local jump = (if up > 0 then 180 else 103) / scale.Scale -- place du bouton de saut (pixels d'écran)
+	local stick = (if up > 0 then 222 else 118) / scale.Scale -- place du joystick de Roblox (pixels d'écran)
 	stats.Size = if touch then UDim2.fromOffset(580, 70) else UDim2.fromOffset(298, 150)
-	stats.Position = if touch then UDim2.new(1, -jump, 1, -8) else UDim2.new(1, -12, 1, -10)
+	stats.Position = if touch then UDim2.new(0, stick, 1, -8) else UDim2.new(0, 12, 1, -10)
 	moneyPlate.Size = UDim2.fromOffset(if touch then 284 else 298, 70)
 	forcePlate.Position = if touch then UDim2.fromOffset(282, 0) else UDim2.fromOffset(0, 80)
 	callout.Position = UDim2.new(0.5, 0, 1, if touch then -118 else -44)

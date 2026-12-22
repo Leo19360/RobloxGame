@@ -14,8 +14,10 @@ local TILE = 84
 local GAP = 9
 local COLUMNS = 2
 -- Haut de la colonne (unités de l'interface à l'échelle 1) : sous les pastilles et la ligne « Dernière : … ».
--- Plus haut sur écran tactile, pour laisser le bas gauche au pouce.
-local TOP = if game:GetService("UserInputService").TouchEnabled then 128 else 272
+-- Plus haut sur écran tactile, pour laisser le bas gauche au pouce. En bas : la place de l'argent et de la Force.
+local TOUCH = game:GetService("UserInputService").TouchEnabled
+local TOP = if TOUCH then 128 else 205
+local BOTTOM = if TOUCH then 10 else 172
 MenuDock.TOP = TOP
 
 local dock: Frame = Ui.new("Frame", { Name = "MenuDock", BackgroundTransparency = 1, Position = UDim2.fromOffset(12, TOP), Size = UDim2.fromOffset(COLUMNS * TILE + (COLUMNS - 1) * GAP, 0) })
@@ -34,7 +36,7 @@ local function refit()
 	local s = if global then global.Scale else 1
 	-- hauteur réelle de l'interface (sans la barre du haut de Roblox ni les encoches)
 	local h = if gui and gui:IsA("ScreenGui") then gui.AbsoluteSize.Y else (Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize.Y or 720)
-	local available = h / s - TOP - 10
+	local available = h / s - TOP - BOTTOM
 	fit.Scale = if height > 0 then math.clamp(available / height, 0.55, 1) else 1
 end
 
