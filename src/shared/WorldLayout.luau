@@ -34,8 +34,8 @@ WorldLayout.ALLEY_START_Z = -112
 WorldLayout.ALLEY_HALF = 120 -- demi-largeur de la bande des zones (plus étroite que le hub)
 WorldLayout.ROAD_HALF = 22 -- demi-largeur de la route
 WorldLayout.WALK_HALF = 28 -- bord extérieur des bordures
-WorldLayout.MAIN_END_Z = -978 -- fin de la grande île (l'arche de la zone 8 est posée au bord)
-WorldLayout.SKY_START_Z = -994 -- début de l'île du temple céleste (zone 8), reliée par un pont
+WorldLayout.MAIN_END_Z = WorldLayout.LAUNCH_Z - ZoneConfig.list[ZoneConfig.count - 1].to - 8 -- fin de la grande île (l'arche de la zone 8 est posée au bord)
+WorldLayout.SKY_START_Z = WorldLayout.MAIN_END_Z - 16 -- début de l'île du temple céleste (zone 8), reliée par un pont
 WorldLayout.ALLEY_END_Z = WorldLayout.LAUNCH_Z - ZoneConfig.list[ZoneConfig.count].to - 20
 
 function WorldLayout.distanceOf(z: number): number

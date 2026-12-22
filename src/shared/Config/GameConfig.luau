@@ -6,7 +6,8 @@ local Economy = require(script.Parent.EconomyConfig)
 
 local GameConfig = {
 	-- Crochet
-	MAX_RANGE = 980, -- portée maximale provisoire (studs) : toute la route est atteignable
+	MAX_RANGE = math.huge, -- toute la route est atteignable (la zone ouverte limite le lancer)
+	LAND_MARGIN = 30, -- le crochet se pose à au moins 30 studs des bords de la zone (scène comprise)
 	MIN_RANGE = 25,
 	HOOK_SPEED = 260, -- vitesse du crochet en vol (studs/s)
 	WINCH_SPEED = 120, -- vitesse de retour de la voiture (studs/s)
@@ -105,8 +106,8 @@ end
 -- Distance d'un lancer : quelque part dans la dernière zone ouverte par la Force (u = 0..1 au hasard).
 function GameConfig.throwDistance(force: number?, u: number): number
 	local zone = ZoneConfig.list[ZoneConfig.unlockedFor(force)]
-	local from = math.max(GameConfig.MIN_RANGE, zone.from + 4)
-	local to = math.max(from, math.min(GameConfig.MAX_RANGE, zone.to) - 4)
+	local from = math.max(GameConfig.MIN_RANGE, zone.from + GameConfig.LAND_MARGIN)
+	local to = math.max(from, math.min(GameConfig.MAX_RANGE, zone.to) - GameConfig.LAND_MARGIN)
 	return from + (to - from) * u
 end
 

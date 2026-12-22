@@ -29,7 +29,7 @@ export type Zone = {
 
 local Economy = require(script.Parent.EconomyConfig)
 local C = Color3.fromRGB
-local LENGTH = 120
+local LENGTH = 170 -- 120 avant le 22/12/2026 : le lancer débordait sur la zone suivante
 local START = 20
 
 -- Les 8 biomes de la route, dans l'ordre de l'image de référence.

@@ -1641,12 +1641,12 @@ local function buildSky(map: Instance)
 	local sky = folder(map, "Sky")
 	-- Mer de nuages sous l'île (particules douces, fondues dans la brume de l'Atmosphere)
 	for _ = 1, 34 do
-		local p = V(rng:NextNumber(-650, 650), rng:NextNumber(-190, -140), rng:NextNumber(-1500, 900))
+		local p = V(rng:NextNumber(-650, 650), rng:NextNumber(-190, -140), rng:NextNumber(-2000, 900))
 		cloudBank(sky, p, rng:NextNumber(110, 170), 0.18)
 	end
 	-- Nuages qui passent à hauteur des falaises (pas sur le chemin de l'îlot secret)
 	for _ = 1, 14 do
-		local p = V(side() * rng:NextNumber(HALF + 110, HALF + 260), rng:NextNumber(-40, 30), rng:NextNumber(-1300, BACK_Z + 100))
+		local p = V(side() * rng:NextNumber(HALF + 110, HALF + 260), rng:NextNumber(-40, 30), rng:NextNumber(-1800, BACK_Z + 100))
 		local secret = Ambience.SECRET_ISLET
 		if V(p.X - secret.X, 0, p.Z - secret.Z).Magnitude < 120 then
 			continue
