@@ -18,7 +18,7 @@ Une grande île en blocs qui flotte au-dessus d'une mer de nuages, lisible d'un 
 | Zone de lancer | z -112 à -74 | Plateforme jaune, dépanneuse héros, panneau d'affichage, panneau « Comment jouer », vitre de sécurité |
 | La place | z -74 à 110 | Station-service, garages, boutiques, dépôt de dépanneuses, rond à damier (spawn) |
 | La colline | x -190 à -110 | Plateau à pins, escalier, atelier d'entraînement, passage secret |
-| Les circuits | z 110 à 600 | Avenue centrale, 6 bases avec circuit ovale, tribunes, parking |
+| Les circuits | z 110 à 600 | Avenue centrale, 6 bases dont le circuit et le décor changent avec le niveau (8 niveaux) |
 | Zones 1 à 7 | z -112 à -978 | Route centrale, biomes des deux côtés |
 | Zone 8 | île céleste z -994 à -1126 | Temple, colonnes, îlots aux anneaux dorés |
 | Îlot oublié | (-262, 22, -34) | Coffre secret, palmier, cristaux |
