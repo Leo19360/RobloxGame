@@ -65,12 +65,12 @@ function RaceService.bestCar(profile: PlayerDataService.Profile): string?
 end
 
 -- Voiture d'un pilote de la ville : même rareté que la meilleure voiture en course, ou une en dessous,
--- et d'une zone proche (la zone compte dans la vitesse : Shared.CarSpeed).
+-- et de la même zone ou juste en dessous, jamais au-dessus (la zone compte dans la vitesse : Shared.CarSpeed).
 local function botCar(topRank: number, topZone: number): string
 	local options = {}
 	for _, car in CarConfig.list do
 		local rank = RarityConfig.byId[car.rarity].index
-		if car.zone > 0 and rank <= topRank and rank >= topRank - 1 and math.abs(car.zone - topZone) <= RaceConfig.BOT_ZONE_SPREAD then
+		if car.zone > 0 and rank <= topRank and rank >= topRank - 1 and car.zone <= topZone and car.zone >= topZone - RaceConfig.BOT_ZONE_SPREAD then
 			table.insert(options, car.id)
 		end
 	end

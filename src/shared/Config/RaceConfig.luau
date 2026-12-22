@@ -23,11 +23,12 @@ local RaceConfig = {
 
 	-- Vitesse moyenne d'une voiture sur un tour (studs/s) : BASE × (multiplicateur de vitesse de la voiture,
 	-- Shared.CarSpeed : zone et rareté) ^ SPEED_POWER, puis × (1 ± VARIANCE) tirée à chaque tour.
-	-- Une voiture d'une zone plus haute ou plus rare gagne souvent, pas toujours.
+	-- VARIANCE reste petite : une voiture d'une zone plus haute arrive devant ; le hasard départage les voitures
+	-- de la même zone.
 	BASE_SPEED = 62,
-	SPEED_POWER = 0.6, -- adoucit l'écart pour que les courses restent serrées (Divin zone 8 : × 1,9)
-	BOT_ZONE_SPREAD = 1, -- pilotes de la ville : voitures de la zone de la meilleure voiture en course, à 1 près
-	VARIANCE = 0.12,
+	SPEED_POWER = 0.6, -- adoucit l'écart pour que les courses restent serrées (Divin zone 8 : × 1,95)
+	BOT_ZONE_SPREAD = 1, -- pilotes de la ville : voitures de la zone de la meilleure voiture en course, ou jusqu'à 1 zone en dessous
+	VARIANCE = 0.04,
 	START_STAGGER = 0.15, -- secondes d'écart au départ entre deux cases de la grille
 
 	-- Pilotes de la ville (complètent la grille, ne gagnent rien)

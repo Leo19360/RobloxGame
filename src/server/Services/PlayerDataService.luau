@@ -30,7 +30,7 @@ local PilotConfig = require(Shared.Config.PilotConfig)
 
 local STORE_NAME = "HookRNG_Phase1"
 local AUTOSAVE_INTERVAL = 120
-local VERSION = 2
+local VERSION = 3
 local TRIES = 5
 local LOCK_TIMEOUT = 330 -- un verrou plus vieux appartient à un serveur mort (rafraîchi toutes les 120 s)
 local LOCK_WAIT = 20 -- attente max qu'un autre serveur relâche le profil
@@ -120,6 +120,10 @@ local MIGRATIONS: { [number]: (any) -> () } = {
 		data.quests = nil
 		data.gp = nil
 	end,
+	[2] = function(data)
+		-- v3 (22/12/2026) : la valeur des voitures suit d'abord la zone ; reconcile repose les meilleures sur la base
+		data.garageReady = nil
+	end,
 }
 
 local function num(v: any, default: number, min: number, max: number): number
@@ -153,7 +157,7 @@ local function reconcile(data: any): Profile
 			end
 		end
 	end
-	data.money = num(data.money, 0, 0, 1e15)
+	data.money = num(data.money, 0, 0, 1e18)
 	data.force = num(data.force, 0, 0, 1e15)
 	data.tokens = math.floor(num(data.tokens, 0, 0, 1e6))
 	data.serial = math.floor(num(data.serial, 0, 0, 1e12))
