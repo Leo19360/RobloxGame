@@ -52,6 +52,7 @@ local TrainingConfig = {
 	-- Géométrie, dans le repère de la base (-Z local = entrée côté place).
 	PAD = Vector3.new(0, 0, 48), -- tapis où se place le joueur (il regarde vers -Z, la voiture)
 	PAD_RADIUS = 4.5,
+	COIL = Vector3.new(2.7, 0.7, 1.7), -- rouleau où finit la corde (repère du tapis)
 	LANE_Z0 = 0, -- piste de tir : de LANE_Z0 à LANE_Z1, largeur LANE_W
 	LANE_Z1 = 45,
 	LANE_W = 11,
@@ -80,7 +81,9 @@ end
 --   heave    : 0 à 1, intensité de l'effort à cet instant (pour l'animation du personnage)
 --   taut     : 0 corde molle, 1 corde tendue
 --   resetting: la voiture recule vers le départ
-export type Cycle = { pulls: number, progress: number, heave: number, taut: number, resetting: boolean }
+--   index    : numéro de la traction en cours (0, 1, 2...) ; pair = bras droit, impair = bras gauche
+--   stroke   : 0 à 1, avancée du coup de bras ; regrip : 0 à 1, l'autre main va reprendre la corde
+export type Cycle = { pulls: number, progress: number, heave: number, taut: number, resetting: boolean, index: number, stroke: number, regrip: number }
 
 function TrainingConfig.cycle(elapsed: number): Cycle
 	local pt, n = TrainingConfig.PULL_TIME, TrainingConfig.PULLS
@@ -91,7 +94,7 @@ function TrainingConfig.cycle(elapsed: number): Cycle
 	local t = elapsed - k * run
 	if t >= pullSpan then
 		local r = (t - pullSpan) / TrainingConfig.RESET_TIME
-		return { pulls = (k + 1) * n, progress = 1 - smooth(r), heave = 0, taut = 0, resetting = true }
+		return { pulls = (k + 1) * n, progress = 1 - smooth(r), heave = 0, taut = 0, resetting = true, index = (k + 1) * n - 1, stroke = 1, regrip = r }
 	end
 	local i = math.floor(t / pt)
 	local f = (t - i * pt) / pt
@@ -112,6 +115,9 @@ function TrainingConfig.cycle(elapsed: number): Cycle
 		heave = heave,
 		taut = taut,
 		resetting = false,
+		index = k * n + i,
+		stroke = math.clamp(f / s, 0, 1),
+		regrip = math.clamp((f - s) / (1 - s), 0, 1),
 	}
 end
 

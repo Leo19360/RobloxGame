@@ -3,9 +3,10 @@
 --   * dans chaque base : la voiture du palier du propriétaire, posée sur la piste, tirée traction
 --     après traction ; la corde tressée tendue entre les mains et l'avant de la voiture (molle
 --     entre deux tractions, posée au sol quand personne ne tire) ; poussière sous les roues ;
---   * le personnage de chaque joueur qui s'entraîne : pose penchée en arrière, bras tendus vers la
---     corde, jambes en appui, coup de reins à chaque traction (animation procédurale des Motor6D,
---     sans fichier d'animation à importer) ;
+--   * le personnage de chaque joueur qui s'entraîne : il tire la corde un bras après l'autre (une traction
+--     par bras), penché en arrière, pieds calés ; bras et jambes sont calculés pour que les mains
+--     restent sur la corde et les pieds au sol, quelle que soit la taille de l'avatar ;
+--   * les lampes de la piste, une paire allumée par traction ;
 --   * le panneau de la station (niveau, gain, amélioration) et les murs de force des zones
 --     (traversables pour les zones que ce joueur a débloquées) ;
 --   * l'interface d'entraînement du joueur local : Force, gain, prochaine zone, bouton Améliorer.
@@ -43,11 +44,11 @@ local T = TrainingConfig
 local TrainingController = {}
 
 ------------------------------------------------------------------ corde
-local ROPE_SEGMENTS = 22
-local TAIL_SEGMENTS = 6
+local ROPE_SEGMENTS = 50
+local ROPE_STEP = 0.75 -- longueur d'un brin (deux couleurs alternées : on voit la corde défiler)
 local ROPE_D = 0.32
 local ROPE_A = Color3.fromRGB(214, 178, 112)
-local ROPE_B = Color3.fromRGB(176, 138, 82)
+local ROPE_B = Color3.fromRGB(160, 118, 66)
 
 local fxFolder = Instance.new("Folder")
 fxFolder.Name = "TugOfWar"
@@ -75,25 +76,53 @@ local function newRope(parent: Instance, count: number): Rope
 	return { parts = parts }
 end
 
--- Pose la corde le long d'une suite de points (autant de points que de segments + 1).
-local function layRope(rope: Rope, points: { Vector3 })
-	for i, part in rope.parts do
-		local a, b = points[i], points[i + 1]
-		if not a or not b then
-			part.Transparency = 1
-			continue
+-- Pose la corde le long d'une suite de points, en brins de longueur fixe. anchor : longueur, depuis le
+-- premier point, où tombe une limite entre deux brins ; hold : numéro du point
+-- tenu par la main, où la corde se plie net.
+local function layRope(rope: Rope, points: { Vector3 }, anchor: number, hold: number?)
+	local pair = ROPE_STEP * 2
+	local from = anchor % pair - pair -- début du premier brin, avant le premier point
+	local nextCut = from + ROPE_STEP
+	local odd = false
+	while nextCut <= 0.02 do
+		nextCut += ROPE_STEP
+		odd = not odd
+	end
+	local used, walked, a = 0, 0, points[1]
+	local function strand(b: Vector3)
+		used += 1
+		local part = rope.parts[used]
+		local len = (b - a).Magnitude
+		if not part or len < 1e-3 then
+			return
+		end
+		local color = if odd then ROPE_A else ROPE_B
+		if part.Color ~= color then
+			part.Color = color
 		end
 		part.Transparency = 0
-		local d = b - a
-		local len = d.Magnitude
-		if len < 1e-3 then
-			part.Transparency = 1
-			continue
+		part.Size = Vector3.new(len + ROPE_D * 0.35, ROPE_D, ROPE_D)
+		part.CFrame = CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.pi / 2, 0)
+	end
+	for i = 2, #points do
+		local p, q = points[i - 1], points[i]
+		local len = (q - p).Magnitude
+		while len > 1e-4 and walked + len >= nextCut do
+			local cut = p:Lerp(q, (nextCut - walked) / len)
+			strand(cut)
+			a = cut
+			odd = not odd
+			nextCut += ROPE_STEP
 		end
-		local mid = (a + b) / 2
-		part.Size = Vector3.new(len + ROPE_D * 0.6, ROPE_D, ROPE_D)
-		-- axe X du cylindre le long du segment ; petite torsion alternée pour l'effet tressé
-		part.CFrame = CFrame.lookAt(mid, b) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(i * 0.9, 0, 0)
+		walked += len
+		if i == hold and (q - a).Magnitude > 0.05 then
+			strand(q)
+			a = q
+		end
+	end
+	strand(points[#points])
+	for i = used + 1, #rope.parts do
+		rope.parts[i].Transparency = 1
 	end
 end
 
@@ -120,7 +149,12 @@ type Station = {
 	carLevel: number,
 	carLength: number,
 	rope: Rope,
-	tail: Rope,
+	ropePhase: number, -- décalage des brins à la main qui tire
+	ropeIndex: number,
+	ropeProgress: number,
+	idle: boolean, -- personne ne tire et tout est déjà posé : rien à refaire
+	steps: { { BasePart } }?, -- lampes de progression, par traction
+	lit: number,
 	dust: ParticleEmitter?,
 	owner: Player?,
 	lastPull: number,
@@ -174,6 +208,7 @@ local function buildCar(st: Station, level: number)
 	end
 	car.Parent = st.folder
 	st.car = car
+	st.idle = false
 end
 
 local function addStation(base: Instance)
@@ -195,7 +230,12 @@ local function addStation(base: Instance)
 		carLevel = 0,
 		carLength = 12,
 		rope = newRope(f, ROPE_SEGMENTS),
-		tail = newRope(f, TAIL_SEGMENTS),
+		ropePhase = 0,
+		ropeIndex = -1,
+		ropeProgress = 0,
+		idle = false,
+		steps = nil,
+		lit = -1,
 		dust = nil,
 		owner = nil,
 		lastPull = 0,
@@ -223,15 +263,15 @@ local function rigOf(character: Model): Rig?
 		return rig
 	end
 	local found: Rig = {}
-	local n = 0
 	for _, d in character:GetDescendants() do
 		if (d:IsA("Motor6D") or d:IsA("AnimationConstraint")) and table.find(POSE_JOINTS, d.Name) then
 			found[d.Name] = d :: any
-			n += 1
 		end
 	end
-	if not found.Root or not found.RightShoulder then
-		return nil
+	for _, name in POSE_JOINTS do
+		if not found[name] and name ~= "Neck" then
+			return nil -- avatar R6 ou pas encore complet
+		end
 	end
 	rigs[character] = found
 	character.Destroying:Connect(function()
@@ -242,38 +282,145 @@ local function rigOf(character: Model): Rig?
 end
 
 local A = CFrame.Angles
-local function set(rig: Rig, name: string, cf: CFrame)
-	local m = rig[name]
-	if m then
-		m.Transform = cf
-	end
+local V3 = Vector3.new
+
+-- Ce que fait un tireur à cet instant (repère du HumanoidRootPart)
+type Pull = {
+	effort: number,
+	heave: number,
+	index: number,
+	stroke: number,
+	regrip: number,
+	resetting: boolean,
+	tow: Vector3, -- accroche de la voiture
+	floor: number, -- hauteur du sol
+}
+
+local function smooth(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
 end
 
--- Pose de tir à la corde. lean : inclinaison du corps vers l'arrière (radians), heave : 0..1 effort.
-local function pose(rig: Rig, effort: number, heave: number, t: number)
-	local lean = math.rad(16 + 14 * effort + 12 * heave)
-	local breathe = math.sin(t * 2.2) * 0.02
-	-- bassin : descend et recule, le haut du corps part en arrière
-	set(rig, "Root", CFrame.new(0, -0.45 - 0.25 * heave - 0.15 * effort, 0.35 + 0.35 * heave) * A(lean, 0.12, 0))
-	set(rig, "Waist", A(-0.08 + breathe - 0.06 * heave, -0.1, 0))
-	set(rig, "Neck", A(-0.3 + 0.12 * heave, 0.05, 0))
-	-- bras tendus vers la corde, mains rapprochées ; les coudes plient au moment du coup de reins
-	local arm = math.rad(78) - lean - 0.1 * heave
-	local elbow = 0.25 + 0.75 * heave
-	set(rig, "RightShoulder", A(arm, 0, -0.38))
-	set(rig, "LeftShoulder", A(arm + 0.12, 0, 0.42))
-	set(rig, "RightElbow", A(elbow, 0, 0))
-	set(rig, "LeftElbow", A(elbow * 0.9, 0, 0))
-	set(rig, "RightWrist", A(0.2, 0, 0))
-	set(rig, "LeftWrist", A(0.2, 0, 0))
-	-- jambes : pied gauche devant en appui, pied droit derrière ; genoux fléchis
-	local knee = 0.45 + 0.35 * heave + 0.25 * effort
-	set(rig, "LeftHip", A(0.25 + 0.25 * heave, 0, 0))
-	set(rig, "LeftKnee", A(-knee, 0, 0))
-	set(rig, "LeftAnkle", A(-lean * 0.6 + knee * 0.4, 0, 0))
-	set(rig, "RightHip", A(-0.32 + lean * 0.25, 0, 0))
-	set(rig, "RightKnee", A(-knee * 0.75, 0, 0))
-	set(rig, "RightAnkle", A(-0.1 + knee * 0.3, 0, 0))
+local function bezier(a: Vector3, b: Vector3, c: Vector3, u: number): Vector3
+	return a:Lerp(b, u):Lerp(b:Lerp(c, u), u)
+end
+
+-- Position d'une partie du corps d'après sa parente et la rotation de l'articulation
+local function child(parent: CFrame, joint: Joint, transform: CFrame): CFrame
+	return parent * joint.C0 * transform * joint.C1:Inverse()
+end
+
+-- Corps : bassin et torse (repère du HumanoidRootPart). Le torse tourne pour avancer l'épaule qui tire.
+type Body = { root: CFrame, waist: CFrame, lower: CFrame, upper: CFrame, side: number, twist: number, lean: number }
+local function bodyOf(rig: Rig, p: Pull, t: number): Body
+	local side = if p.index % 2 == 0 then 1 else -1 -- +1 : c'est le bras droit qui tire
+	local lean = math.rad(10 + 8 * p.effort + (19 + 7 * p.effort) * p.heave) + math.sin(t * 2.2) * 0.015
+	local twist = side * 0.55 * math.cos(math.pi * smooth(p.stroke))
+	local shake = math.sin(t * 41) * 0.012 * p.heave * p.effort
+	local drop = -0.28 - 0.12 * p.effort - 0.2 * p.heave
+	local root = CFrame.new(0, drop, 0.12 + 0.34 * p.heave) * A(lean, twist * 0.25, shake)
+	local waist = A(-0.12 + 0.06 * p.heave, twist * 0.75, 0)
+	local lower = child(CFrame.identity, rig.Root, root)
+	return { root = root, waist = waist, lower = lower, upper = child(lower, rig.Waist, waist), side = side, twist = twist, lean = lean }
+end
+
+-- Longueurs d'un membre à deux os : épaule-coude et coude-main (ou hanche-genou, genou-cheville), et
+-- décalage de côté du premier os (l'épaule s'accroche au bord intérieur du bras, pas à son axe)
+local function lengths(first: Joint, second: Joint, last: Joint, toHand: boolean): (number, number, number)
+	local bone = second.C0.Position - first.C1.Position
+	return math.abs(bone.Y), (last.C0.Position - second.C1.Position).Magnitude + (if toHand then last.C1.Position.Magnitude else 0), bone.X
+end
+
+-- Mains : où chacune tient ou va reprendre la corde. near : contre le ventre ; la corde va de là à la voiture.
+type Grips = { right: Vector3, left: Vector3, holding: Vector3, near: Vector3, reach: number }
+local function gripsOf(rig: Rig, p: Pull, body: Body): Grips
+	local u1, u2 = lengths(rig.RightShoulder, rig.RightElbow, rig.RightWrist, true)
+	local near = body.upper * (V3(0, -0.42, -0.8) * ((u1 + u2) / 1.56))
+	local dir = (p.tow - near).Unit
+	local pullArm = if body.side > 0 then "Right" else "Left"
+	local freeArm = if body.side > 0 then "Left" else "Right"
+	-- point le plus loin de la corde que la main de ce bras atteint
+	local function farOn(arm: string): number
+		local s = (body.upper * rig[arm .. "Shoulder"].C0).Position
+		local l1, l2, off = lengths(rig[arm .. "Shoulder"], rig[arm .. "Elbow"], rig[arm .. "Wrist"], true)
+		local m = near - s
+		local r = math.sqrt(((l1 + l2) * 0.97) ^ 2 + off * off)
+		local mb = m:Dot(dir)
+		return math.max(0.3, -mb + math.sqrt(math.max(0, mb * mb - m:Dot(m) + r * r)))
+	end
+	local holding = near + dir * farOn(pullArm) * (1 - smooth(p.stroke))
+	-- l'autre main : lâche la corde, recule vers la hanche, puis passe par-dessus pour reprendre loin devant
+	local rest = body.upper * V3(-body.side * 1.15, -0.7, -0.3)
+	local far = near + dir * farOn(freeArm)
+	local free: Vector3
+	if p.resetting then
+		-- la corde file : main posée devant l'autre, puis reprise au loin
+		local mid = near:Lerp(far, 0.45)
+		free = if p.regrip < 0.3 then far:Lerp(mid, smooth(p.regrip / 0.3)) else mid:Lerp(far, smooth((p.regrip - 0.6) / 0.35))
+	elseif p.stroke < 1 then
+		free = near:Lerp(rest, smooth(p.stroke * 1.4))
+	else
+		local over = rest:Lerp(far, 0.5) + V3(-body.side * 0.9, 1.15, 0)
+		free = bezier(rest, over, far, smooth((p.regrip - 0.08) / 0.77))
+	end
+	return {
+		right = if body.side > 0 then holding else free,
+		left = if body.side > 0 then free else holding,
+		holding = holding,
+		near = near,
+		reach = (holding - near).Magnitude,
+	}
+end
+
+-- Place un membre à deux os pour que son bout tombe sur `target`, l'articulation du milieu vers `pole`.
+-- Rend l'orientation du deuxième os.
+local function solve(parent: CFrame, first: Joint, second: Joint, l1: number, l2: number, off: number, target: Vector3, pole: Vector3, knee: boolean): CFrame
+	local base = parent * first.C0
+	local sign = if knee then -1 else 1
+	local to = target - base.Position
+	-- axe de pliure, penché pour que le plan du membre, décalé de `off`, passe par la cible
+	local flat = (pole - to.Unit * pole:Dot(to.Unit)).Unit
+	local k = math.clamp(off / to.Magnitude, -0.9, 0.9)
+	local axis = to.Unit * k + flat:Cross(to.Unit) * sign * math.sqrt(1 - k * k)
+	to -= axis * off
+	local d = math.clamp(to.Magnitude, math.abs(l1 - l2) + 0.05, (l1 + l2) * 0.998)
+	local dir = to.Unit
+	local perp = dir:Cross(axis * sign).Unit
+	local x = (d * d + l1 * l1 - l2 * l2) / (2 * d)
+	local h = math.sqrt(math.max(0, l1 * l1 - x * x))
+	local d1 = (dir * x + perp * h) / l1
+	local d2 = (dir * (d - x) - perp * h) / l2
+	local r1 = CFrame.fromMatrix(Vector3.zero, axis, -d1, axis:Cross(-d1))
+	local r2 = CFrame.fromMatrix(Vector3.zero, axis, -d2, axis:Cross(-d2))
+	first.Transform = (base.Rotation:Inverse() * r1 * first.C1.Rotation).Rotation
+	second.Transform = ((r1 * second.C0.Rotation):Inverse() * r2 * second.C1.Rotation).Rotation
+	return r2
+end
+
+local function pose(rig: Rig, p: Pull, t: number)
+	local body = bodyOf(rig, p, t)
+	rig.Root.Transform = body.root
+	rig.Waist.Transform = body.waist
+	if rig.Neck then
+		-- le regard reste sur la voiture ; le menton rentre pendant l'effort
+		rig.Neck.Transform = A(-body.lean * 0.75 - 0.05 + 0.1 * p.heave, -body.twist * 0.9, 0)
+	end
+	local grips = gripsOf(rig, p, body)
+	for _, arm in { { name = "Right", side = 1, target = grips.right }, { name = "Left", side = -1, target = grips.left } } do
+		local shoulder, elbow, wrist = rig[arm.name .. "Shoulder"], rig[arm.name .. "Elbow"], rig[arm.name .. "Wrist"]
+		local l1, l2, off = lengths(shoulder, elbow, wrist, true)
+		solve(body.upper, shoulder, elbow, l1, l2, off, arm.target, V3(arm.side * 0.75, -1, 0.35), false)
+		wrist.Transform = CFrame.identity
+	end
+	-- pieds à plat, fixes : le gauche devant contre le cale-pied, le droit derrière
+	for _, leg in { { name = "Left", x = -0.55, z = -0.72 }, { name = "Right", x = 0.6, z = 0.42 } } do
+		local hip, knee, ankle = rig[leg.name .. "Hip"], rig[leg.name .. "Knee"], rig[leg.name .. "Ankle"]
+		local l1, l2, off = lengths(hip, knee, ankle, false)
+		local foot = ankle.Part1
+		local height = ankle.C1.Position.Y + (if foot then foot.Size.Y / 2 else 0.15)
+		local r2 = solve(body.lower, hip, knee, l1, l2, off, V3(leg.x, p.floor + height, leg.z), V3(leg.x * 0.35, 0.15, -1), true)
+		ankle.Transform = ((r2 * ankle.C0.Rotation):Inverse() * A(0, -leg.x * 0.5, 0) * ankle.C1.Rotation).Rotation
+	end
 end
 
 local function clearPose(character: Model)
@@ -301,12 +448,16 @@ local function handsOf(character: Model): Vector3?
 end
 
 -- Les poses sont appliquées après les animations (Stepped), à chaque image.
-local activePoses: { [Model]: { effort: number, heave: number } } = {}
+local activePoses: { [Model]: Pull } = {}
 RunService.Stepped:Connect(function(t)
 	for character, p in activePoses do
+		if not character.Parent then
+			activePoses[character] = nil
+			continue
+		end
 		local rig = character.Parent and rigOf(character)
 		if rig then
-			pose(rig, p.effort, p.heave, t)
+			pose(rig, p, t)
 			posed[character] = true
 		end
 	end
@@ -341,6 +492,47 @@ end
 -- Le joueur local reste planté au centre du tapis pendant qu'il tire (la pose en appui pousserait
 -- sinon le personnage hors du tapis) ; dès qu'il veut bouger, il est libéré et peut partir.
 local held: Model? = nil
+
+-- Au premier coup de corde, la caméra passe en douceur derrière le joueur, face à la voiture (en entrant
+-- par le portail elle est de l'autre côté du portique). Une seule fois : ensuite le joueur la tourne.
+local framed = false
+local function frameCamera(st: Station, root: BasePart)
+	local camera = Workspace.CurrentCamera
+	if framed or not camera or camera.CameraType ~= Enum.CameraType.Custom then
+		return
+	end
+	framed = true
+	local focus = root.Position + V3(0, 1.5, 0)
+	local goal = CFrame.lookAt(focus + st.pivot:VectorToWorldSpace(V3(0, 4.5, 12)), focus)
+	local from, t0 = camera.CFrame, os.clock()
+	local con: RBXScriptConnection
+	local last = goal.LookVector
+	con = RunService.RenderStepped:Connect(function()
+		local age = os.clock() - t0
+		local u = smooth(age / 0.45)
+		if camera.CameraType ~= Enum.CameraType.Custom then
+			con:Disconnect()
+			return
+		end
+		if u >= 1 then
+			-- Sur téléphone, le script de caméra remet parfois d'un coup son ancienne direction juste après :
+			-- on la reprend. Un doigt ne tourne pas la caméra de 50° en une image, le joueur garde la main.
+			local now = camera.CFrame.LookVector
+			local flipped = now:Dot(last) < 0.64
+			last = now
+			if not flipped then
+				if age > 2.5 then
+					con:Disconnect()
+				end
+				return
+			end
+			last = goal.LookVector
+		end
+		local look = from.Rotation:Lerp(goal.Rotation, u)
+		camera.CFrame = look + (focus - look.LookVector * (goal.Position - focus).Magnitude)
+	end)
+end
+
 local function holdPlace(st: Station, character: Model)
 	local root = character:FindFirstChild("HumanoidRootPart")
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -360,16 +552,52 @@ local function holdPlace(st: Station, character: Model)
 		root.CFrame = CFrame.new(pad.Position.X, root.Position.Y, pad.Position.Z) * st.pivot.Rotation
 		root.Anchored = true
 		held = character
+		frameCamera(st, root)
 	end
 end
 
 local function releasePlace(_character: Model)
+	framed = false
 	if held then
 		local root = held:FindFirstChild("HumanoidRootPart")
 		if root and root:IsA("BasePart") then
 			root.Anchored = false
 		end
 		held = nil
+	end
+end
+
+local function lightSteps(st: Station, lit: number)
+	local steps = st.steps
+	if not steps then
+		local static = st.base:FindFirstChild("Static")
+		local station = static and static:FindFirstChild("TugStation")
+		if not station then
+			return
+		end
+		local found: { { BasePart } } = {}
+		for i = 1, T.PULLS do
+			found[i] = {}
+		end
+		for _, d in station:GetChildren() do
+			local i = tonumber(string.match(d.Name, "^Step(%d+)$"))
+			if i and found[i] and d:IsA("BasePart") then
+				table.insert(found[i], d)
+			end
+		end
+		if #found[T.PULLS] < 2 then
+			return -- pas encore arrivé (streaming)
+		end
+		st.steps = found
+		steps = found
+	end
+	st.lit = lit
+	for i, pair in steps :: { { BasePart } } do
+		for _, lens in pair do
+			local on = i <= lit
+			lens.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			lens.Color = if on then (lens:GetAttribute("On") :: Color3?) or Color3.new(1, 1, 1) else Color3.fromRGB(70, 74, 90)
+		end
 	end
 end
 
@@ -394,6 +622,9 @@ local function updateStation(st: Station, now: number)
 	local tier = T.tier(level)
 	local progress = if cycle then cycle.progress else 0
 	local heave = if cycle then cycle.heave else 0
+	if not cycle and st.idle then
+		return
+	end
 	local carCf = st.pivot * T.carLocal(progress, st.carLength)
 		* CFrame.new(0, 0.04 * heave, 0) * A(0.012 * heave, 0, 0)
 	car:PivotTo(carCf)
@@ -403,25 +634,56 @@ local function updateStation(st: Station, now: number)
 	-- point d'accroche à l'avant de la voiture (l'avant regarde le joueur)
 	local tow = (carCf * CFrame.new(0, 1.15, -st.carLength / 2 + 0.2)).Position
 	local floorY = st.pivot.Position.Y + T.LANE_TOP + ROPE_D / 2
+	local coil = (st.pivot * CFrame.new(T.PAD + T.COIL + V3(0, 0.75, 0))).Position
+	-- lampes de la piste : une paire par traction faite
+	local lit = if cycle then math.floor(cycle.progress * T.PULLS + 0.02) else 0
+	if lit ~= st.lit then
+		lightSteps(st, lit)
+	end
 	if cycle and character and hands then
-		activePoses[character] = { effort = tier.effort, heave = heave }
+		st.idle = false
 		if owner == player then
 			holdPlace(st, character)
 		end
-		local dist = (hands - tow).Magnitude
-		local sag = (1 - cycle.taut) * math.clamp(dist * 0.07, 0.4, 1.6) + 0.04
-		layRope(st.rope, sagCurve(hands, tow, sag, ROPE_SEGMENTS, floorY))
-		-- bout de corde qui pend derrière les mains jusqu'au sol
-		local back = st.pivot.LookVector * -1
-		local tailEnd = Vector3.new(hands.X, floorY, hands.Z) + back * 2.6
-		local mid = hands + back * 1.1 - Vector3.new(0, 0.6, 0)
-		local pts: { Vector3 } = {}
-		for i = 0, TAIL_SEGMENTS do
-			local u = i / TAIL_SEGMENTS
-			local p = if u < 0.5 then hands:Lerp(mid, u * 2) else mid:Lerp(tailEnd, (u - 0.5) * 2)
-			pts[i + 1] = p
+		local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local rig = rigOf(character)
+		local grip, near, reach = hands, hands, 0
+		if root and rig then
+			local p: Pull = {
+				effort = tier.effort,
+				heave = cycle.heave,
+				index = cycle.index,
+				stroke = cycle.stroke,
+				regrip = cycle.regrip,
+				resetting = cycle.resetting,
+				tow = root.CFrame:PointToObjectSpace(tow),
+				floor = st.pivot.Position.Y + 0.75 - root.Position.Y,
+			}
+			activePoses[character] = p
+			local grips = gripsOf(rig, p, bodyOf(rig, p, time()))
+			grip, near, reach = root.CFrame * grips.holding, root.CFrame * grips.near, grips.reach
 		end
-		layRope(st.tail, pts)
+		-- les brins suivent la main qui tire ; quand la voiture recule, la corde file entre les mains
+		if cycle.index ~= st.ropeIndex then
+			st.ropeIndex = cycle.index
+			st.ropePhase += reach
+		end
+		if cycle.resetting then
+			st.ropePhase -= (st.ropeProgress - cycle.progress) * T.TRAVEL
+		end
+		st.ropeProgress = cycle.progress
+		local dist = (grip - tow).Magnitude
+		local sag = (1 - cycle.taut) * math.clamp(dist * 0.07, 0.4, 1.6) + 0.04
+		local pts = sagCurve(tow, grip, sag, 14, floorY)
+		-- derrière les mains : la corde passe à la hanche et retourne au rouleau
+		local side = st.pivot.RightVector
+		local hip = near + side * 1.5 - V3(0, 0.5, 0)
+		local ground = V3(coil.X, floorY + 0.3, coil.Z) - side * 0.9
+		for i = 0, 8 do
+			local u = i / 8
+			table.insert(pts, bezier(near, hip, ground, u):Lerp(bezier(hip, ground, coil, u), u))
+		end
+		layRope(st.rope, pts, dist + st.ropePhase, 15)
 		-- son et gain affiché à chaque traction du joueur local
 		if start ~= st.lastStart then
 			st.lastStart = start :: number
@@ -440,24 +702,20 @@ local function updateStation(st: Station, now: number)
 			end
 		end
 		st.lastPull = 0
-		-- personne ne tire : la corde est posée au sol, de la voiture jusqu'au tapis
-		local padPos = (st.pivot * CFrame.new(T.PAD + Vector3.new(0.8, 0, -T.PAD_RADIUS + 0.6))).Position
-		local ground = Vector3.new(tow.X, floorY, tow.Z) + st.pivot.LookVector * -1.2
-		local pts: { Vector3 } = {}
-		for i = 0, ROPE_SEGMENTS do
-			local u = i / ROPE_SEGMENTS
-			local p
-			if u < 0.15 then
-				p = tow:Lerp(ground, u / 0.15)
-			else
-				local v = (u - 0.15) / 0.85
-				p = ground:Lerp(Vector3.new(padPos.X, floorY, padPos.Z), v)
-				p += st.pivot.RightVector * math.sin(v * math.pi * 3) * 0.35
-			end
-			pts[i + 1] = p
+		st.ropeIndex = -1
+		-- personne ne tire : la corde est posée au sol, de la voiture jusqu'au rouleau du podium
+		local edge = (st.pivot * CFrame.new(T.PAD + V3(3.4, 0, -T.PAD_RADIUS + 0.9))).Position
+		local ground = V3(tow.X, floorY, tow.Z) + st.pivot.LookVector * -1.2
+		local pts: { Vector3 } = { tow }
+		for i = 0, 24 do
+			local v = i / 24
+			table.insert(pts, ground:Lerp(V3(edge.X, floorY, edge.Z), v) + st.pivot.RightVector * math.sin(v * math.pi * 3) * 0.5)
 		end
-		layRope(st.rope, pts)
-		layRope(st.tail, {})
+		table.insert(pts, V3(edge.X, floorY + 0.4, edge.Z))
+		table.insert(pts, V3(coil.X, floorY + 0.4, coil.Z) + st.pivot.LookVector * 1.3)
+		table.insert(pts, coil)
+		layRope(st.rope, pts, 0)
+		st.idle = true
 	end
 end
 
@@ -478,18 +736,27 @@ end
 
 local function updateBoard(st: Station)
 	local board = boardOf(st.base)
-	local gui = board and board:FindFirstChild("TrainGui")
-	if not gui then
+	if not board then
 		return
 	end
 	local owner = st.owner
 	local tier = T.tier(levelOf(owner))
 	local nextTier = T.tiers[tier.level + 1]
-	setText(gui, "Level", string.format("Niveau %d · %s", tier.level, tier.name))
-	setText(gui, "Gain", string.format("+%s Force par traction", Ui.formatRate(gainOf(owner, tier.gain))))
-	setText(gui, "Next", if nextTier then string.format("Suivant : %s (%s)", nextTier.name, Ui.formatMoney(nextTier.cost)) else "Niveau maximum atteint")
-	setText(gui, "Owner", if owner then string.format("%s · Force %s", owner.DisplayName, Ui.formatNumber((owner:GetAttribute("Force") :: number?) or 0)) else "Base libre")
-	local prompt = board and board:FindFirstChild("UpgradePrompt")
+	local force = Ui.formatNumber(owner and (owner:GetAttribute("Force") :: number?) or 0)
+	for _, gui in board:GetChildren() do -- une face vers le podium, une vers l'entrée
+		if gui:IsA("SurfaceGui") then
+			setText(gui, "Level", string.format("Niveau %d · %s", tier.level, tier.name))
+			setText(gui, "Gain", string.format("+%s Force par traction", Ui.formatRate(gainOf(owner, tier.gain))))
+			setText(gui, "Next", if nextTier then string.format("Suivant : %s (%s)", nextTier.name, Ui.formatMoney(nextTier.cost)) else "Niveau maximum atteint")
+			setText(gui, "Owner", if owner then string.format("%s · Force %s", owner.DisplayName, force) else "Base libre")
+		end
+	end
+	local sign = (board.Parent :: Instance):FindFirstChild("ArchSign")
+	local arch = sign and sign:FindFirstChild("ArchBack")
+	if arch then
+		setText(arch, "Force", if owner then "Force " .. force else "")
+	end
+	local prompt = board:FindFirstChild("UpgradePrompt")
 	if prompt and prompt:IsA("ProximityPrompt") then
 		prompt.Enabled = owner == player and nextTier ~= nil
 		if nextTier then

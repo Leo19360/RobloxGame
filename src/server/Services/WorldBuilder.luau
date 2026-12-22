@@ -29,7 +29,6 @@ local RarityConfig = require(Shared.Config.RarityConfig)
 local KitMeta = require(Shared.Config.KitMeta)
 local Ambience = require(Shared.Config.Ambience)
 local WorldLayout = require(Shared.WorldLayout)
-local TrainingConfig = require(Shared.Config.TrainingConfig)
 local CarFactory = require(Shared.CarFactory)
 local PilotConfig = require(Shared.Config.PilotConfig)
 local PilotFactory = require(Shared.PilotFactory)
@@ -42,6 +41,7 @@ local VoxelKit = require(script.Parent.VoxelKit)
 local TownData = require(script.Parent.TownData) -- généré par blender/town.py
 local TownKit = require(script.Parent.TownKit)
 local BaseTrack = require(script.Parent.BaseTrack) -- circuit et décor d'une base selon son niveau
+local TugStation = require(script.Parent.TugStation)
 local TowTruck = require(script.Parent.TowTruck) -- pièces Blender de la ville (ServerStorage.TownKit)
 
 local WorldBuilder = {}
@@ -1262,83 +1262,6 @@ local function buildHub(map: Instance, island: Instance)
 end
 
 ------------------------------------------------------------------ bases (circuits)
--- Station de tir à la corde (îlot central du circuit) : piste avec bordures et graduations, tapis
--- où le joueur se place, panneau du niveau (texte et invite d'amélioration gérés par
--- TrainingService / TrainingController). La voiture, la corde et l'animation sont côté client.
-local function tugStation(static: Instance, cf: CFrame, color: Color3)
-	local T = TrainingConfig
-	local f = folder(static, "TugStation")
-	local z0, z1, w = T.LANE_Z0, T.LANE_Z1, T.LANE_W
-	local zc, len = (z0 + z1) / 2, z1 - z0
-	local top = T.LANE_TOP
-	-- Piste : dalle sombre, bandes de roulement claires, bordures en damier aux couleurs de la base
-	Env.part(f, V(w, top, len), cf * CFrame.new(0, top / 2, zc), C(56, 58, 70), Enum.Material.Concrete).Name = "Lane"
-	for _, x in { -2.6, 2.6 } do
-		Env.deco(f, V(2.2, 0.04, len - 2), cf * CFrame.new(x, top + 0.02, zc), C(74, 76, 90), Enum.Material.SmoothPlastic).CastShadow = false
-	end
-	local n = math.floor(len / 3)
-	for i = 0, n - 1 do
-		local z = z0 + (i + 0.5) * len / n
-		for _, sd in { -1, 1 } do
-			Env.part(f, V(1, top + 0.35, len / n), cf * CFrame.new(sd * (w / 2 + 0.5), (top + 0.35) / 2, z), if i % 2 == 0 then color else C(245, 245, 250), Enum.Material.SmoothPlastic)
-		end
-	end
-	-- Graduations tous les 3 studs sur la zone parcourue, chiffres tous les 6
-	local zEnd = T.PAD.Z - T.GAP
-	for i = 0, 8 do
-		local z = zEnd - i * 3
-		Env.deco(f, V(if i % 2 == 0 then w - 1 else 3, 0.05, 0.3), cf * CFrame.new(0, top + 0.03, z), C(235, 235, 240)).CastShadow = false
-	end
-	-- Ligne d'arrivée de la voiture (damier) devant le tapis
-	for i = 0, 9 do
-		for j = 0, 1 do
-			Env.deco(f, V(w / 10, 0.06, 0.6), cf * CFrame.new(-w / 2 + (i + 0.5) * w / 10, top + 0.03, zEnd + 0.3 + j * 0.6), if (i + j) % 2 == 0 then C(255, 255, 255) else C(28, 28, 34)).CastShadow = false
-		end
-	end
-	-- Tapis du joueur : disque blanc, anneau lumineux, marquage « TIRE ! »
-	local pad = cf * CFrame.new(T.PAD)
-	local disc = Env.part(f, V(0.7, T.PAD_RADIUS * 2, T.PAD_RADIUS * 2), pad * CFrame.new(0, 0.35, 0) * CFrame.Angles(0, 0, math.rad(90)), C(238, 238, 244), Enum.Material.SmoothPlastic, { Shape = Enum.PartType.Cylinder })
-	disc.Name = "TugPad"
-	Env.deco(f, V(0.74, T.PAD_RADIUS * 2 + 0.8, T.PAD_RADIUS * 2 + 0.8), pad * CFrame.new(0, 0.33, 0) * CFrame.Angles(0, 0, math.rad(90)), color, Enum.Material.Neon, Enum.PartType.Cylinder).CastShadow = false
-	local mark = Env.deco(f, V(T.PAD_RADIUS * 1.5, 0.05, T.PAD_RADIUS * 1.5), pad * CFrame.new(0, 0.72, 0), C(255, 255, 255))
-	mark.Transparency = 1
-	local mg = gui(mark, Enum.NormalId.Top, Vector2.new(400, 400))
-	label(mg, "TIRE !", UDim2.fromScale(0.9, 0.3), UDim2.fromScale(0.05, 0.6), color:Lerp(C(30, 30, 40), 0.2))
-	label(mg, "Reste ici pour t'entraîner", UDim2.fromScale(0.9, 0.12), UDim2.fromScale(0.05, 0.46), C(60, 62, 76), Enum.Font.GothamBold)
-	-- Poteaux-guides de la corde, de part et d'autre de l'arrivée
-	for _, sd in { -1, 1 } do
-		local post = cf * CFrame.new(sd * (w / 2 + 1.6), 0, zEnd + 1)
-		Env.part(f, V(0.9, 4.2, 0.9), post * CFrame.new(0, 2.1, 0), C(70, 72, 86), Enum.Material.Metal)
-		Env.deco(f, V(1.3, 0.6, 1.3), post * CFrame.new(0, 4.4, 0), color, Enum.Material.Neon)
-	end
-	-- Panneau du niveau, tourné vers l'entrée de la base
-	local boardCf = cf * CFrame.new(T.LANE_W / 2 + 9, 0, T.PAD.Z - 6) * CFrame.Angles(0, math.rad(-20), 0)
-	for _, x in { -5.4, 5.4 } do
-		Env.part(f, V(0.8, 9, 0.8), boardCf * CFrame.new(x, 4.5, 0), C(70, 72, 86), Enum.Material.Metal)
-	end
-	local board = Env.part(f, V(12, 6.6, 0.6), boardCf * CFrame.new(0, 6.2, 0), C(26, 28, 38), Enum.Material.SmoothPlastic)
-	board.Name = "TrainBoard"
-	Env.deco(f, V(12.6, 0.5, 0.8), boardCf * CFrame.new(0, 9.7, 0), color, Enum.Material.Neon)
-	local bg = gui(board, Enum.NormalId.Front, Vector2.new(720, 400))
-	bg.Name = "TrainGui"
-	local function line(name: string, text: string, y: number, h: number, c: Color3, font: Enum.Font?)
-		local l = label(bg, text, UDim2.fromScale(0.92, h), UDim2.fromScale(0.04, y), c, font)
-		l.Name = name
-	end
-	line("Title", "TIR À LA CORDE", 0.04, 0.2, color:Lerp(C(255, 255, 255), 0.45))
-	line("Level", "Niveau 1 · Dune Hopper", 0.28, 0.16, C(255, 255, 255))
-	line("Gain", string.format("+%d Force par traction", TrainingConfig.tier(1).gain), 0.47, 0.14, C(140, 240, 150), Enum.Font.GothamBold)
-	line("Next", string.format("Suivant : %s", TrainingConfig.tier(2).name), 0.66, 0.12, C(255, 214, 110), Enum.Font.GothamBold)
-	line("Owner", "", 0.82, 0.11, C(190, 194, 210), Enum.Font.GothamBold)
-	-- Décor : pneus, banc, seau de magnésie
-	Env.tires(f, cf * CFrame.new(-(T.LANE_W / 2 + 7), 0.3, T.PAD.Z - 2))
-	Env.tires(f, cf * CFrame.new(-(T.LANE_W / 2 + 9), 0.3, T.PAD.Z - 6))
-	Env.bench(f, cf * CFrame.new(-(T.LANE_W / 2 + 7), 0.3, 22) * CFrame.Angles(0, math.pi / 2, 0))
-	local bucket = cf * CFrame.new(T.PAD_RADIUS + 2, 0.4, T.PAD.Z + 2)
-	Env.part(f, V(1.6, 1.4, 1.6), bucket * CFrame.new(0, 0.7, 0) * CFrame.Angles(0, 0, math.rad(90)), C(90, 140, 220), Enum.Material.SmoothPlastic, { Shape = Enum.PartType.Cylinder })
-	Env.deco(f, V(0.1, 1.3, 1.3), bucket * CFrame.new(0, 1.42, 0) * CFrame.Angles(0, 0, math.rad(90)), C(250, 250, 250), Enum.Material.Sand, Enum.PartType.Cylinder)
-end
-
 -- Podium du gacha (dans la base, sur la zone d'arrivée) : estrade ronde aux couleurs de la base, podium à
 -- 3 marches or / argent / bronze où montent les pilotes équipés, 3 socles avec leur œuf, prix et invite
 -- « Ouvrir » (ProximityPrompt, traitée par GachaService), banderole « PILOTES ».
@@ -1504,7 +1427,7 @@ local function buildBase(parent: Instance, index: number): Model
 	local arrivalSign = Env.sign(static, arrival * CFrame.new(-15, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0), "ARRIVÉE", C(52, 56, 70), 10)
 	arrivalSign.Name = "ArrivalSign"
 
-	tugStation(static, cf, color)
+	TugStation.build(static, cf, color)
 	baseBoard(static, cf, color)
 	BaseTrack.build(base, 1)
 	-- Lampadaires au portail
