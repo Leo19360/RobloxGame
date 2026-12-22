@@ -26,7 +26,7 @@ local RaceConfig = {
 	-- VARIANCE reste petite : une voiture d'une zone plus haute arrive devant ; le hasard départage les voitures
 	-- de la même zone.
 	BASE_SPEED = 62,
-	SPEED_POWER = 0.6, -- adoucit l'écart pour que les courses restent serrées (Divin zone 8 : × 1,95)
+	SPEED_POWER = 0.6, -- adoucit l'écart pour que les courses restent serrées (Divin zone 8 : × 2,1)
 	BOT_ZONE_SPREAD = 1, -- pilotes de la ville : voitures de la zone de la meilleure voiture en course, ou jusqu'à 1 zone en dessous
 	VARIANCE = 0.04,
 	START_STAGGER = 0.15, -- secondes d'écart au départ entre deux cases de la grille

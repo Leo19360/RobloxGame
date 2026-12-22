@@ -73,13 +73,19 @@ local function zoneMult(zone: number): number
 	return ZONE_MULT[math.clamp(zone, 1, #ZONE_MULT)]
 end
 
+-- Multiplicateur propre à la voiture, adouci pour les raretés qui ont un « spread » (Secret, Divin)
+local RARITIES: { [string]: any } = require(script.Parent.EconomyConfig).RARITIES
+local function ownMult(rarity: string, mult: number): number
+	return 1 + (mult - 1) * (RARITIES[rarity].spread or 1)
+end
+
 local list: { Car } = {}
 local byId: { [string]: Car } = {}
 
 for _, row in ROWS do
 	local rarity = RarityConfig.byId[row[3] :: string]
 	assert(rarity, "Rareté inconnue : " .. tostring(row[3]))
-	local mult = row[10] :: number
+	local mult = ownMult(rarity.id, row[10] :: number)
 	local car: Car = {
 		id = row[1] :: string,
 		name = row[2] :: string,
@@ -107,7 +113,7 @@ end
 for _, row in rows do
 	local rarity = RarityConfig.byId[row[3] :: string]
 	assert(rarity, "Rareté inconnue : " .. tostring(row[3]))
-	local mult = row[6] :: number
+	local mult = ownMult(rarity.id, row[6] :: number)
 	local car: Car = {
 		id = row[1] :: string,
 		name = row[2] :: string,
