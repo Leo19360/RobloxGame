@@ -808,7 +808,7 @@ local upgrade = Ui.button({ Size = UDim2.new(1, -20, 0, 44), Position = UDim2.fr
 	Remotes.Train:FireServer("upgrade")
 end)
 
--- (la Force et la progression vers la prochaine zone sont dans le tableau de bord, juste en dessous : UIController)
+-- (la Force et la progression vers la prochaine zone sont dans le tableau de bord, en bas à droite : UIController)
 -- Coup de rein : cliquer (ou toucher l'écran) pendant que la voiture avance multiplie la Force de la traction
 local tapText = Ui.label({ Name = "Tap", Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 85), Text = "", Parent = panel })
 local panelStroke = panel:FindFirstChildOfClass("UIStroke") :: UIStroke
@@ -909,6 +909,8 @@ end
 player:GetAttributeChangedSignal("TrainStart"):Connect(function()
 	local on = player:GetAttribute("TrainStart") ~= nil
 	if on and not panel.Visible then
+		-- écran tactile : au-dessus de l'argent et de la Force
+		panel.Position = UDim2.new(0.5, 0, 1, if UserInputService.TouchEnabled then -92 else -16)
 		panel.Visible = true
 		refreshPanel()
 		local s = Instance.new("UIScale")
