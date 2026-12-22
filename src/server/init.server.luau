@@ -39,6 +39,7 @@ CarService.loadKit()
 CarService.loadMeshKit()
 CarService.loadShowKit()
 CarService.loadSceneKit()
+CarService.loadPilotKit() -- avant la map : les podiums posent leurs œufs
 WorldBuilder.build()
 WorldBuilder.keepSmooth(workspace)
 if GameConfig.ZONE_TRAFFIC then

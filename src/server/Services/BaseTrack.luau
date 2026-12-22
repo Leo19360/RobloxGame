@@ -7,6 +7,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Format = require(Shared.Format)
 local BaseConfig = require(Shared.Config.BaseConfig)
 local TrackPath = require(Shared.TrackPath)
 local WorldLayout = require(Shared.WorldLayout)
@@ -281,7 +282,7 @@ function BaseTrack.build(base: Model, level: number): Folder
 			t.Font = Enum.Font.FredokaOne
 			t.TextScaled = true
 			t.TextColor3 = Color3.new(1, 1, 1)
-			t.Text = string.upper(def.name)
+			t.Text = Format.upper(def.name)
 			t.Parent = sg
 		end
 	end

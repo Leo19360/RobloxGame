@@ -146,21 +146,21 @@ local function partBox(p: BasePart): (Vector3, Vector3)
 	return lo, hi
 end
 
--- Accessoires des scènes signature (blender/scenekit.py) : ServerStorage.SceneKit contient un modèle
--- importé par zone ; toutes leurs MeshParts sont copiées à plat pour le client (shared/SceneKit).
-function CarService.loadSceneKit()
-	local source = game:GetService("ServerStorage"):FindFirstChild("SceneKit")
+-- Copie à plat les MeshParts d'un kit importé (ServerStorage.<name>) vers ReplicatedStorage.ArtKit.<name>.
+-- Kit absent : le code qui s'en sert garde ses pièces simples.
+local function copyKit(name: string)
+	local source = game:GetService("ServerStorage"):FindFirstChild(name)
 	if not source then
 		return
 	end
 	local art = ReplicatedStorage:FindFirstChild("ArtKit") or Instance.new("Folder")
 	art.Name = "ArtKit"
 	art.Parent = ReplicatedStorage
-	if art:FindFirstChild("SceneKit") then
+	if art:FindFirstChild(name) then
 		return
 	end
 	local folder = Instance.new("Folder")
-	folder.Name = "SceneKit"
+	folder.Name = name
 	for _, d in source:GetDescendants() do
 		if d:IsA("MeshPart") and not folder:FindFirstChild(d.Name) then
 			local p = d:Clone()
@@ -174,32 +174,19 @@ function CarService.loadSceneKit()
 	folder.Parent = art
 end
 
--- Plateau de présentation (blender/showkit.py) : ServerStorage.ShowKit, copié pour que le client
--- construise la roulette et les effets d'impact avec ses pièces. Absent : le client garde ses blocs.
+-- Accessoires des scènes signature (blender/scenekit.py), un modèle par zone : shared/SceneKit
+function CarService.loadSceneKit()
+	copyKit("SceneKit")
+end
+
+-- Plateau de présentation (blender/showkit.py) : roulette et effets d'impact, shared/ShowKit
 function CarService.loadShowKit()
-	local source = game:GetService("ServerStorage"):FindFirstChild("ShowKit")
-	if not source then
-		return
-	end
-	local art = ReplicatedStorage:FindFirstChild("ArtKit") or Instance.new("Folder")
-	art.Name = "ArtKit"
-	art.Parent = ReplicatedStorage
-	if art:FindFirstChild("ShowKit") then
-		return
-	end
-	local folder = Instance.new("Folder")
-	folder.Name = "ShowKit"
-	for _, d in source:GetDescendants() do
-		if d:IsA("MeshPart") and not folder:FindFirstChild(d.Name) then
-			local p = d:Clone()
-			p.Anchored = true
-			p.CanCollide = false
-			p.CanQuery = false
-			p.CanTouch = false
-			p.Parent = folder
-		end
-	end
-	folder.Parent = art
+	copyKit("ShowKit")
+end
+
+-- Figurines des pilotes et œufs du gacha (blender/pilotkit.py) : shared/PilotFactory
+function CarService.loadPilotKit()
+	copyKit("PilotKit")
 end
 
 function CarService.loadMeshKit()

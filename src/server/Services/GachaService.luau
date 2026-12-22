@@ -8,6 +8,7 @@
 -- Les pilotes équipés montent sur les marches du podium de la base du joueur (dossier Pilots) et
 -- augmentent son revenu (BaseService.incomeOf × PilotConfig.multiplier).
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -65,6 +66,8 @@ function GachaService.showCrew(player: Player)
 			local model = PilotFactory.build(id)
 			-- face à l'entrée de la base (-Z) : le modèle regarde déjà vers -Z
 			model:PivotTo(pivot * CFrame.new(at))
+			model:SetAttribute("Home", model:GetPivot())
+			CollectionService:AddTag(model, "GachaPilot") -- animé par GachaController
 			model.Parent = folder
 		end
 	end

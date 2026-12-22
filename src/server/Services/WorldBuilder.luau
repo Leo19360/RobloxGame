@@ -23,6 +23,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Format = require(Shared.Format)
 local ZoneConfig = require(Shared.Config.ZoneConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local KitMeta = require(Shared.Config.KitMeta)
@@ -547,18 +548,10 @@ local function rarityLine(zone: ZoneConfig.Zone): string
 	return table.concat(parts, "  ·  ")
 end
 
-local function upper(s: string): string
-	local u = string.upper(s)
-	for _, pair in { { "é", "É" }, { "è", "È" }, { "ê", "Ê" }, { "à", "À" }, { "î", "Î" }, { "ô", "Ô" } } do
-		u = string.gsub(u, pair[1], pair[2])
-	end
-	return u
-end
-
 -- Arche dorée d'entrée de zone, avec panneau suspendu (nom + chances) et ligne au sol.
 local function gate(f: Instance, zone: ZoneConfig.Zone, z: number)
 	local cf = CFrame.new(0, 0, z)
-	local title = string.format("%d · %s", zone.index, upper(zone.name))
+	local title = string.format("%d · %s", zone.index, Format.upper(zone.name))
 	local arch = kit(f, "GoldArch", cf, 1, { collide = false })
 	if not arch then
 		Env.arch(f, cf, zone.color, title, rarityLine(zone))
@@ -1406,7 +1399,7 @@ local function gachaPodium(static: Instance, cf: CFrame, color: Color3)
 		Env.part(f, V(0.3, 4.6, 4.6), cf * CFrame.new(at.X, top + 0.15, at.Z) * ROT, egg.accent, Enum.Material.Metal, { Shape = Enum.PartType.Cylinder })
 		Env.deco(f, V(0.22, 4.4, 4.4), cf * CFrame.new(at.X, at.Y - 0.05, at.Z) * ROT, egg.color, Enum.Material.Neon, Enum.PartType.Cylinder).CastShadow = false
 		local model = PilotFactory.egg(egg.id)
-		model:PivotTo(cf * CFrame.new(at.X, at.Y + 0.3, at.Z) * CFrame.Angles(0, math.pi, 0))
+		model:PivotTo(cf * CFrame.new(at.X, at.Y, at.Z))
 		model.Parent = f
 		model:SetAttribute("Home", model:GetPivot())
 		CollectionService:AddTag(model, "GachaEgg")

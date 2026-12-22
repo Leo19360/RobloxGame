@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Format = require(Shared.Format)
 local CarConfig = require(Shared.Config.CarConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local ZoneConfig = require(Shared.Config.ZoneConfig)
@@ -274,7 +275,7 @@ render = function()
 		b.BackgroundColor3 = if id == filter then TEAL else DARKGREY
 	end
 	local rf = RarityConfig.list[rarityFilter]
-	rarityButton.Text = if rf then rf.name:upper() else "RARETÉ : TOUTES"
+	rarityButton.Text = if rf then Format.upper(rf.name) else "RARETÉ : TOUTES"
 	rarityButton.BackgroundColor3 = if rf then rf.color else DARKGREY
 	sortButton.Text = "TRI : " .. SORTS[sortIndex].name
 	local nextBase = BaseConfig.levels[((data and data.baseLevel) or 1) + 1]

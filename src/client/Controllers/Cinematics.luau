@@ -25,6 +25,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Format = require(Shared.Format)
 local GameConfig = require(Shared.Config.GameConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 
@@ -398,7 +399,7 @@ function Cinematics.zoneBanner(index: number, name: string, color: Color3)
 	Ui.new("Frame", { Size = UDim2.fromScale(0.03, 1), BackgroundColor3 = color, BorderSizePixel = 0, Parent = b })
 	Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromScale(0.03, 1), BackgroundColor3 = color, BorderSizePixel = 0, Parent = b })
 	Ui.heavy({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.06), Size = UDim2.fromScale(0.5, 0.3), Text = "ZONE " .. index, TextColor3 = color, Parent = b }, 2)
-	Ui.heavy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.94), Size = UDim2.fromScale(0.9, 0.56), Text = string.upper(name), Parent = b }, 3)
+	Ui.heavy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.94), Size = UDim2.fromScale(0.9, 0.56), Text = Format.upper(name), Parent = b }, 3)
 	tween(b, 0.35, { Position = UDim2.fromScale(0.5, 0.3) }, Enum.EasingStyle.Back)
 	play("whoosh", 1.2)
 	task.delay(1.25, function()
@@ -593,7 +594,7 @@ function Cinematics.reveal(opts: { result: any, startedAt: number, suspense: num
 		kicker.TextColor3 = rarity.color
 		nameScale.Scale = 1.35
 		tween(nameScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
-		rarityLabel.Text = string.upper(rarity.name)
+		rarityLabel.Text = Format.upper(rarity.name)
 		rarityLabel.Visible = true
 		rarityLabel.Rotation = -6
 		tween(rarityLabel, 0.25, { Rotation = 0 }, Enum.EasingStyle.Back)

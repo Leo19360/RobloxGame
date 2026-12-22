@@ -16,3 +16,6 @@ assets/carmesh/carmesh_test.fbx
 # Cache Python de Blender, rendus unitaires (les planches par zone sont gardées)
 blender/__pycache__/
 assets/renders/carmesh/*.png
+
+# Pilotes : figurines gardées entre deux passes de Blender (blender/pilotkit.py)
+assets/pilots/cache/

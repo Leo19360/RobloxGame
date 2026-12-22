@@ -28,4 +28,14 @@ function Format.money(n: number): string
 	return Format.number(n) .. " $"
 end
 
+-- string.upper ne touche pas aux lettres accentuées (UTF-8) : « Légendaire » doit donner « LÉGENDAIRE »
+local ACCENTS = { ["é"] = "É", ["è"] = "È", ["ê"] = "Ê", ["ë"] = "Ë", ["à"] = "À", ["â"] = "Â", ["ç"] = "Ç", ["î"] = "Î", ["ï"] = "Ï", ["ô"] = "Ô", ["û"] = "Û", ["ù"] = "Ù" }
+function Format.upper(text: string): string
+	local out = string.upper(text)
+	for lo, up in ACCENTS do
+		out = string.gsub(out, lo, up)
+	end
+	return out
+end
+
 return Format

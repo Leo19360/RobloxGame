@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Format = require(Shared.Format)
 local ZoneConfig = require(Shared.Config.ZoneConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local GameConfig = require(Shared.Config.GameConfig)
@@ -344,7 +345,7 @@ function UI.showSuspense(duration: number, finalRarity: string)
 		while suspenseToken == token and os.clock() - t0 < duration - 0.25 do
 			i += 1
 			local r = RarityConfig.list[(i % RarityConfig.count) + 1]
-			suspense.Text = string.upper(r.name) .. " ?"
+			suspense.Text = Format.upper(r.name) .. " ?"
 			suspense.TextColor3 = r.color
 			Sfx.play("reveal_build", 1 + (i % 7) * 0.09)
 			task.wait(step)
@@ -352,7 +353,7 @@ function UI.showSuspense(duration: number, finalRarity: string)
 		end
 		if suspenseToken == token then
 			local r = RarityConfig.byId[finalRarity]
-			suspense.Text = string.upper(r.name) .. " !"
+			suspense.Text = Format.upper(r.name) .. " !"
 			suspense.TextColor3 = r.color
 			pop(suspense, 0.4)
 		end
@@ -412,7 +413,7 @@ function UI.showCard(result: any, tokenCount: number)
 		})
 		else ColorSequence.new(rarity.color)
 	rarityTag.BackgroundColor3 = rarity.color
-	rarityLabel.Text = string.upper(rarity.name)
+	rarityLabel.Text = Format.upper(rarity.name)
 	nameLabel.Text = result.name
 	oddsLabel.Text = Odds.oneIn(result.chance)
 	oddsLabel.TextColor3 = rarity.color

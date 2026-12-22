@@ -24,6 +24,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Format = require(Shared.Format)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local ZoneConfig = require(Shared.Config.ZoneConfig)
 local CarConfig = require(Shared.Config.CarConfig)
@@ -903,16 +904,6 @@ local TITLE_FONT = Enum.Font.GothamBlack
 
 type Letter = { l: TextLabel, scale: UIScale, x: number, w: number }
 -- Mot écrit lettre par lettre (chaque lettre est animable) centré à la hauteur y (part de l'écran)
--- string.upper ne touche pas aux lettres accentuées (UTF-8) : « Légendaire » doit donner « LÉGENDAIRE »
-local ACCENTS = { ["é"] = "É", ["è"] = "È", ["ê"] = "Ê", ["ë"] = "Ë", ["à"] = "À", ["â"] = "Â", ["ç"] = "Ç", ["î"] = "Î", ["ï"] = "Ï", ["ô"] = "Ô", ["û"] = "Û", ["ù"] = "Ù" }
-local function upperFr(text: string): string
-	local out = string.upper(text)
-	for lo, up in ACCENTS do
-		out = string.gsub(out, lo, up)
-	end
-	return out
-end
-
 local function letterRow(parent: Instance, text: string, y: number, height: number, color: Color3, stroke: number?): ({ Letter }, Frame)
 	local vp = Workspace.CurrentCamera.ViewportSize
 	local px = math.max(14, math.floor(vp.Y * height))
@@ -1147,7 +1138,7 @@ local function buildTitle(s: Session)
 	titleLayer:ClearAllChildren()
 	local r = s.rarity
 	local level = s.level
-	local word = upperFr(r.name)
+	local word = Format.upper(r.name)
 	local yWord, yName, yOdds = 0.13, 0.215, 0.268
 	local group = Ui.new("CanvasGroup", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = titleLayer }) :: CanvasGroup
 	-- bandeau sombre derrière le titre (lisibilité sur tous les fonds)
