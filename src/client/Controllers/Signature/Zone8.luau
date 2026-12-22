@@ -822,8 +822,8 @@ Z.halo_runner = {
 			sc.sparks(V(0, H + 1.4, 0), PALEGOLD, 30, 8, 0.35, 0.8, 6)
 		end)
 		sc.shots(
-			{ { 0, V(0, 3.2, 21) }, { 0.6, V(0, 6, 28), E.inOutSine }, { 1.3, V(0, 5, 26), E.inOutSine }, { THRU, V(-4, 3, -20), E.inOutSine }, { 2.1, V(-8, 5, -22), E.inOutSine }, { 2.8, V(0, 8, 24), E.inOutSine }, { CROWN, V(0, 6, 23), E.inOutSine }, { 4.3, V(0, 4.4, 21), E.inOutSine }, { 4.8, V(0, 4, 22) } },
-			{ { 0, V(0, 1.6, 0) }, { 0.6, V(0, 7, GZ) }, { 1.3, V(0, 4, GZ) }, { THRU, V(0, 3, GZ) }, { 2.1, V(-2, 2, -6) }, { 2.8, V(-1, 2, -3) }, { CROWN, V(0, 3, 0) }, { 4.3, V(0, 2.2, 0) } },
+			{ { 0, V(0, 3.2, 21) }, { 0.6, V(0, 6, 28), E.inOutSine }, { 1.3, V(0, 5, 26), E.inOutSine }, { THRU, V(-19, 7, 4), E.inOutSine }, { 2.1, V(-21, 9, -2), E.inOutSine }, { 2.8, V(0, 8, 24), E.inOutSine }, { CROWN, V(0, 6, 23), E.inOutSine }, { 4.3, V(0, 4.4, 21), E.inOutSine }, { 4.8, V(0, 4, 22) } },
+			{ { 0, V(0, 1.6, 0) }, { 0.6, V(0, 7, GZ) }, { 1.3, V(0, 4, GZ) }, { THRU, V(0, 3, GZ) }, { 2.1, V(-3, 2, -10) }, { 2.8, V(-1, 2, -3) }, { CROWN, V(0, 3, 0) }, { 4.3, V(0, 2.2, 0) } },
 			{ { 0, 42 }, { 0.6, 56 }, { 1.3, 52 }, { THRU, 60 }, { 2.1, 58 }, { 2.8, 58 }, { CROWN, 50 }, { 4.3, 44 }, { 4.6, 42 } }
 		)
 	end,
@@ -1451,7 +1451,7 @@ Z.heavenly_throne = {
 	play = function(sc: any)
 		local E, car = sc.E, sc.car
 		heavenMood(sc)
-		sc.expose(-0.3)
+		sc.expose(-0.9)
 		local _, W, H = carSize(sc)
 		local SEA, HORNS, GATE, THRONE, OPEN, BOOM, GLORY, END = 0.2, 0.9, 1.3, 1.9, 3.4, 4.45, 5.3, 7.1
 		local GZ, GS = -20, 1.3
