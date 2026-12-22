@@ -18,6 +18,10 @@ local GameConfig = {
 	WINDUP = 1.6, -- secondes de prise d'élan (le joueur fait tourner le crochet) entre le clic et le départ
 	AUTO_KEEP_AFTER = 25, -- secondes avant de garder automatiquement la voiture récupérée
 
+	-- Déplacement du joueur (SprintController) : marche et course (Maj, stick gauche ou bouton « Courir »)
+	WALK_SPEED = 16,
+	RUN_SPEED = 28,
+
 	-- Lancer en un clic : la jauge tourne en continu (heure du serveur). Le client envoie l'instant
 	-- de son clic ; le serveur l'accepte s'il est assez récent (compense la latence).
 	CLICK_TOLERANCE = 0.3, -- secondes
