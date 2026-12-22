@@ -5,9 +5,8 @@
 --  * ouverture plein écran à la réception de Remotes.Gacha : l'œuf tremble 3 fois de plus en plus fort et se
 --    fissure à chaque coup (lueur de la rareté au 3e pour Légendaire et plus), flash, les deux moitiés de la
 --    coquille s'envolent et le pilote bondit devant des rayons de la couleur de sa rareté, avec son nom,
---    sa rareté, sa chance et son bonus ;
---  * panneau « Pilotes » : les 13 pilotes de chaque œuf (silhouette tant qu'il n'est pas obtenu),
---    équiper / retirer (3 au plus), bouton pour aller au podium de sa base.
+--    sa rareté, sa chance et son bonus.
+-- Le menu « Pilotes » est dans PilotsController.
 
 local CollectionService = game:GetService("CollectionService")
 local ContentProvider = game:GetService("ContentProvider")
@@ -26,44 +25,15 @@ local PilotAnim = require(Shared.PilotAnim)
 
 local Ui = require(script.Parent.Ui)
 local UI = require(script.Parent.UIController)
-local Panel = require(script.Parent.Panel)
-local State = require(script.Parent.State)
+local PilotView = require(script.Parent.PilotView)
 local Sfx = require(script.Parent.Sfx)
 local CameraController = require(script.Parent.CameraController)
 
 local player = Players.LocalPlayer
-local gui = UI.gui :: ScreenGui
 local C = Color3.fromRGB
+local frame, chanceText, bonusText = PilotView.frame, PilotView.chanceText, PilotView.bonusText
 
 local GachaController = {}
-
-local function chanceText(p: PilotConfig.Pilot): string
-	local c = PilotConfig.chanceOf(p)
-	local s = if c >= 1 then string.format("%.1f", c) elseif c >= 0.1 then string.format("%.2f", c) else string.format("%.3f", c)
-	return (s:gsub("%.", ",")) .. " %"
-end
-
-local function bonusText(p: PilotConfig.Pilot): string
-	return "+" .. (tostring(p.bonus):gsub("%.", ",")) .. " % revenu"
-end
-
--- Met un modèle (face vers -Z) dans un ViewportFrame : centerY au milieu de l'image, spanY studs de haut visibles
-local FOV = 30
-local function frame(view: ViewportFrame, model: Model, centerY: number, spanY: number, yaw: number?): Camera
-	local camera = view.CurrentCamera
-	if not camera or camera.Parent ~= view then -- ClearAllChildren détruit aussi la caméra
-		camera = Instance.new("Camera")
-	end
-	assert(camera)
-	camera.FieldOfView = FOV
-	camera.Parent = view
-	view.CurrentCamera = camera
-	model:PivotTo(CFrame.Angles(0, yaw or 0, 0))
-	model.Parent = view
-	local dist = spanY / 2 / math.tan(math.rad(FOV / 2))
-	camera.CFrame = CFrame.lookAt(Vector3.new(0, centerY + dist * 0.1, -dist), Vector3.new(0, centerY, 0))
-	return camera
-end
 
 ------------------------------------------------------------------ podiums : œufs et pilotes animés
 local NEAR = 160 -- studs : au-delà, les figurines restent immobiles
@@ -320,11 +290,11 @@ local function hatch(result: any)
 	rarityLabel.TextColor3 = rarity.color
 	nameLabel.Text = pilot.name
 	infoLabel.Text = string.format("%s · %s · chance %s", egg.name, bonusText(pilot), chanceText(pilot))
-	if (result.count or 1) <= 1 then
+	if result.isNew then
 		newLabel.Text = "NOUVEAU PILOTE !"
 		newLabel.TextColor3 = C(120, 255, 140)
-	else
-		newLabel.Text = "DOUBLE ×" .. tostring(result.count)
+	else -- déjà découvert (count vaut 1 si les autres exemplaires ont été vendus)
+		newLabel.Text = if result.count > 1 then "DOUBLE ×" .. tostring(result.count) else "DÉJÀ DÉCOUVERT"
 		newLabel.TextColor3 = C(200, 205, 220)
 	end
 	setTexts(true)
@@ -356,134 +326,6 @@ Remotes.Gacha.OnClientEvent:Connect(function(result)
 	if type(result) == "table" then
 		task.spawn(hatch, result)
 	end
-end)
-
------------------------------------------------------------------- panneau « Pilotes »
-local ORANGE = C(255, 140, 40)
-local handle = Panel.create("Pilots", "PILOTES", "Pilotes", ORANGE, Vector2.new(900, 560), 6, "🥚")
-local body = handle.body
-
-local selectedEgg = PilotConfig.EGGS[1].id
-local tabs: { [string]: TextButton } = {}
-local tabBar = Ui.new("Frame", { Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1, ZIndex = 42, Parent = body })
-Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = tabBar })
-
-local refresh: () -> ()
-for i, egg in PilotConfig.EGGS do
-	local b = Ui.button({ Name = egg.id, LayoutOrder = i, Size = UDim2.fromOffset(200, 44), BackgroundColor3 = egg.color:Lerp(C(30, 30, 40), 0.25), Text = egg.name .. "  " .. Ui.formatMoney(egg.price), ZIndex = 43, Parent = tabBar }, function()
-		Sfx.play("click")
-		selectedEgg = egg.id
-		refresh()
-	end)
-	tabs[egg.id] = b
-end
-local goButton = Ui.button({ Name = "GoPodium", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(196, 44), BackgroundColor3 = Ui.GREEN, Text = "Aller au podium", ZIndex = 43, Parent = body }, function()
-	Sfx.play("click")
-	Remotes.Travel:FireServer("base")
-	handle.setOpen(false)
-end)
-goButton.LayoutOrder = 9
-
-local grid = Ui.new("ScrollingFrame", { Position = UDim2.fromOffset(0, 54), Size = UDim2.new(1, 0, 1, -54), BackgroundTransparency = 1, ScrollBarThickness = 6, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ZIndex = 42, Parent = body })
-Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(160, 206), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid })
-Ui.new("UIPadding", { PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2), Parent = grid })
-
-type Card = { frame: TextButton, view: ViewportFrame, back: Frame, name: TextLabel, rarity: TextLabel, info: TextLabel, count: TextLabel, badge: TextLabel, stroke: UIStroke, pilot: PilotConfig.Pilot?, known: boolean? }
-local cards: { Card } = {}
-for i = 1, 13 do
-	local f = Ui.new("TextButton", { Name = "Card" .. i, Text = "", AutoButtonColor = true, LayoutOrder = i, BackgroundColor3 = Ui.PANEL, ZIndex = 43, Parent = grid }, { Ui.corner(12) }) :: TextButton
-	local stroke = Ui.stroke(C(70, 75, 95), 2.5)
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = f
-	-- fond à la couleur de la rareté, à part : ImageColor3 (silhouette) assombrirait aussi celui du ViewportFrame
-	local back = Ui.new("Frame", { Position = UDim2.fromOffset(5, 4), Size = UDim2.new(1, -10, 0, 100), BackgroundTransparency = 0.6, BorderSizePixel = 0, ZIndex = 44, Parent = f }, { Ui.corner(9), Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.55, 0) }) }) :: Frame
-	local v = Ui.new("ViewportFrame", { Position = UDim2.fromOffset(5, 4), Size = UDim2.new(1, -10, 0, 100), BackgroundTransparency = 1, Ambient = C(160, 160, 175), LightColor = C(255, 245, 230), LightDirection = Vector3.new(-0.6, -1, 0.8), ZIndex = 45, Parent = f }) :: ViewportFrame
-	local name = Ui.label({ Position = UDim2.fromOffset(6, 106), Size = UDim2.new(1, -12, 0, 20), Text = "", ZIndex = 44, Parent = f })
-	local rar = Ui.label({ Position = UDim2.fromOffset(6, 127), Size = UDim2.new(1, -12, 0, 16), Text = "", Font = Ui.BODY, ZIndex = 44, Parent = f })
-	local info = Ui.label({ Position = UDim2.fromOffset(6, 145), Size = UDim2.new(1, -12, 0, 32), Text = "", Font = Ui.BODY, TextWrapped = true, TextColor3 = C(170, 175, 190), ZIndex = 44, Parent = f })
-	local count = Ui.label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4), Size = UDim2.fromOffset(44, 18), Text = "", Font = Ui.BODY, TextColor3 = C(110, 230, 255), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 46, Parent = f })
-	local badge = Ui.label({ Position = UDim2.new(0, 6, 1, -26), Size = UDim2.new(1, -12, 0, 20), Text = "", Font = Ui.BODY, ZIndex = 44, Parent = f })
-	local card: Card = { frame = f, view = v, back = back, name = name, rarity = rar, info = info, count = count, badge = badge, stroke = stroke }
-	f.Activated:Connect(function()
-		local p = card.pilot
-		local data = State.data
-		if not p or not data or not data.pilots or not data.pilots[p.id] then
-			return
-		end
-		Sfx.play("click")
-		local crew = data.crew or {}
-		Remotes.Pilots:FireServer(if table.find(crew, p.id) then "unequip" else "equip", p.id)
-	end)
-	table.insert(cards, card)
-end
-
-local function setModel(card: Card, pilot: PilotConfig.Pilot, known: boolean)
-	if card.pilot == pilot and card.known == known then
-		return
-	end
-	card.pilot = pilot
-	card.known = known
-	local old = card.view:FindFirstChildOfClass("Model")
-	if old then
-		old:Destroy()
-	end
-	-- portrait : du genou au sommet du casque
-	local top = PilotFactory.height(pilot.id)
-	frame(card.view, PilotFactory.build(pilot.id, true), top * 0.64, top * 0.84, -0.45)
-	card.view.ImageColor3 = if known then Color3.new(1, 1, 1) else C(8, 9, 14)
-end
-
-refresh = function()
-	local data = State.data or {}
-	local owned = data.pilots or {}
-	local crew = data.crew or {}
-	for id, tab in tabs do
-		local on = id == selectedEgg
-		local stroke = tab:FindFirstChildOfClass("UIStroke")
-		if stroke then
-			stroke.Color = if on then C(255, 255, 255) else C(0, 0, 0)
-			stroke.Thickness = if on then 3.5 else 2.5
-		end
-	end
-	local found = 0
-	for _, p in PilotConfig.list do
-		if owned[p.id] then
-			found += 1
-		end
-	end
-	local mult = PilotConfig.multiplier(crew)
-	handle.subtitle.Text = string.format("Équipe %d/%d · revenu ×%s · %d/%d", #crew, PilotConfig.MAX_EQUIPPED, (string.format("%.2f", mult):gsub("%.?0+$", ""):gsub("%.", ",")), found, #PilotConfig.list)
-	local list = PilotConfig.byEgg[selectedEgg]
-	for i, card in cards do
-		local p = list[i]
-		card.frame.Visible = p ~= nil
-		if p then
-			local rarity = RarityConfig.byId[p.rarity]
-			local n = owned[p.id] or 0
-			local known = n > 0
-			if handle.isOpen() then
-				setModel(card, p, known)
-			end
-			card.stroke.Color = rarity.color
-			card.back.BackgroundColor3 = rarity.color
-			card.name.Text = if known then p.name else "???"
-			card.rarity.Text = rarity.name
-			card.rarity.TextColor3 = rarity.color
-			card.info.Text = chanceText(p) .. "\n" .. bonusText(p)
-			card.count.Text = if known then "×" .. n else ""
-			local equipped = table.find(crew, p.id) ~= nil
-			card.badge.Text = if equipped then "ÉQUIPÉ" elseif known then "Équiper" else ""
-			card.badge.TextColor3 = if equipped then C(120, 255, 140) else C(200, 205, 220)
-			card.frame.BackgroundColor3 = if equipped then Ui.PANEL:Lerp(C(60, 140, 80), 0.35) else Ui.PANEL
-		end
-	end
-end
-
-handle.onOpen = function()
-	refresh()
-end
-State.observe(function()
-	refresh()
 end)
 
 return GachaController

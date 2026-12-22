@@ -118,11 +118,14 @@ Economy.GRAND_PRIX = {
 
 -- Gacha des pilotes (PilotConfig) : prix des œufs, chance de chaque rareté (en %, partagée entre les
 -- pilotes de cette rareté dans l'œuf), bonus de revenu (%) d'un pilote équipé × multiplicateur de l'œuf.
+-- SELL : prix de vente d'un pilote, en part du prix de son œuf. En moyenne un œuf revendu rend 27 % de son
+-- prix : ouvrir pour revendre fait toujours perdre de l'argent (vérifié au démarrage par PilotConfig).
 Economy.GACHA = {
 	PRICES = { bronze = 50000, silver = 50000000, gold = 100000000000 },
 	ODDS = { Common = 55, Uncommon = 28, Rare = 11, Epic = 4.5, Legendary = 1.2, Mythic = 0.25, Secret = 0.05 },
 	BONUS = { Common = 5, Uncommon = 10, Rare = 20, Epic = 40, Legendary = 80, Mythic = 150, Secret = 300 },
 	EGG_MULT = { bronze = 1, silver = 2.5, gold = 6 },
+	SELL = { Common = 0.1, Uncommon = 0.2, Rare = 0.4, Epic = 0.8, Legendary = 3, Mythic = 10, Secret = 30 },
 	CREW = 3, -- pilotes équipés au maximum (un par marche du podium)
 }
 

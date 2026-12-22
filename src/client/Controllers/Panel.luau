@@ -1,6 +1,7 @@
 --!strict
 -- Panneaux de l'étape 6 (index, quêtes, classements) : un bouton dans la 2e colonne à gauche, un panneau centré
--- avec titre et bouton X, petite animation d'ouverture. Un seul de ces panneaux ouvert à la fois.
+-- avec titre et bouton X, petite animation d'ouverture. Un seul de ces panneaux ouvert à la fois. Un panneau
+-- trop grand pour l'écran (téléphone) rétrécit. Active : un clic dans la fenêtre ne touche pas ce qui est dessous.
 
 local TweenService = game:GetService("TweenService")
 
@@ -30,7 +31,7 @@ local all: { Handle } = {}
 function Panel.create(name: string, title: string, buttonText: string, color: Color3, size: Vector2, order: number, icon: string?): Handle
 	local button = MenuDock.tile(name .. "Button", buttonText, icon or "⭐", color, order)
 	-- Fenêtre façon kit UIverse : bandeau coloré à picots (icône, titre ombré, X rouge), corps sombre à picots
-	local panel: Frame = Ui.new("Frame", { Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(size.X, size.Y), BackgroundColor3 = Color3.fromRGB(50, 50, 65), BorderSizePixel = 0, Visible = false, ZIndex = 40, Parent = gui }, {
+	local panel: Frame = Ui.new("Frame", { Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(size.X, size.Y), BackgroundColor3 = Color3.fromRGB(50, 50, 65), BorderSizePixel = 0, Active = true, Visible = false, ZIndex = 40, Parent = gui }, {
 		Ui.corner(12),
 		Ui.new("UIStroke", { Name = "EdgeStroke", Color = Color3.fromRGB(82, 82, 107), Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
 	})
@@ -46,6 +47,21 @@ function Panel.create(name: string, title: string, buttonText: string, color: Co
 	Ui.brick(close, Color3.fromRGB(230, 40, 60), 4, 6)
 	Ui.heavy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -2), Size = UDim2.fromScale(0.6, 0.6), Text = "X", ZIndex = 46, Parent = close }, 2.5)
 	local body = Ui.new("Frame", { Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 64), Size = UDim2.new(1, -32, 1, -80), ZIndex = 41, Parent = panel }) :: Frame
+
+	-- place disponible à l'échelle de l'interface ; 0,96 : le panneau est centré à 52 % de la hauteur
+	local fit: UIScale = Ui.new("UIScale", { Parent = panel })
+	local function fitScale(): number
+		local global = gui:FindFirstChildOfClass("UIScale")
+		local screen = gui.AbsoluteSize / (if global then global.Scale else 1)
+		return math.min(1, (screen.X - 20) / size.X, (screen.Y * 0.96 - 8) / size.Y)
+	end
+	local function refit()
+		fit.Scale = fitScale()
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		task.defer(refit) -- après l'échelle globale (UIController)
+	end)
+	refit()
 
 	local handle: Handle
 	local function setOpen(open: boolean)
@@ -64,13 +80,9 @@ function Panel.create(name: string, title: string, buttonText: string, color: Co
 			if handle.onOpen then
 				handle.onOpen()
 			end
-			local s = Instance.new("UIScale")
-			s.Scale = 0.85
-			s.Parent = panel
-			TweenService:Create(s, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-			task.delay(0.3, function()
-				s:Destroy()
-			end)
+			local full = fitScale()
+			fit.Scale = full * 0.85
+			TweenService:Create(fit, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = full }):Play()
 		end
 	end
 	handle = {

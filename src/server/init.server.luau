@@ -88,6 +88,7 @@ local function sendState(player: Player)
 		baseSlots = GarageService.slots(profile),
 		baseLevel = profile.baseLevel,
 		pilots = profile.pilots,
+		pilotLocks = profile.pilotLocks,
 		crew = profile.crew,
 	})
 end

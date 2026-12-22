@@ -18,6 +18,7 @@ export type Pilot = {
 	accent: Color3,
 	scale: number?,
 	bonus: number, -- % de revenu en plus quand il est équipé (rempli plus bas)
+	value: number, -- prix de vente (rempli plus bas)
 }
 
 local Economy = require(script.Parent.EconomyConfig)
@@ -100,8 +101,17 @@ for _, p in PilotConfig.list do
 	assert(PilotConfig.BONUS[p.rarity], "PilotConfig : rareté inconnue " .. p.rarity)
 	assert(not PilotConfig.byId[p.id], "PilotConfig : id en double " .. p.id)
 	p.bonus = PilotConfig.BONUS[p.rarity] * G.EGG_MULT[egg.id]
+	p.value = math.floor(egg.price * G.SELL[p.rarity] + 0.5)
 	PilotConfig.byId[p.id] = p
 	table.insert(PilotConfig.byEgg[p.egg], p)
+end
+
+do -- ouvrir un œuf pour revendre le pilote ne doit jamais rapporter
+	local back = 0
+	for rarity, odds in G.ODDS do
+		back += odds / 100 * G.SELL[rarity]
+	end
+	assert(back < 1, "EconomyConfig.GACHA.SELL : la revente rapporte plus que le prix de l'œuf")
 end
 
 -- Chance (en %) d'un pilote précis dans son œuf
@@ -130,6 +140,26 @@ function PilotConfig.roll(eggId: string, r: number): Pilot
 		end
 	end
 	return pool[1]
+end
+
+-- Du plus gros bonus au plus petit (même ordre partout : podium, équipe, « meilleurs », menu)
+function PilotConfig.stronger(a: string, b: string): boolean
+	local pa, pb = PilotConfig.byId[a], PilotConfig.byId[b]
+	if pa.bonus ~= pb.bonus then
+		return pa.bonus > pb.bonus
+	end
+	return a < b
+end
+
+-- Le pilote le plus faible d'une équipe : c'est lui qui laisse sa place quand elle est complète
+function PilotConfig.weakest(crew: { string }): string?
+	local out: string? = nil
+	for _, id in crew do
+		if not out or PilotConfig.stronger(out, id) then
+			out = id
+		end
+	end
+	return out
 end
 
 -- Multiplicateur de revenu des pilotes équipés (1 + somme des bonus)

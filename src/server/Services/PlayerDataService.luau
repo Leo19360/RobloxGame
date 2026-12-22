@@ -58,7 +58,8 @@ export type Profile = {
 	gp: { races: number, wins: number, podiums: number, points: number }, -- Grand Prix (RaceService)
 	autoPlace: boolean, -- une nouvelle voiture prend la place de la moins chère de la base si elle vaut plus (GarageService)
 	garageReady: boolean, -- faux tant que les voitures n'ont pas été réparties entre base et garage (anciens profils)
-	pilots: { [string]: number }, -- pilotes obtenus au gacha (id -> nombre d'exemplaires) (GachaService)
+	pilots: { [string]: number }, -- pilotes découverts (id -> exemplaires possédés, 0 = tous vendus) (GachaService)
+	pilotLocks: { [string]: boolean }, -- pilotes verrouillés : invendables
 	crew: { string }, -- pilotes équipés (3 au plus), sur le podium de la base, bonus de revenu
 	eggs: number, -- œufs ouverts
 }
@@ -107,6 +108,7 @@ local function defaultProfile(): Profile
 		autoPlace = true,
 		garageReady = false,
 		pilots = {},
+		pilotLocks = {},
 		crew = {},
 		eggs = 0,
 	}
@@ -216,14 +218,21 @@ local function reconcile(data: any): Profile
 	-- Pilotes : ids connus seulement ; l'équipe ne garde que des pilotes possédés, sans doublon
 	local pilots = {}
 	for id, n in data.pilots do
-		if type(id) == "string" and PilotConfig.byId[id] and type(n) == "number" and n >= 1 then
+		if type(id) == "string" and PilotConfig.byId[id] and type(n) == "number" and n >= 0 then
 			pilots[id] = math.floor(math.min(n, 1e6))
 		end
 	end
 	data.pilots = pilots
+	local locks = {}
+	for id, on in data.pilotLocks do
+		if on == true and pilots[id] then
+			locks[id] = true
+		end
+	end
+	data.pilotLocks = locks
 	local crew, seen = {}, {}
 	for _, id in data.crew do
-		if type(id) == "string" and pilots[id] and not seen[id] and #crew < PilotConfig.MAX_EQUIPPED then
+		if type(id) == "string" and (pilots[id] or 0) > 0 and not seen[id] and #crew < PilotConfig.MAX_EQUIPPED then
 			seen[id] = true
 			table.insert(crew, id)
 		end

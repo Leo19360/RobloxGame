@@ -37,49 +37,10 @@ local W, H = 940, 560
 
 local handle = Panel.create("Garage", "MES VOITURES", "Voitures", TEAL, Vector2.new(W, H), 4, "🚗")
 local body = handle.body
-local panel = handle.panel
-
--- le panneau rétrécit pour tenir dans l'écran
-local fit = Ui.new("UIScale", { Parent = panel }) :: UIScale
-local function refit()
-	local cam = workspace.CurrentCamera
-	local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
-	local gui = panel.Parent
-	local global = gui and gui:FindFirstChildOfClass("UIScale")
-	local s = if global then global.Scale else 1
-	fit.Scale = math.min(1, (vp.X / s - 20) / W, (vp.Y / s - 20) / H)
-end
-refit()
-if workspace.CurrentCamera then
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(refit)
-end
 
 local function send(action: string, arg: any?)
 	Sfx.play("click")
 	Remotes.Garage:FireServer(action, arg)
-end
-
--- bouton qui demande un 2e clic avant d'agir
-local function confirmButton(props: { [string]: any }, getText: () -> string, onConfirm: () -> ()): TextButton
-	local armed = false
-	local b: TextButton
-	b = Ui.button(props, function()
-		if not armed then
-			armed = true
-			b.Text = "SÛR ? RECLIQUE"
-			task.delay(2.5, function()
-				if armed then
-					armed = false
-					b.Text = getText()
-				end
-			end)
-			return
-		end
-		armed = false
-		b.Text = getText()
-		onConfirm()
-	end)
-	return b
 end
 
 ------------------------------------------------------------------ barre du haut : filtres et tri
@@ -140,10 +101,7 @@ local lockButton = Ui.button({ Name = "Lock", Position = UDim2.new(0, 10, 1, -10
 		send("lock", selected)
 	end
 end)
-local sellText = "VENDRE"
-local sellButton = confirmButton({ Name = "Sell", Position = UDim2.new(0, 10, 1, -54), Size = UDim2.new(1, -20, 0, 40), Text = "", BackgroundColor3 = ORANGE, ZIndex = 44, Parent = detail }, function()
-	return sellText
-end, function()
+local sell = Ui.confirmButton({ Name = "Sell", Position = UDim2.new(0, 10, 1, -54), Size = UDim2.new(1, -20, 0, 40), Text = "", BackgroundColor3 = ORANGE, ZIndex = 44, Parent = detail }, function()
 	if selected then
 		send("sell", selected)
 	end
@@ -155,10 +113,7 @@ Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding 
 Ui.button({ Name = "Best", LayoutOrder = 1, Size = UDim2.fromOffset(196, 42), Text = "⭐ MEILLEURES SUR LA BASE", BackgroundColor3 = TEAL, ZIndex = 43, Parent = bottom }, function()
 	send("best")
 end)
-local garageSellText = "VENDRE LE GARAGE"
-local sellGarageButton = confirmButton({ Name = "SellGarage", LayoutOrder = 2, Size = UDim2.fromOffset(220, 42), Text = garageSellText, BackgroundColor3 = RED, ZIndex = 43, Parent = bottom }, function()
-	return garageSellText
-end, function()
+local sellGarage = Ui.confirmButton({ Name = "SellGarage", LayoutOrder = 2, Size = UDim2.fromOffset(220, 42), Text = "VENDRE LE GARAGE", BackgroundColor3 = RED, ZIndex = 43, Parent = bottom }, function()
 	send("sellGarage")
 end)
 local autoButton = Ui.button({ Name = "Auto", LayoutOrder = 3, Size = UDim2.fromOffset(226, 42), Text = "", BackgroundColor3 = GREEN, ZIndex = 43, Parent = bottom }, function()
@@ -230,7 +185,7 @@ local function renderDetail(owned: any?)
 		dName.Text = "Choisis une voiture"
 		dRarity.Text = ""
 		dInfo.Text = "Seules les voitures sur ta base rapportent de l'argent. Clique sur une voiture pour la poser, la ranger, la verrouiller ou la vendre."
-		placeButton.Visible, lockButton.Visible, sellButton.Visible = false, false, false
+		placeButton.Visible, lockButton.Visible, sell.button.Visible = false, false, false
 		return
 	end
 	local car = CarConfig.byId[owned.carId]
@@ -241,14 +196,12 @@ local function renderDetail(owned: any?)
 	dRarity.Text = rarity.name .. "  ·  " .. (if car.zone > 0 and zone then "zone " .. car.zone .. " " .. zone.name else "hors collection")
 	dRarity.TextColor3 = rarity.color
 	dInfo.Text = string.format("Revenu : +%s $/s\nVitesse : %d km/h\nVente : %s\nObtenue %s", Ui.formatRate(car.income), CarSpeed.kmh(car.id), money(car.value), ago(owned.t))
-	placeButton.Visible, lockButton.Visible, sellButton.Visible = true, true, true
+	placeButton.Visible, lockButton.Visible, sell.button.Visible = true, true, true
 	placeButton.Text = if owned.b then "RANGER AU GARAGE" else "METTRE SUR LA BASE"
 	placeButton.BackgroundColor3 = if owned.b then DARKGREY else GREEN
 	lockButton.Text = if owned.l then "🔓 DÉVERROUILLER" else "🔒 VERROUILLER"
-	sellText = if owned.l then "VERROUILLÉE" else "VENDRE " .. money(car.value)
-	sellButton.Text = sellText
-	sellButton.BackgroundColor3 = if owned.l then DARKGREY else ORANGE
-	sellButton.Active = not owned.l
+	sell.set(if owned.l then "VERROUILLÉE" else "VENDRE " .. money(car.value), tostring(owned.uid), not owned.l)
+	sell.button.BackgroundColor3 = if owned.l then DARKGREY else ORANGE
 end
 
 render = function()
@@ -283,8 +236,8 @@ render = function()
 	baseButton.Text = if nextBase then string.format("⬆ BASE NIVEAU %d\n%d PLACES · %s", nextBase.level, nextBase.slots, money(nextBase.cost)) else "BASE AU NIVEAU MAXIMUM"
 	baseButton.BackgroundColor3 = if canPay then GOLD else DARKGREY
 	baseButton.TextColor3 = if canPay then Color3.fromRGB(48, 34, 8) else Color3.new(1, 1, 1)
-	garageSellText = if garageCount > 0 then string.format("VENDRE LE GARAGE\n%d · %s", garageCount, money(garageValue)) else "VENDRE LE GARAGE"
-	sellGarageButton.Text = garageSellText
+	local garageText = if garageCount > 0 then string.format("VENDRE LE GARAGE\n%d · %s", garageCount, money(garageValue)) else "VENDRE LE GARAGE"
+	sellGarage.set(garageText, garageText)
 	autoButton.Text = if data and data.autoPlace then "NOUVELLES MEILLEURES → BASE : OUI" else "NOUVELLES MEILLEURES → BASE : NON"
 	autoButton.BackgroundColor3 = if data and data.autoPlace then GREEN else DARKGREY
 
@@ -351,7 +304,6 @@ render = function()
 end
 
 handle.onOpen = function()
-	refit()
 	lastSig = ""
 	render()
 end

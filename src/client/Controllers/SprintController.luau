@@ -39,8 +39,9 @@ toggle.Pressed:Connect(function()
 	toggled = not toggled
 end)
 
--- Bouton tactile, à gauche du bouton de saut, seulement sur écran tactile
-local gui: ScreenGui = Ui.new("ScreenGui", { Name = "SprintHud", ResetOnSpawn = false, DisplayOrder = 5, Parent = player:WaitForChild("PlayerGui") })
+-- Bouton tactile, à gauche du bouton de saut, seulement sur écran tactile. DisplayOrder -1 : sous les
+-- fenêtres des menus (MainHUD), dont il cachait les boutons.
+local gui: ScreenGui = Ui.new("ScreenGui", { Name = "SprintHud", ResetOnSpawn = false, DisplayOrder = -1, Parent = player:WaitForChild("PlayerGui") })
 local button: TextButton = Ui.button({
 	Name = "Courir",
 	Text = "Courir",

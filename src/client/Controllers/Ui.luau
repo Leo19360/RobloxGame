@@ -87,6 +87,50 @@ function Ui.button(props: { [string]: any }, onClick: () -> ()): TextButton
 	return b
 end
 
+-- Bouton qui demande un 2e clic avant d'agir (vente). set(texte, clé, actif) à chaque rendu : si la clé change
+-- entre les deux clics (autre voiture choisie, autre somme), il faut confirmer de nouveau.
+export type Confirm = { button: TextButton, set: (text: string, key: string, enabled: boolean?) -> () }
+function Ui.confirmButton(props: { [string]: any }, onConfirm: () -> ()): Confirm
+	local label, key, enabled = props.Text or "", "", true
+	local armed: string? = nil
+	local token = 0
+	local button: TextButton
+	local function show()
+		button.Text = if armed then "SÛR ? RECLIQUE" else label
+	end
+	button = Ui.button(props, function()
+		if not enabled then
+			return
+		end
+		token += 1
+		if armed then
+			armed = nil
+			show()
+			onConfirm()
+			return
+		end
+		armed = key
+		show()
+		local mine = token
+		task.delay(2.5, function()
+			if token == mine then
+				armed = nil
+				show()
+			end
+		end)
+	end)
+	return {
+		button = button,
+		set = function(text: string, newKey: string, on: boolean?)
+			label, key, enabled = text, newKey, on ~= false
+			if armed and (armed ~= key or not enabled) then
+				armed = nil
+			end
+			show()
+		end,
+	}
+end
+
 ------------------------------------------------------------------ style « briques » (kit UIverse)
 -- Bouton en brique : fond coloré à picots, dégradé clair -> couleur, liseré blanc intérieur,
 -- reflets en biais, lèvre sombre en bas et gros contour noir.

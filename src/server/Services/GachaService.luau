@@ -1,10 +1,14 @@
 --!strict
 -- Gacha des pilotes côté serveur. Le client demande, le serveur décide :
 --   socle d'œuf du podium (ProximityPrompt « Ouvrir ») ou Remotes.Gacha:FireServer("open", eggId)
---   Remotes.Pilots:FireServer("equip" | "unequip", pilotId)
+--   Remotes.Pilots:FireServer(action, pilotId?) :
+--     "equip" (équipe complète : prend la place du plus faible) | "unequip" | "lock" | "sell" (un exemplaire)
+--     "best" (les 3 plus forts) | "clear" (équipe vide) | "sellDoubles" (garde un exemplaire de chacun)
 -- Ouvrir : œuf connu, argent suffisant, 1 ouverture par OPEN_INTERVAL s ; tirage PilotConfig.roll avec un
 -- Random du serveur, pilote ajouté au profil (doubles comptés), équipé tout seul s'il reste une place.
--- Le client reçoit Remotes.Gacha:FireClient(player, { egg, pilot, count, equipped }) et joue l'ouverture.
+-- Vente : argent du profil + pilote.value. Un pilote verrouillé, ou le dernier exemplaire d'un pilote équipé,
+-- ne se vend pas. Un pilote vendu reste découvert (0 exemplaire dans le profil).
+-- Le client reçoit Remotes.Gacha:FireClient(player, { egg, pilot, count, isNew, equipped }) et joue l'ouverture.
 -- Les pilotes équipés montent sur les marches du podium de la base du joueur (dossier Pilots) et
 -- augmentent son revenu (BaseService.incomeOf × PilotConfig.multiplier).
 
@@ -12,6 +16,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Format = require(Shared.Format)
 local Remotes = require(Shared.Remotes)
 local PilotConfig = require(Shared.Config.PilotConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
@@ -52,13 +57,7 @@ function GachaService.showCrew(player: Player)
 	end
 	folder:ClearAllChildren()
 	local sorted = table.clone(profile.crew)
-	table.sort(sorted, function(a, b)
-		local pa, pb = PilotConfig.byId[a], PilotConfig.byId[b]
-		if pa.bonus ~= pb.bonus then
-			return pa.bonus > pb.bonus
-		end
-		return a < b
-	end)
+	table.sort(sorted, PilotConfig.stronger)
 	local pivot = base:GetAttribute("Pivot") :: CFrame
 	for i, id in sorted do
 		local at = WorldLayout.GACHA_STEPS[i]
@@ -73,8 +72,8 @@ function GachaService.showCrew(player: Player)
 	end
 end
 
--- Renvoie (ok, raison, pilote?, exemplaires?)
-function GachaService.open(player: Player, eggId: string): (boolean, string, PilotConfig.Pilot?, number?)
+-- Renvoie (ok, raison, pilote?, exemplaires?, découvert à l'instant ?)
+function GachaService.open(player: Player, eggId: string): (boolean, string, PilotConfig.Pilot?, number?, boolean?)
 	local profile = PlayerDataService.get(player)
 	local egg = PilotConfig.eggById[eggId]
 	if not profile or not egg then
@@ -85,52 +84,124 @@ function GachaService.open(player: Player, eggId: string): (boolean, string, Pil
 	end
 	profile.money -= egg.price
 	local pilot = PilotConfig.roll(egg.id, rng:NextNumber())
+	local isNew = profile.pilots[pilot.id] == nil
 	profile.pilots[pilot.id] = (profile.pilots[pilot.id] or 0) + 1
 	profile.eggs += 1
 	if #profile.crew < PilotConfig.MAX_EQUIPPED and not table.find(profile.crew, pilot.id) then
 		table.insert(profile.crew, pilot.id)
 	end
 	PlayerDataService.changed(player)
-	return true, "ok", pilot, profile.pilots[pilot.id]
+	return true, "ok", pilot, profile.pilots[pilot.id], isNew
 end
 
-function GachaService.equip(player: Player, pilotId: string): (boolean, string)
-	local profile = PlayerDataService.get(player)
-	if not profile or not PilotConfig.byId[pilotId] then
-		return false, "invalid"
-	end
-	if not profile.pilots[pilotId] then
-		return false, "notOwned"
-	end
-	if table.find(profile.crew, pilotId) then
-		return false, "equipped"
-	end
-	if #profile.crew >= PilotConfig.MAX_EQUIPPED then
-		return false, "full"
-	end
-	table.insert(profile.crew, pilotId)
-	PlayerDataService.changed(player)
-	return true, "ok"
+-- Actions du menu Pilotes : renvoient (fait, message?, couleur?). Le serveur vérifie tout.
+type Profile = PlayerDataService.Profile
+local ORANGE = Color3.fromRGB(255, 200, 80)
+local GREEN = Color3.fromRGB(120, 230, 140)
+
+local function owns(profile: Profile, id: string): boolean
+	return (profile.pilots[id] or 0) > 0
 end
 
-function GachaService.unequip(player: Player, pilotId: string): (boolean, string)
-	local profile = PlayerDataService.get(player)
-	if not profile then
-		return false, "invalid"
-	end
-	local i = table.find(profile.crew, pilotId)
-	if not i then
-		return false, "notEquipped"
-	end
-	table.remove(profile.crew, i)
-	PlayerDataService.changed(player)
-	return true, "ok"
+local function sell(profile: Profile, id: string, n: number): number
+	local gain = PilotConfig.byId[id].value * n
+	profile.pilots[id] -= n
+	profile.money += gain
+	return gain
 end
+
+-- actions sur un pilote précis
+local onPilot: { [string]: (Profile, PilotConfig.Pilot) -> (boolean, string?, Color3?) } = {
+	equip = function(profile, pilot)
+		if not owns(profile, pilot.id) then
+			return false, "Tu n'as pas ce pilote.", RED
+		end
+		if table.find(profile.crew, pilot.id) then
+			return false
+		end
+		local text = pilot.name .. " rejoint ton équipe : " .. bonusText(pilot)
+		if #profile.crew >= PilotConfig.MAX_EQUIPPED then
+			local out = PilotConfig.weakest(profile.crew) :: string
+			table.remove(profile.crew, table.find(profile.crew, out) :: number)
+			text = pilot.name .. " prend la place de " .. PilotConfig.byId[out].name .. " : " .. bonusText(pilot)
+		end
+		table.insert(profile.crew, pilot.id)
+		return true, text, RarityConfig.byId[pilot.rarity].color
+	end,
+	unequip = function(profile, pilot)
+		local i = table.find(profile.crew, pilot.id)
+		if not i then
+			return false
+		end
+		table.remove(profile.crew, i)
+		return true
+	end,
+	lock = function(profile, pilot)
+		if not owns(profile, pilot.id) then
+			return false
+		end
+		profile.pilotLocks[pilot.id] = if profile.pilotLocks[pilot.id] then nil else true
+		return true
+	end,
+	sell = function(profile, pilot)
+		if not owns(profile, pilot.id) then
+			return false, "Tu n'as pas ce pilote.", RED
+		end
+		if profile.pilotLocks[pilot.id] then
+			return false, "Ce pilote est verrouillé : déverrouille-le pour le vendre", ORANGE
+		end
+		if profile.pilots[pilot.id] == 1 and table.find(profile.crew, pilot.id) then
+			return false, "Ce pilote est dans ton équipe : retire-le pour le vendre", ORANGE
+		end
+		local gain = sell(profile, pilot.id, 1)
+		return true, string.format("%s vendu : +%s", pilot.name, Format.money(gain)), RarityConfig.byId[pilot.rarity].color
+	end,
+}
+
+-- actions sur toute l'équipe ou toute la collection
+local onAll: { [string]: (Profile) -> (boolean, string?, Color3?) } = {
+	best = function(profile)
+		local ids = {}
+		for id, n in profile.pilots do
+			if n > 0 then
+				table.insert(ids, id)
+			end
+		end
+		if #ids == 0 then
+			return false, "Ouvre d'abord un œuf pour avoir un pilote", ORANGE
+		end
+		table.sort(ids, PilotConfig.stronger)
+		local crew = {}
+		for i = 1, math.min(#ids, PilotConfig.MAX_EQUIPPED) do
+			crew[i] = ids[i]
+		end
+		profile.crew = crew
+		return true, "Tes meilleurs pilotes sont équipés", GREEN
+	end,
+	clear = function(profile)
+		if #profile.crew == 0 then
+			return false
+		end
+		profile.crew = {}
+		return true, "Ton équipe est vide : tes voitures n'ont plus de bonus", ORANGE
+	end,
+	sellDoubles = function(profile)
+		local total, count = 0, 0
+		for id, n in profile.pilots do
+			if n > 1 and not profile.pilotLocks[id] then
+				total += sell(profile, id, n - 1)
+				count += n - 1
+			end
+		end
+		if count == 0 then
+			return false, "Aucun double à vendre (les pilotes verrouillés sont gardés)", ORANGE
+		end
+		return true, string.format("%d double%s vendu%s : +%s", count, if count > 1 then "s" else "", if count > 1 then "s" else "", Format.money(total)), GREEN
+	end,
+}
 
 local MESSAGES = {
 	money = "Pas assez d'argent pour cet œuf.",
-	notOwned = "Tu n'as pas encore ce pilote.",
-	full = "Ton équipe est complète (3 pilotes) : retire un pilote d'abord.",
 }
 
 local function requestOpen(player: Player, eggId: string)
@@ -139,7 +210,7 @@ local function requestOpen(player: Player, eggId: string)
 		return
 	end
 	lastOpen[player] = now
-	local ok, reason, pilot, count = GachaService.open(player, eggId)
+	local ok, reason, pilot, count, isNew = GachaService.open(player, eggId)
 	if not ok or not pilot then
 		if MESSAGES[reason] then
 			notify(player, MESSAGES[reason], RED)
@@ -151,6 +222,7 @@ local function requestOpen(player: Player, eggId: string)
 		egg = eggId,
 		pilot = pilot.id,
 		count = count,
+		isNew = isNew,
 		equipped = profile ~= nil and table.find(profile.crew, pilot.id) ~= nil,
 	})
 	GachaService.showCrew(player)
@@ -184,7 +256,11 @@ function GachaService.init(bases: { Model })
 		end
 	end)
 	Remotes.Pilots.OnServerEvent:Connect(function(player: Player, action: any, pilotId: any)
-		if type(pilotId) ~= "string" or #pilotId > 32 or not PilotConfig.byId[pilotId] then
+		local one = type(action) == "string" and onPilot[action]
+		local all = type(action) == "string" and onAll[action]
+		local pilot = if type(pilotId) == "string" then PilotConfig.byId[pilotId] else nil
+		local profile = PlayerDataService.get(player)
+		if not profile or not (all or (one and pilot)) then
 			return
 		end
 		local now = os.clock()
@@ -192,22 +268,21 @@ function GachaService.init(bases: { Model })
 			return
 		end
 		lastEquip[player] = now
-		local ok, reason
-		if action == "equip" then
-			ok, reason = GachaService.equip(player, pilotId)
-		elseif action == "unequip" then
-			ok, reason = GachaService.unequip(player, pilotId)
-		else
-			return
+		local before = table.concat(profile.crew, ",")
+		local ok, text, color
+		if all then
+			ok, text, color = all(profile)
+		elseif one and pilot then
+			ok, text, color = one(profile, pilot)
 		end
 		if ok then
-			GachaService.showCrew(player)
-			local pilot = PilotConfig.byId[pilotId]
-			if action == "equip" then
-				notify(player, pilot.name .. " rejoint ton équipe : " .. bonusText(pilot), RarityConfig.byId[pilot.rarity].color)
+			PlayerDataService.changed(player)
+			if table.concat(profile.crew, ",") ~= before then
+				GachaService.showCrew(player)
 			end
-		elseif MESSAGES[reason] then
-			notify(player, MESSAGES[reason], RED)
+		end
+		if text then
+			notify(player, text, color)
 		end
 	end)
 end
