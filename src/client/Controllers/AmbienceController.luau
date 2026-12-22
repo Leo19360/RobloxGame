@@ -18,6 +18,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Ambience = require(Shared.Config.Ambience)
 local WorldLayout = require(Shared.WorldLayout)
+local Format = require(Shared.Format)
 
 local Ui = require(script.Parent.Ui)
 
@@ -286,7 +287,16 @@ RunService.Heartbeat:Connect(function(dt)
 		if root and root:IsA("BasePart") then
 			local area = Ambience.areaAt(root.Position)
 			currentArea = area
-			if area.id == "bases" then
+			local zone = if root.Position.Z < WorldLayout.ALLEY_START_Z then Ambience.alleyZoneAt(root.Position.Z) else nil
+			if zone then
+				local key = "zone" .. zone.index
+				if key ~= areaKey then
+					areaKey = key
+					if not cinematic then
+						AmbienceController.showBanner(Format.upper(zone.name), "Zone " .. zone.index, zone.color)
+					end
+				end
+			elseif area.id == "bases" then
 				local t, s, index = baseBanner(root.Position)
 				local key = "bases" .. index
 				if key ~= areaKey then

@@ -13,6 +13,7 @@
 --      l'arc, il file plus loin (GameConfig.BOOST). Le serveur juge le timing et le bonus.
 -- Le client n'envoie jamais de résultat : seulement « j'ai cliqué à tel instant » et ses choix.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -424,8 +425,70 @@ local function release(player: Player, state: State, clickTime: number)
 	Remotes.HookFx:FireAllClients({ phase = "boost", owner = player.UserId, quality = tier.id, from = here, to = to, duration = extra, startedAt = now })
 end
 
+------------------------------------------------------------------ chargement de la zone visée
+-- Avec le streaming, un client ne reçoit que ce qui entoure son personnage. Or le crochet part jusqu'à
+-- 1 380 studs du lanceur : les zones 7 et 8 (et bien plus sur un téléphone) étaient vides à l'arrivée. Dès que le
+-- joueur est sur la plateforme, et jusqu'à la fin du lancer, la zone qu'il vise est chargée en plus du reste.
+local FOCUS_KEEP = 6 -- secondes gardées après avoir quitté la plateforme
+type Focus = { part: Part, zone: number, untilAt: number }
+local focuses: { [Player]: Focus } = {}
+
+local function dropFocus(player: Player)
+	local f = focuses[player]
+	if f then
+		focuses[player] = nil
+		if player.Parent then
+			player:RemoveReplicationFocus(f.part)
+		end
+		f.part:Destroy()
+	end
+end
+
+local function updateFocus(player: Player, now: number)
+	local profile = PlayerDataService.get(player)
+	local root = rootOf(player)
+	local f = focuses[player]
+	if profile and ((root and WorldLayout.inLaunchZone(root.Position)) or not HookService.isIdle(player)) then
+		local index = ZoneConfig.unlockedFor(profile.force)
+		if not f then
+			local part = Instance.new("Part")
+			part.Name = "ThrowFocus"
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.Transparency = 1
+			part.Size = Vector3.one
+			f = { part = part, zone = 0, untilAt = 0 }
+		end
+		local focus = f :: Focus
+		if focus.zone ~= index then
+			focus.zone = index
+			local near, far = WorldLayout.zoneSpan(index)
+			focus.part.CFrame = CFrame.new(0, 5, (near + far) / 2)
+		end
+		focus.untilAt = now + FOCUS_KEEP
+		if not focuses[player] then
+			focus.part.Parent = workspace
+			focuses[player] = focus
+			player:AddReplicationFocus(focus.part)
+		end
+	elseif f and now > f.untilAt then
+		dropFocus(player)
+	end
+end
+
 ------------------------------------------------------------------ remotes
 function HookService.init()
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			local now = os.clock()
+			for _, player in Players:GetPlayers() do
+				updateFocus(player, now)
+			end
+		end
+	end)
 	Remotes.Launch.OnServerEvent:Connect(function(player, action, value)
 		local state = getState(player)
 		if action == "release" then
@@ -500,6 +563,7 @@ end
 
 -- Départ : une voiture en attente de choix est gardée automatiquement.
 function HookService.onLeave(player: Player)
+	dropFocus(player)
 	local state = states[player]
 	if not state then
 		return

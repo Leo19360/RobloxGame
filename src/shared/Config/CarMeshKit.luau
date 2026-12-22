@@ -390,6 +390,10 @@ return {
 		},
 		anim = {
 			spoiler1 = { kind = "spoiler", pivot = Vector3.new(0, 2.7, 6.054), axis = Vector3.new(-1, 0, 0), amp = 18 },
+			w1 = { kind = "wheel", pivot = Vector3.new(-2.675, 1.1, -4.488), axis = Vector3.new(-1, 0, 0), r = 1.1 },
+			w2 = { kind = "wheel", pivot = Vector3.new(2.675, 1.1, -4.488), axis = Vector3.new(-1, 0, 0), r = 1.1 },
+			w3 = { kind = "wheel", pivot = Vector3.new(-2.525, 1.25, 4.08), axis = Vector3.new(-1, 0, 0), r = 1.25 },
+			w4 = { kind = "wheel", pivot = Vector3.new(2.525, 1.25, 4.08), axis = Vector3.new(-1, 0, 0), r = 1.25 },
 		},
 	},
 	toxic_viper = {

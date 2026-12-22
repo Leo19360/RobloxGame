@@ -5,10 +5,11 @@
 -- Pour équilibrer : changer une valeur ici, puis relancer le simulateur
 -- (ServerStorage.DevTools.EconomySim, voir Obsidian « Économie ») et comparer aux cibles :
 --   zone 2 en ~5 min, zone 4 en ~30 min, zone 8 en plusieurs heures (joueur actif, sans renaissance).
--- Réglage du 22/12/2026, avec les places de la base limitées (Economy.BASE). Simulateur, joueur actif qui
--- partage son temps entre lancer et tir à la corde, médiane de 15 parties :
---   zone 2 6 min, zone 4 21 min, zone 5 35 min, zone 6 1 h, zone 7 2 h 45, zone 8 5 h 35 ;
---   base niveau 2 4 min, 3 10 min, 4 16 min, 5 28 min, 6 45 min, 7 1 h 25, 8 4 h.
+-- Réglage du 22/12/2026 (soir : bonus de clic et paliers 6 à 8 du tir à la corde renforcés). Simulateur, joueur
+-- qui passe la moitié de son temps à lancer et l'autre au tir à la corde, médiane de 9 parties :
+--   sans cliquer : zone 2 5 min, zone 4 20 min, zone 5 33 min, zone 6 1 h, zone 7 2 h 30, zone 8 4 h 30 ;
+--   70 % de clics justes : 4 min, 16 min, 26 min, 48 min, 2 h, 3 h 30 ;
+--   (avant ce réglage) base niveau 2 4 min, 3 10 min, 4 16 min, 5 28 min, 6 45 min, 7 1 h 25, 8 4 h.
 
 local Economy = {}
 
@@ -56,10 +57,11 @@ Economy.TRAINING = {
 	{ cost = 15000, gain = 8 },
 	{ cost = 250000, gain = 20 },
 	{ cost = 5000000, gain = 55 },
-	{ cost = 120000000, gain = 150 },
-	{ cost = 5000000000, gain = 400 },
-	{ cost = 300000000000, gain = 1000 },
+	{ cost = 120000000, gain = 180 },
+	{ cost = 5000000000, gain = 550 },
+	{ cost = 300000000000, gain = 1400 },
 }
+Economy.TAP_BONUS = 1.5 -- clic pile pendant la traction : Force de cette traction × 1,5 (sans clic : gain normal)
 Economy.PULLS = 8 -- tractions par passage de la voiture
 Economy.PULL_TIME = 1.25 -- secondes par traction
 Economy.RESET_TIME = 1.8 -- secondes pour que la voiture revienne au départ

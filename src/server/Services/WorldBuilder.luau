@@ -1327,8 +1327,8 @@ local function tugStation(static: Instance, cf: CFrame, color: Color3)
 	end
 	line("Title", "TIR À LA CORDE", 0.04, 0.2, color:Lerp(C(255, 255, 255), 0.45))
 	line("Level", "Niveau 1 · Dune Hopper", 0.28, 0.16, C(255, 255, 255))
-	line("Gain", "+1 Force par traction", 0.47, 0.14, C(140, 240, 150), Enum.Font.GothamBold)
-	line("Next", "Niveau suivant : Frost Rally (300 $)", 0.66, 0.12, C(255, 214, 110), Enum.Font.GothamBold)
+	line("Gain", string.format("+%d Force par traction", TrainingConfig.tier(1).gain), 0.47, 0.14, C(140, 240, 150), Enum.Font.GothamBold)
+	line("Next", string.format("Suivant : %s", TrainingConfig.tier(2).name), 0.66, 0.12, C(255, 214, 110), Enum.Font.GothamBold)
 	line("Owner", "", 0.82, 0.11, C(190, 194, 210), Enum.Font.GothamBold)
 	-- Décor : pneus, banc, seau de magnésie
 	Env.tires(f, cf * CFrame.new(-(T.LANE_W / 2 + 7), 0.3, T.PAD.Z - 2))

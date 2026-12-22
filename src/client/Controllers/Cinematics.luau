@@ -391,20 +391,21 @@ end)
 
 ------------------------------------------------------------------ 4. bannière de zone
 local bannerToken = 0
+local BANNER_Y = 0.3 -- (+ 62 px) : sous la distance et le nom de zone affichés pendant le vol
 function Cinematics.zoneBanner(index: number, name: string, color: Color3)
 	bannerToken += 1
 	local token = bannerToken
 	bannerLayer:ClearAllChildren()
-	local b = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(-0.5, 0.3), Size = UDim2.fromScale(0.56, 0.1), Rotation = -4, BackgroundColor3 = Ui.DARK, BackgroundTransparency = 0.1, BorderSizePixel = 0, Parent = bannerLayer }, { Ui.stroke(color, 3) })
+	local b = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(-0.5, 0, BANNER_Y, 62), Size = UDim2.fromScale(0.56, 0.1), Rotation = -4, BackgroundColor3 = Ui.DARK, BackgroundTransparency = 0.1, BorderSizePixel = 0, Parent = bannerLayer }, { Ui.stroke(color, 3) })
 	Ui.new("Frame", { Size = UDim2.fromScale(0.03, 1), BackgroundColor3 = color, BorderSizePixel = 0, Parent = b })
 	Ui.new("Frame", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromScale(0.03, 1), BackgroundColor3 = color, BorderSizePixel = 0, Parent = b })
 	Ui.heavy({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.06), Size = UDim2.fromScale(0.5, 0.3), Text = "ZONE " .. index, TextColor3 = color, Parent = b }, 2)
 	Ui.heavy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.94), Size = UDim2.fromScale(0.9, 0.56), Text = Format.upper(name), Parent = b }, 3)
-	tween(b, 0.35, { Position = UDim2.fromScale(0.5, 0.3) }, Enum.EasingStyle.Back)
+	tween(b, 0.35, { Position = UDim2.new(0.5, 0, BANNER_Y, 62) }, Enum.EasingStyle.Back)
 	play("whoosh", 1.2)
 	task.delay(1.25, function()
 		if token == bannerToken then
-			tween(b, 0.3, { Position = UDim2.fromScale(1.5, 0.3) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			tween(b, 0.3, { Position = UDim2.new(1.5, 0, BANNER_Y, 62) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 		end
 	end)
 	task.delay(1.6, function()

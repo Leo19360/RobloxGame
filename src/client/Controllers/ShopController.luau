@@ -37,7 +37,7 @@ local selected: HookConfig.Hook = HookConfig.byId[HookConfig.DEFAULT]
 local owned: { [string]: boolean } = { [HookConfig.DEFAULT] = true }
 local equipped: string = HookConfig.DEFAULT
 
--- Prévenu à chaque ouverture (une seule fenêtre à la fois : la Renaissance se ferme)
+-- Prévenu à chaque ouverture (une seule fenêtre à la fois : Panel ferme les autres menus)
 local opened = Instance.new("BindableEvent")
 Shop.opened = opened.Event
 

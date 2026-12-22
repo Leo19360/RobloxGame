@@ -29,7 +29,8 @@ local Sim = {}
 
 Sim.DECISION = 2.0
 Sim.HOOK_BUDGET = 0.5
-Sim.TRAIN_OR_THROW = 90
+Sim.TRAIN_SHARE = 0.5 -- part du temps passée au tir à la corde (le reste à lancer)
+Sim.TAP_HIT = 0.7 -- part des tractions où le joueur clique au bon moment (Economy.TAP_BONUS)
 local LUCK_CURVE = 0.5 -- comme Shared/Odds.luau
 
 local function deepCopy(t: any): any
@@ -115,7 +116,8 @@ function Sim.run(P: any, seed: number, horizon: number): Run
 		hooks[i] = P.HOOKS[h.id]
 	end
 	local t, money, force = 0, 0, 0
-	local tier, hook = 1, 1
+	local tier, hook, base = 1, 1, 1
+	local trained = 0
 	local cars: { number } = {}
 	local income = 0
 	local zoneAt, tierAt, hookAt = { 0 }, { 0 }, { 0 }
@@ -135,6 +137,13 @@ function Sim.run(P: any, seed: number, horizon: number): Run
 			tierAt[tier] = t
 			continue
 		end
+		-- places de la base : achetées dès que possible, comme le palier
+		local nextBase = P.BASE[base + 1]
+		if nextBase and #cars >= P.BASE[base].slots and money >= nextBase.cost then
+			money -= nextBase.cost
+			base += 1
+			continue
+		end
 		local nextHook = hooks[hook + 1]
 		if nextHook and money >= nextHook.price and (not nextTier or nextHook.price <= Sim.HOOK_BUDGET * nextTier.cost) then
 			money -= nextHook.price
@@ -144,16 +153,12 @@ function Sim.run(P: any, seed: number, horizon: number): Run
 		end
 		local z = unlocked(P, force)
 		local nextZone = P.ZONES[z + 1]
-		local train = false
-		if nextZone then
-			local rate = P.TRAINING[tier].gain * P.PULLS / cycle
-			local trainTime = (nextZone.force - force) / rate
-			train = not (nextTier and trainTime > Sim.TRAIN_OR_THROW and money < nextTier.cost)
-		end
+		local train = nextZone ~= nil and #cars > 0 and trained < t * Sim.TRAIN_SHARE
 		if train then
 			t += cycle
 			money += income * cycle
-			force += P.TRAINING[tier].gain * P.PULLS
+			trained += cycle
+			force += P.TRAINING[tier].gain * P.PULLS * (1 + (P.TAP_BONUS - 1) * Sim.TAP_HIT)
 		else
 			local key = z .. ":" .. hook
 			local list = cache[key]
@@ -173,7 +178,7 @@ function Sim.run(P: any, seed: number, horizon: number): Run
 			local dt = throwTime(z, car.rarity)
 			t += dt
 			money += income * dt
-			if #cars < P.CAR_LIMIT then
+			if #cars < P.BASE[base].slots then
 				table.insert(cars, car.income)
 				income += car.income
 				table.sort(cars)

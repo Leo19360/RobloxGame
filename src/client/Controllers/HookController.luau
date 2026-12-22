@@ -101,7 +101,7 @@ local function click()
 		release()
 		return
 	end
-	if phase ~= "idle" or not inLaunchZone() or player:GetAttribute("AutoLaunch") == true then
+	if phase ~= "idle" or UI.raceWatching or not inLaunchZone() or player:GetAttribute("AutoLaunch") == true then
 		return
 	end
 	-- Cinématique d'arrivée en cours : le clic la passe
@@ -203,9 +203,7 @@ RunService:BindToRenderStep("HookCinematic", Enum.RenderPriority.Camera.Value + 
 		end
 		s.prev = p
 		if zone and zone.index ~= s.zone then
-			if s.zone ~= nil then
-				Cinematics.zoneBanner(zone.index, zone.name, zone.color)
-			end
+			Cinematics.zoneBanner(zone.index, zone.name, zone.color)
 			s.zone = zone.index
 		end
 		camera.CFrame = camera.CFrame:Lerp(target, math.min(1, dt * 10))
@@ -359,6 +357,11 @@ local function locationText(r: BasePart): (string, Color3?)
 	local base = player:GetAttribute("BaseIndex") :: number?
 	if base and (p - WorldLayout.baseCFrame(base).Position).Magnitude < WorldLayout.BASE_SIZE * 0.6 then
 		return "Ta base", Color3.fromRGB(90, 200, 110)
+	end
+	-- sur la route : le nom de la zone où l'on marche
+	local zone = if p.Z < WorldLayout.ALLEY_START_Z then Ambience.alleyZoneAt(p.Z) else nil
+	if zone then
+		return string.format("Zone %d · %s", zone.index, zone.name), zone.color
 	end
 	local area = Ambience.areaAt(p)
 	if area.id == "sky" then

@@ -49,7 +49,7 @@ for i = 1, 3 do
 	local f = Ui.panel({ Position = UDim2.fromOffset(0, 224 + 62 * (i - 1)), Size = UDim2.new(1, 0, 0, 54), BackgroundColor3 = Ui.PANEL, ZIndex = 43, Parent = body })
 	local text = Ui.label({ Position = UDim2.fromOffset(12, 5), Size = UDim2.new(1, -190, 0, 22), Text = "", Font = Ui.BODY, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 44, Parent = f })
 	local reward = Ui.label({ Position = UDim2.fromOffset(12, 29), Size = UDim2.new(0.4, 0, 0, 18), Text = "", Font = Ui.BODY, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 44, Parent = f })
-	local bar = Ui.new("Frame", { Position = UDim2.new(0.42, 0, 0, 33), Size = UDim2.new(0.58, -190, 0, 12), BackgroundColor3 = Color3.fromRGB(45, 48, 62), ZIndex = 44, Parent = f }, { Ui.corner(6) })
+	local bar = Ui.new("Frame", { Position = UDim2.new(0.42, 0, 0, 33), Size = UDim2.new(0.58, -212, 0, 12), BackgroundColor3 = Color3.fromRGB(45, 48, 62), ZIndex = 44, Parent = f }, { Ui.corner(6) })
 	local fill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = GREEN, ZIndex = 45, Parent = bar }, { Ui.corner(6) })
 	local count = Ui.label({ AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -150, 0.5, 0), Size = UDim2.fromOffset(110, 20), Text = "", Font = Ui.BODY, TextColor3 = GREY, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 44, Parent = f })
 	local row: QuestRow

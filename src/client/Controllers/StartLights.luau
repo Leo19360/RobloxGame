@@ -82,7 +82,7 @@ end
 
 -- startCf : repère de la ligne de départ (regarde dans le sens de la course). Le panneau est accroché sous
 -- la poutre du portique, côté grille, et regarde les voitures.
-function StartLights.build(parent: Instance, startCf: CFrame, gui: ScreenGui): Lights
+function StartLights.build(parent: Instance, startCf: CFrame, gui: GuiObject): Lights
 	local model = Instance.new("Model")
 	model.Name = "StartLights"
 	local flat = CFrame.lookAt(startCf.Position, startCf.Position + Vector3.new(startCf.LookVector.X, 0, startCf.LookVector.Z))
@@ -125,7 +125,7 @@ function StartLights.build(parent: Instance, startCf: CFrame, gui: ScreenGui): L
 	model.Parent = parent
 
 	-- Barre de feux à l'écran (haut, centre) et décompte
-	local hud = Ui.new("Frame", { Name = "StartLightsHud", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 120), Size = UDim2.fromOffset(330, 74), BackgroundColor3 = DARK, BackgroundTransparency = 0.1, Visible = false, ZIndex = 50, Parent = gui }, { Ui.corner(18), Ui.stroke(C(255, 200, 40), 3) }) :: Frame
+	local hud = Ui.new("Frame", { Name = "StartLightsHud", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 164), Size = UDim2.fromOffset(330, 74), BackgroundColor3 = DARK, BackgroundTransparency = 0.1, Visible = false, ZIndex = 50, Parent = gui }, { Ui.corner(18), Ui.stroke(C(255, 200, 40), 3) }) :: Frame
 	local dots = {}
 	for k = 1, 5 do
 		local dot = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 37 + (k - 1) * 64, 0.5, 0), Size = UDim2.fromOffset(46, 46), BackgroundColor3 = OFF, ZIndex = 51, Parent = hud }, { Ui.corner(999) }) :: Frame
@@ -133,7 +133,7 @@ function StartLights.build(parent: Instance, startCf: CFrame, gui: ScreenGui): L
 		stroke.Parent = dot
 		dots[k] = dot
 	end
-	local count = Ui.heavy({ Name = "StartCount", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 202), Size = UDim2.fromOffset(500, 90), Text = "", Visible = false, ZIndex = 52, Parent = gui }, 4)
+	local count = Ui.heavy({ Name = "StartCount", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 246), Size = UDim2.fromOffset(500, 90), Text = "", Visible = false, ZIndex = 52, Parent = gui }, 4)
 	local flash = Ui.new("Frame", { Name = "StartFlash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = GREEN, BackgroundTransparency = 1, ZIndex = 49, Parent = gui }) :: Frame
 	Ui.new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.18, 0.85), NumberSequenceKeypoint.new(0.82, 0.85), NumberSequenceKeypoint.new(1, 0) }), Parent = flash })
 
@@ -194,7 +194,7 @@ function StartLights.update(l: Lights, race: any, now: number): boolean
 			play("whoosh", 0.8)
 			l.hud.Visible = true
 			l.hud.Position = UDim2.new(0.5, 0, 0, 40)
-			TweenService:Create(l.hud, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0, 120) }):Play()
+			TweenService:Create(l.hud, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0, 164) }):Play()
 			-- test des lampes : un clignotement
 			task.delay(appear * 0.55, function()
 				for _, col in l.columns do

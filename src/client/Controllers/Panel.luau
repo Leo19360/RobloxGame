@@ -1,8 +1,9 @@
 --!strict
--- Panneaux de l'étape 6 (index, quêtes, classements) : un bouton dans la 2e colonne à gauche, un panneau centré
+-- Panneaux de l'étape 6 (index, quêtes, classements, renaissance) : un bouton dans la 2e colonne à gauche, un panneau centré
 -- avec titre et bouton X, petite animation d'ouverture. Un seul de ces panneaux ouvert à la fois. Un panneau
 -- trop grand pour l'écran (téléphone) rétrécit. Active : un clic dans la fenêtre ne touche pas ce qui est dessous.
 
+local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 
 local Ui = require(script.Parent.Ui)
@@ -10,6 +11,7 @@ local HudIcons = require(game:GetService("ReplicatedStorage"):WaitForChild("Shar
 local UI = require(script.Parent.UIController)
 local Sfx = require(script.Parent.Sfx)
 local MenuDock = require(script.Parent.MenuDock)
+local Shop = require(script.Parent.ShopController)
 
 local gui = UI.gui :: ScreenGui
 
@@ -26,6 +28,37 @@ export type Handle = {
 }
 
 local all: { Handle } = {}
+
+-- Un menu est ouvert ou refermé. La liste des joueurs de Roblox (en haut à droite) est masquée tant qu'un
+-- menu est ouvert : sur téléphone elle prenait le toucher à la place de la croix.
+local changed = Instance.new("BindableEvent")
+Panel.changed = changed.Event -- (un menu est ouvert ?)
+local anyOpen = false
+function Panel.anyOpen(): boolean
+	return anyOpen
+end
+local function refreshOpen()
+	local now = Shop.isOpen()
+	for _, handle in all do
+		now = now or handle.isOpen()
+	end
+	if now == anyOpen then
+		return
+	end
+	anyOpen = now
+	pcall(function()
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, not now)
+	end)
+	changed:Fire(now)
+end
+Shop.panel:GetPropertyChangedSignal("Visible"):Connect(refreshOpen)
+
+-- La boutique du Mécano et ces panneaux ne s'ouvrent jamais l'un sur l'autre
+Shop.opened:Connect(function()
+	for _, handle in all do
+		handle.setOpen(false)
+	end
+end)
 
 -- order : place de la tuile dans la colonne de menus (MenuDock) ; icon : emoji de la tuile
 function Panel.create(name: string, title: string, buttonText: string, color: Color3, size: Vector2, order: number, icon: string?): Handle
@@ -69,6 +102,7 @@ function Panel.create(name: string, title: string, buttonText: string, color: Co
 			return
 		end
 		if open then
+			Shop.setOpen(false)
 			for _, other in all do
 				if other ~= handle then
 					other.setOpen(false)
@@ -105,6 +139,7 @@ function Panel.create(name: string, title: string, buttonText: string, color: Co
 		setOpen(false)
 	end)
 	table.insert(all, handle)
+	panel:GetPropertyChangedSignal("Visible"):Connect(refreshOpen)
 	return handle
 end
 

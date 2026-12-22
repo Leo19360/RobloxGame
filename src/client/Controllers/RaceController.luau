@@ -17,15 +17,18 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.Remotes)
 local Race = require(Shared.Race)
+local RaceTraffic = require(Shared.RaceTraffic)
 local CarFactory = require(Shared.CarFactory)
 local CarConfig = require(Shared.Config.CarConfig)
 
 local Ui = require(script.Parent.Ui)
 local UI = require(script.Parent.UIController)
+local Panel = require(script.Parent.Panel)
 local Sfx = require(script.Parent.Sfx)
 local StartLights = require(script.Parent.StartLights)
 local CameraController = require(script.Parent.CameraController)
 local RaceFx = require(script.Parent.RaceFx)
+local CarAnimator = require(script.Parent.CarAnimator)
 local Cinematics = require(script.Parent.Cinematics)
 local CaptureReel = require(script.Parent.CaptureReel)
 
@@ -41,7 +44,7 @@ local MEDALS = { GOLD, SILVER, BRONZE }
 local myId = "u" .. player.UserId
 
 ------------------------------------------------------------------ interface
-local banner = Ui.panel({ Name = "GrandPrixBanner", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 64), Size = UDim2.fromOffset(420, 52), BackgroundColor3 = Ui.DARK, Visible = false, ZIndex = 30, Parent = gui })
+local banner = Ui.panel({ Name = "GrandPrixBanner", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 72), Size = UDim2.fromOffset(420, 48), BackgroundColor3 = Ui.DARK, Visible = false, ZIndex = 30, Parent = gui })
 ;(banner:FindFirstChildOfClass("UIStroke") :: UIStroke).Color = GOLD
 local bannerText = Ui.label({ Size = UDim2.new(1, -20, 1, -12), Position = UDim2.fromOffset(10, 6), Text = "", TextColor3 = GOLD, ZIndex = 31, Parent = banner })
 
@@ -54,7 +57,29 @@ for i = 1, 6 do
 end
 local watchButton = Ui.button({ Name = "Watch", Text = "VOIR LA COURSE", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, 8), Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = GOLD, TextColor3 = Ui.DARK, ZIndex = 31, Parent = board }, function() end)
 
-local podium = Ui.panel({ Name = "GrandPrixResults", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(520, 120), BackgroundColor3 = Ui.DARK, Visible = false, ZIndex = 45, Parent = gui })
+-- Feux de départ et tableau d'arrivée : jamais par-dessus un menu ouvert (ils reviennent dès qu'il est fermé)
+local overlay = Ui.new("Frame", { Name = "RaceOverlay", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = not Panel.anyOpen(), ZIndex = 45, Parent = gui })
+Panel.changed:Connect(function(open: boolean)
+	overlay.Visible = not open
+end)
+local boardCars = 0
+-- Sur la plateforme de lancer, le tableau se réduit au titre et au bouton, à gauche de la jauge de chance :
+-- il ne cache ni la jauge ni les boutons LANCER et AUTO
+local function placeBoard(cars: number?)
+	boardCars = cars or boardCars
+	local small = UI.gauge.Visible
+	board.AnchorPoint = if small then Vector2.new(1, 0) else Vector2.new(1, 0.5)
+	board.Position = if small then UDim2.new(1, -222, 0, 100) else UDim2.new(1, -12, 0.5, 0)
+	board.Size = if small then UDim2.fromOffset(230, 38) else UDim2.fromOffset(270, 44 + 28 * boardCars)
+	for i, row in rows do
+		row.Visible = not small and i <= boardCars
+	end
+end
+UI.gauge:GetPropertyChangedSignal("Visible"):Connect(function()
+	placeBoard()
+end)
+
+local podium = Ui.panel({ Name = "GrandPrixResults", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(520, 120), BackgroundColor3 = Ui.DARK, Visible = false, ZIndex = 45, Parent = overlay })
 ;(podium:FindFirstChildOfClass("UIStroke") :: UIStroke).Color = GOLD
 ;(podium:FindFirstChildOfClass("UIStroke") :: UIStroke).Thickness = 3
 Ui.label({ Size = UDim2.new(1, -40, 0, 40), Position = UDim2.fromOffset(20, 10), Text = "ARRIVÉE DU GRAND PRIX", TextColor3 = GOLD, ZIndex = 46, Parent = podium })
@@ -75,31 +100,36 @@ local function fmtClock(seconds: number): string
 end
 
 ------------------------------------------------------------------ état de la course
-type Car = { entry: Race.Entry, knots: { Race.Knot }, model: Model, finish: number, label: TextLabel, fx: RaceFx.State, v: number }
+type Car = { entry: Race.Entry, drive: RaceTraffic.Car, model: Model, label: TextLabel, fx: RaceFx.State }
 local current: {
 	race: any,
 	path: Race.Path,
 	cars: { Car },
+	drives: { RaceTraffic.Car },
 	folder: Folder,
 	lights: StartLights.Lights,
 }? = nil
 local announceAt: number? = nil
 local watching = false
+local throwing = false -- lancer en cours (jusqu'au choix garder / vendre) : la caméra est à lui, le tableau est caché
 
 local function serverNow(): number
 	return Workspace:GetServerTimeNow()
 end
 
-local function stopWatching()
+-- toHook : un lancer prend la caméra (HookController, ThrowScene) ; on la lui laisse sans rendre le HUD, sinon la
+-- caméra revenait au joueur et l'affichage du vol (distance, zone) était perdu.
+local function stopWatching(toHook: boolean?)
 	if watching then
 		watching = false
 		RunService:UnbindFromRenderStep("GrandPrixCam")
 		UI.raceWatching = false
-		UI.setCinematic(false)
-		UI.setZone("")
-		Workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
-		Workspace.CurrentCamera.FieldOfView = 70
-		Cinematics.setSpeed(0)
+		if not toHook then
+			UI.setCinematic(false)
+			Workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+			Workspace.CurrentCamera.FieldOfView = 70
+			Cinematics.setSpeed(0)
+		end
 	end
 	watchButton.Text = "VOIR LA COURSE"
 end
@@ -169,6 +199,7 @@ local function onStart(race: any, points: { Vector3 })
 	for _, entry in race.entries do
 		local model = CarFactory.build(entry.carId, false, true)
 		model.Name = entry.id
+		model:SetAttribute("Grounded", true) -- en course, les voitures qui lévitent ont les roues sur la piste
 		for _, d in model:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.Anchored = true
@@ -177,17 +208,25 @@ local function onStart(race: any, points: { Vector3 })
 				d.CanTouch = false
 			end
 		end
-		local knots = Race.timeline(entry, path.length)
 		model:PivotTo(Race.frameAt(path, entry.s0, race.lanes[entry.slot] or 0))
 		model.Parent = folder
-		table.insert(cars, { entry = entry, knots = knots, model = model, finish = Race.finishTime(knots), label = nameTag(model, entry.name, entry.id == myId), fx = RaceFx.attach(model, folder), v = 0 })
+		local lane = race.lanes[entry.slot] or 0
+		table.insert(cars, {
+			entry = entry,
+			drive = RaceTraffic.new(path, race.laps, entry, lane, (model:GetAttribute("Length") :: number?) or 13),
+			model = model,
+			label = nameTag(model, entry.name, entry.id == myId),
+			fx = RaceFx.attach(model, folder),
+		})
 	end
-	current = { race = race, path = path, cars = cars, folder = folder, lights = StartLights.build(folder, Race.frameAt(path, 0, 0), gui) }
-	board.Size = UDim2.fromOffset(270, 44 + 28 * #cars)
-	board.Visible = true
-	for i, row in rows do
-		row.Visible = i <= #cars
+	local drives = {}
+	for i, c in cars do
+		drives[i] = c.drive
 	end
+	RaceTraffic.park(drives)
+	current = { race = race, path = path, cars = cars, drives = drives, folder = folder, lights = StartLights.build(folder, Race.frameAt(path, 0, 0), overlay) }
+	placeBoard(#cars)
+	board.Visible = not throwing
 	local mine = false
 	for _, c in cars do
 		mine = mine or c.entry.id == myId
@@ -232,7 +271,7 @@ watchButton.Activated:Connect(function()
 		stopWatching()
 		return
 	end
-	if not current then
+	if not current or throwing then
 		return
 	end
 	watching = true
@@ -279,16 +318,16 @@ watchButton.Activated:Connect(function()
 			look = (start * CFrame.new(0, 1.8, 16)).Position
 			wantFov = 55
 			Cinematics.setSpeed(0)
-		elseif t > target.finish + 0.8 then
+		elseif t > target.drive.finish + 0.8 * RaceTraffic.coastTime(target.drive) then
 			cut = "finish"
-			local ang = (t - target.finish) * 0.35
+			local ang = 0.6 + (t - target.drive.finish) * 0.35
 			goalPos = (pivot * CFrame.new(math.sin(ang) * 16, 5, math.cos(ang) * 16)).Position
 			look = pivot.Position + Vector3.new(0, 1.5, 0)
 			wantFov = 60
 			Cinematics.setSpeed(0)
 		else
 			cut = "chase"
-			local v = target.v
+			local v = target.drive.v
 			local back = 11 + v * 0.02
 			goalPos = (pivot * CFrame.new(0, 4.4, back)).Position
 			look = (pivot * CFrame.new(0, 1.6, -12)).Position
@@ -323,9 +362,16 @@ end)
 
 -- Un lancer du crochet reprend la caméra : on arrête de regarder la course
 Remotes.Hook.OnClientEvent:Connect(function(event: any)
-	if type(event) == "table" and event.phase == "flying" then
-		stopWatching()
+	if type(event) ~= "table" then
+		return
 	end
+	if event.phase == "windup" or event.phase == "flying" then
+		throwing = true
+		stopWatching(true)
+	elseif event.phase == "closed" or event.phase == "cancel" then
+		throwing = false
+	end
+	board.Visible = current ~= nil and not throwing
 end)
 
 ------------------------------------------------------------------ animation
@@ -361,31 +407,29 @@ RunService.RenderStepped:Connect(function(dt: number)
 
 	local L = race.path.length
 	local order = {}
+	RaceTraffic.step(race.path, race.race.laps, race.drives, t, dt)
 	for _, c in race.cars do
-		local s = Race.distanceAt(c.entry, c.knots, math.max(t, 0))
-		local lane = race.race.lanes[c.entry.slot] or 0
-		-- vitesse et accélération le long du tracé (mêmes calculs que le serveur, rien n'est modifié)
-		local tt = math.max(t, 0)
-		local v = (Race.distanceAt(c.entry, c.knots, tt + 0.05) - s) / 0.05
-		local vBefore = (s - Race.distanceAt(c.entry, c.knots, math.max(0, tt - 0.05))) / 0.05
-		local acc = (v - vBefore) / 0.05
-		c.v = v
-		local racing = t >= 0 and t < c.finish
-		local frame = RaceFx.step(c.fx, function(d: number): CFrame
-			return Race.frameAt(race.path, d, lane)
-		end, s, if t < 0 then 0 else v, if t < 0 then 0 else math.clamp(acc, -80, 80), dt, racing)
+		local d = c.drive
+		local s = Race.distanceAt(c.entry, d.knots, math.max(t, 0)) -- classement et tours : la course du serveur
+		local racing = t >= 0 and t < d.finish
+		local frame = RaceFx.step(c.fx, function(x: number): CFrame
+			return Race.frameAt(race.path, x, d.off)
+		end, d.s, d.v, math.clamp(d.acc, -90, 90), dt, racing)
 		if t < 0 and now >= race.race.lightsAt + race.race.appear then
-			-- moteur qui tourne sur la grille : légère vibration, plus forte quand le départ approche
+			-- moteur qui tourne sur la grille : la caisse vibre, plus fort quand le départ approche
 			local k = math.clamp(1 + t / 5, 0.2, 1)
 			local phase = now * 38 + c.entry.slot
-			frame *= CFrame.new(0, math.abs(math.sin(phase)) * 0.06 * k, 0) * CFrame.Angles(math.sin(phase * 0.7) * 0.012 * k, 0, math.sin(phase * 1.3) * 0.01 * k)
+			CarAnimator.lean(c.model, math.sin(phase * 0.7) * 0.02 * k, math.sin(phase * 1.3) * 0.025 * k)
+		end
+		if d.v > 5 then
+			frame *= CFrame.Angles(0, -math.atan2(d.offV, math.max(d.v, 30)), 0) -- braquage en changeant de file
 		end
 		c.model:PivotTo(frame)
-		table.insert(order, { car = c, s = s, done = t >= c.finish })
+		table.insert(order, { car = c, s = s, done = t >= d.finish })
 	end
 	table.sort(order, function(a, b)
 		if a.done and b.done then
-			return a.car.finish < b.car.finish
+			return a.car.drive.finish < b.car.drive.finish
 		end
 		return a.s > b.s
 	end)

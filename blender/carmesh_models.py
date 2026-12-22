@@ -752,11 +752,12 @@ def formula(c, L=13.6, W=6.4, rf=1.1, rr=1.25, twf=1.05, twr=1.35, paint="paint"
     # suspensions
     for t, tw, rr_ in ((axles[0], twf, rf), (axles[1], twr, rr)):
       for sd in (1, -1):
+        wx = sd * (W / 2 - tw / 2)
         with c.fixed():
-            wx = sd * (W / 2 - tw / 2)
             for dz, dy in ((0.25, -0.25), (-0.15, 0.25)):
                 c.tube([(sd * 0.9, y(t) + dy, rr_ + dz), (wx - sd * tw * 0.4, y(t), rr_ + dz * 0.6)], 0.07, "dark")
-            wheel(c, wx, y(t), rr_, tw, style="sport", spokes=6, rim="rim", glow=glow, caliper="caliper")
+        # hors du bloc « fixed » : les roues doivent tourner
+        wheel(c, wx, y(t), rr_, tw, style="sport", spokes=6, rim="rim", glow=glow, caliper="caliper")
     b.cleanup()
     return b
 

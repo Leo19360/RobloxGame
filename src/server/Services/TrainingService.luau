@@ -24,7 +24,8 @@ local BaseService = require(script.Parent.BaseService)
 
 local TrainingService = {}
 
-type Session = { start: number?, credited: number }
+-- tapped : dernière traction pour laquelle un clic a compté (un clic par traction, réussi ou non)
+type Session = { start: number?, credited: number, tapped: number }
 local sessions: { [Player]: Session } = {}
 local lastUpgrade: { [Player]: number } = {}
 local lastPushBack: { [Player]: number } = {}
@@ -54,17 +55,19 @@ local function stopSession(player: Player, session: Session)
 	end
 end
 
-local function startSession(player: Player, session: Session, pivot: CFrame, root: BasePart)
+-- Le joueur s'arrête sur le tapis : l'entraînement commence. (Son client le place au centre, face à la voiture :
+-- TrainingController.holdPlace. Le serveur ne le téléporte pas : traverser le tapis en courant l'arrêtait net.)
+local START_SPEED = 4 -- studs/s
+local function startSession(player: Player, session: Session, root: BasePart)
+	local v = root.AssemblyLinearVelocity
+	if Vector2.new(v.X, v.Z).Magnitude > START_SPEED then
+		return
+	end
 	local now = workspace:GetServerTimeNow()
 	session.start = now
 	session.credited = 0
+	session.tapped = 0
 	player:SetAttribute("TrainStart", now)
-	-- Le personnage se met en place au centre du tapis, face à la voiture
-	local pad = pivot * CFrame.new(TrainingConfig.PAD)
-	local character = player.Character
-	if character then
-		character:PivotTo(CFrame.new(pad.Position.X, root.Position.Y, pad.Position.Z) * pivot.Rotation)
-	end
 end
 
 local function addForce(player: Player, profile: PlayerDataService.Profile, amount: number)
@@ -100,7 +103,7 @@ local function updateTraining(player: Player, now: number)
 		return
 	end
 	if not session.start then
-		startSession(player, session, pivot, root)
+		startSession(player, session, root)
 		return
 	end
 	local cycle = TrainingConfig.cycle(now - (session.start :: number))
@@ -109,6 +112,27 @@ local function updateTraining(player: Player, now: number)
 		addForce(player, profile, tier.gain * (cycle.pulls - session.credited))
 		PlayerDataService.track(player, "train", cycle.pulls - session.credited)
 		session.credited = cycle.pulls
+	end
+end
+
+-- Coup de rein : le client envoie l'instant de son clic. Pile pendant la traction, elle rapporte
+-- TAP_BONUS fois sa Force ; un seul clic compte par traction, donc cliquer sans arrêt ne sert à rien.
+local TAP_TOLERANCE = 0.3
+local function tap(player: Player, clickTime: number)
+	local session = sessions[player]
+	local profile = PlayerDataService.get(player)
+	if not session or not session.start or not profile then
+		return
+	end
+	local now = workspace:GetServerTimeNow()
+	local t = if clickTime > now + 0.05 or now - clickTime > TAP_TOLERANCE then now else clickTime
+	local pull, good = TrainingConfig.tap(t - session.start :: number)
+	if pull <= session.tapped then
+		return
+	end
+	session.tapped = pull
+	if good then
+		addForce(player, profile, TrainingConfig.tier(profile.trainLevel).gain * (TrainingConfig.TAP_BONUS - 1))
 	end
 end
 
@@ -141,6 +165,7 @@ function TrainingService.upgrade(player: Player)
 	if session and session.start then
 		session.start = workspace:GetServerTimeNow()
 		session.credited = 0
+		session.tapped = 0
 		player:SetAttribute("TrainStart", session.start)
 	end
 	Remotes.Notify:FireClient(player, string.format("Tir à la corde niveau %d : %s, +%s Force par traction !", nextTier.level, nextTier.name, fmt(nextTier.gain)), Color3.fromRGB(120, 230, 140))
@@ -309,9 +334,11 @@ end
 function TrainingService.init(bases: { Model }, alley: Instance)
 	buildGates(alley)
 	hookBoards(bases)
-	Remotes.Train.OnServerEvent:Connect(function(player, action)
+	Remotes.Train.OnServerEvent:Connect(function(player, action, value)
 		if action == "upgrade" then
 			TrainingService.upgrade(player)
+		elseif action == "tap" and typeof(value) == "number" and value == value then
+			tap(player, value)
 		end
 	end)
 	local acc = 0
@@ -333,7 +360,7 @@ function TrainingService.init(bases: { Model }, alley: Instance)
 end
 
 function TrainingService.onLoaded(player: Player, profile: PlayerDataService.Profile)
-	sessions[player] = { start = nil, credited = 0 }
+	sessions[player] = { start = nil, credited = 0, tapped = 0 }
 	player:SetAttribute("Force", profile.force)
 	player:SetAttribute("TrainLevel", profile.trainLevel)
 end

@@ -6,6 +6,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -198,6 +199,7 @@ player:GetAttributeChangedSignal("Force"):Connect(refreshForce)
 refreshForce()
 
 -- g = position du curseur (0..1) ; à côté, le palier « +N » (couleur de la zone de la barre)
+UI.gauge = gaugeFrame
 function UI.setGauge(visible: boolean, g: number?)
 	gaugeFrame.Visible = visible
 	if g then
@@ -243,6 +245,19 @@ local function refreshAuto()
 end
 player:GetAttributeChangedSignal("AutoLaunch"):Connect(refreshAuto)
 refreshAuto()
+
+-- Écran tactile : LANCER et AUTO au-dessus du bouton Courir, à gauche de la jauge (en bas à droite, le
+-- bouton de saut de Roblox les recouvrait)
+local function placeLaunchButtons()
+	local touch = UserInputService.TouchEnabled
+	launchButton.Position = if touch then UDim2.new(1, -222, 1, -206) else UDim2.new(1, -130, 1, -20)
+	launchButton.Size = if touch then UDim2.fromOffset(220, 88) else UDim2.fromOffset(190, 70)
+	autoButton.AnchorPoint = if touch then Vector2.new(1, 1) else Vector2.new(1, 0.5)
+	autoButton.Position = if touch then UDim2.new(1, -222, 1, -306) else UDim2.new(1, -130, 0.5, GAUGE_H / 2 + 70)
+	autoButton.Size = if touch then UDim2.fromOffset(180, 60) else UDim2.fromOffset(150, 42)
+end
+UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(placeLaunchButtons)
+placeLaunchButtons()
 
 ------------------------------------------------------------------ vol du crochet : distance et zone traversée
 local flight = Ui.new("Frame", { Name = "Flight", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 64), Size = UDim2.fromOffset(520, 110), BackgroundTransparency = 1, Visible = false, Parent = gui })
@@ -418,7 +433,7 @@ function UI.showCard(result: any, tokenCount: number)
 	oddsLabel.Text = Odds.oneIn(result.chance)
 	oddsLabel.TextColor3 = rarity.color
 	valueLabel.Text = string.format("+%s $/s sur ta base  ·  valeur %s  ·  %d km/h", Ui.formatRate(result.income), Ui.formatMoney(result.value), CarSpeed.kmh(result.carId))
-	sellButton.Text = "VENDRE " .. Ui.formatMoney(result.value)
+	sellButton.Text = "VENDRE " .. (Ui.formatMoney(result.value):gsub(" ", "\u{00A0}")) -- espaces insécables : le « $ » ne passe pas seul à la ligne
 	rerollButton.Text = string.format("RELANCER x%d (%d)", GameConfig.REROLL_LUCK, tokenCount)
 	rerollButton.BackgroundColor3 = if tokenCount > 0 then Color3.fromRGB(150, 90, 255) else Color3.fromRGB(80, 80, 96)
 	card.Visible = true
@@ -516,6 +531,10 @@ end
 UI.raceWatching = false -- caméra « voir la course » active : HUD de lancer masqué, clic sans effet
 
 function UI.setCinematic(on: boolean)
+	local sprint = (player:FindFirstChild("PlayerGui") :: Instance):FindFirstChild("SprintHud") -- bouton « Courir » (SprintController)
+	if sprint and sprint:IsA("ScreenGui") then
+		sprint.Enabled = not on
+	end
 	MenuDock.setVisible(not on)
 	travelBar.Visible = not on
 	settingsGear.Visible = not on

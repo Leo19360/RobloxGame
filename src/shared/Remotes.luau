@@ -1,7 +1,7 @@
 --!strict
 -- Tous les RemoteEvents du jeu, créés par le serveur dans ReplicatedStorage.Remotes.
 -- Client -> serveur : Launch ("start" / "release"), Decide ("keep" / "sell"), Travel, State (demande),
---                    Train ("upgrade" : palier suivant du tir à la corde), Hooks ("buy" / "equip", id),
+--                    Train ("upgrade" : palier suivant du tir à la corde ; "tap", instant : clic pendant une traction), Hooks ("buy" / "equip", id),
 --                    Rebirth ("rebirth"),
 --                    Daily ("login" | "quest", id | "bonus"), Leaderboard (demande),
 --                    Garage ("place" | "unplace" | "lock" | "sell", uid | "best" | "sellGarage" | "auto", bool),

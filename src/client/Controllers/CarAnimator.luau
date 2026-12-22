@@ -27,6 +27,8 @@ local CarAnimator = {}
 local RADIUS = 200 -- au-delà : rien ne bouge
 local FX_RADIUS = CarFx.FX_RADIUS -- particules et effets allumés en deçà
 local MOTION = CarFx.MOTION
+local WHEEL_MAX = 32 -- rad/s : au-delà, les rayons sembleraient tourner à l'envers à l'écran
+local HOVER_SPEED = 8 -- studs/s : une voiture qui lévite se pose dès qu'elle roule
 local IDLE_SPIN = 1.2 -- rad/s : roues des voitures à l'arrêt (vitrines, bases)
 -- suspension (voitures proches seulement) : plongée au freinage, cabrage à l'accélération, roulis en virage
 local PITCH_PER_ACCEL = 0.0028 -- rad par stud/s²
@@ -62,6 +64,8 @@ type Entry = {
 	moved: boolean, -- pièces fixes hors de leur place (à remettre si la voiture s'éloigne)
 	kickT: number, -- démarrage : salut des ailerons
 	prevSpeed: number?,
+	float: number, -- part de la lévitation (1 à l'arrêt, 0 quand la voiture roule)
+	lean: { pitch: number, roll: number }?, -- inclinaison de la caisse donnée par la course (RaceFx)
 	still: boolean, -- à l'arrêt (pour détecter le démarrage)
 }
 
@@ -239,8 +243,23 @@ local function register(inst: Instance)
 		roll = 0,
 		moved = false,
 		kickT = -10,
+		float = 0,
+		lean = nil,
 		still = true,
 	}
+end
+
+-- Course : inclinaison de la caisse calculée par RaceFx (les roues ne bougent pas)
+function CarAnimator.lean(model: Model, pitch: number, roll: number)
+	local e = entries[model]
+	if e then
+		local lean = e.lean
+		if lean then
+			lean.pitch, lean.roll = pitch, roll
+		else
+			e.lean = { pitch = pitch, roll = roll }
+		end
+	end
 end
 
 local function unregister(inst: Instance)
@@ -322,7 +341,7 @@ local function groupRot(g: Group, t: number, dt: number, speed: number, scale: n
 		return CFrame.fromAxisAngle(a.axis, amp * g.angle)
 	elseif k == "wheel" then
 		local r = (a.r or 1) * scale
-		local rate = if math.abs(speed) > 0.4 then speed / r else IDLE_SPIN
+		local rate = if math.abs(speed) > 0.4 then math.clamp(speed / r, -WHEEL_MAX, WHEEL_MAX) else IDLE_SPIN
 		g.angle = (g.angle - rate * dt) % TAU
 		return CFrame.Angles(g.angle, 0, 0)
 	elseif k == "flap" then
@@ -442,15 +461,24 @@ RunService.RenderStepped:Connect(function(dt: number)
 		local hoverNow = 0
 		local vfx = e.vfx
 		if vfx and vfx.hover > 0 and fxOn then
-			hoverNow = vfx.hover * (1 + 0.25 * math.sin(t * 1.6 + e.seed))
-			base = rootCF * CFrame.new(0, hoverNow, 0) * CFrame.Angles(math.sin(t * 1.1 + e.seed) * 0.035, 0, math.sin(t * 1.3 + e.seed) * 0.045)
+			-- elle roule (ou elle est en course, « Grounded ») : roues au sol ; à l'arrêt elle remonte
+			local want = if model:GetAttribute("Grounded") then 0 else 1 - math.clamp(math.abs(e.speed) / HOVER_SPEED, 0, 1)
+			e.float += (want - e.float) * math.min(1, step * 3)
+			local k = e.float
+			hoverNow = vfx.hover * (1 + 0.25 * math.sin(t * 1.6 + e.seed)) * k
+			base = rootCF * CFrame.new(0, hoverNow, 0) * CFrame.Angles(math.sin(t * 1.1 + e.seed) * 0.035 * k, 0, math.sin(t * 1.3 + e.seed) * 0.045 * k)
 		end
+		local axles = base -- repère des roues : la caisse bouge sur ses suspensions, les roues restent au sol
 		local suspend = fxOn and inWorld
 		if suspend then
 			local sp = math.abs(e.speed)
 			local wantPitch = math.clamp(e.accel * PITCH_PER_ACCEL, -PITCH_MAX, PITCH_MAX)
 			local wantRoll = math.clamp(e.yawRate * e.speed * ROLL_PER_TURN, -ROLL_MAX, ROLL_MAX)
 			-- ressort amorti : dépasse un peu puis se pose
+			local lean = e.lean
+			if lean then
+				wantPitch, wantRoll = lean.pitch, lean.roll
+			end
 			e.pitch += (wantPitch - e.pitch) * math.min(1, step * 7)
 			e.roll += (wantRoll - e.roll) * math.min(1, step * 6)
 			local rumble = if sp < 1 then 0.012 else 0.004 + math.min(sp / 40, 1) * 0.02
@@ -481,7 +509,7 @@ RunService.RenderStepped:Connect(function(dt: number)
 			if g.a.kind == "wheel" and g.a.pivot.Z < 0 and e.steer ~= 0 then
 				rot = CFrame.Angles(0, e.steer, 0) * rot -- roues avant : braquage
 			end
-			local m = base * piv * rot * piv:Inverse()
+			local m = (if g.a.kind == "wheel" then axles else base) * piv * rot * piv:Inverse()
 			for i, p in g.parts do
 				local cf = m * g.rest[i]
 				if inWorld then

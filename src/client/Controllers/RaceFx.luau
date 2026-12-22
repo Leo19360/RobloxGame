@@ -12,6 +12,7 @@
 local Workspace = game:GetService("Workspace")
 
 local FxSettings = require(script.Parent.FxSettings)
+local CarAnimator = require(script.Parent.CarAnimator)
 
 local RaceFx = {}
 
@@ -28,6 +29,7 @@ export type State = {
 	pitchV: number,
 	slip: number,
 	lat: number,
+	acc: number,
 	smoke: ParticleEmitter,
 	flames: ParticleEmitter,
 	skids: { Trail },
@@ -144,6 +146,7 @@ function RaceFx.attach(model: Model, parent: Instance): State
 		pitchV = 0,
 		slip = 0,
 		lat = 0,
+		acc = 0,
 		smoke = smoke,
 		flames = flames,
 		skids = skids,
@@ -171,7 +174,7 @@ local function spring(x: number, v: number, target: number, dt: number, k: numbe
 end
 
 -- frameAt(s) : repère du tracé ; s, v, acc : distance, vitesse et accélération le long du tracé.
--- Rend le repère à donner à la voiture.
+-- Rend le repère à donner à la voiture (à plat : les roues restent sur la route ; seule la caisse s'incline).
 function RaceFx.step(st: State, frameAt: (number) -> CFrame, s: number, v: number, acc: number, dt: number, racing: boolean): CFrame
 	local frame = frameAt(s)
 	dt = math.min(dt, 1 / 20)
@@ -185,6 +188,7 @@ function RaceFx.step(st: State, frameAt: (number) -> CFrame, s: number, v: numbe
 	-- accélération latérale (positive : virage à gauche), lissée : le tracé est fait de segments
 	st.lat += (v * yawRate - st.lat) * math.min(1, dt * 8)
 	local lat = st.lat
+	st.acc += (acc - st.acc) * math.min(1, dt * 7)
 	-- virage serré plus loin : on freine (feux stop, la caisse plonge)
 	local farA = yawOf(frameAt(s + math.max(4, v * 0.35)))
 	local farB = yawOf(frameAt(s + math.max(8, v * 0.8)))
@@ -193,7 +197,7 @@ function RaceFx.step(st: State, frameAt: (number) -> CFrame, s: number, v: numbe
 
 	-- suspension
 	local rollTarget = math.clamp(-lat * 0.0009, -0.085, 0.085)
-	local pitchTarget = math.clamp(acc * 0.004, -0.05, 0.09) - st.braking * 0.035
+	local pitchTarget = math.clamp(st.acc * 0.0016, -0.05, 0.07) - st.braking * 0.02
 	st.roll, st.rollV = spring(st.roll, st.rollV, rollTarget, dt, 140, 13)
 	st.pitch, st.pitchV = spring(st.pitch, st.pitchV, pitchTarget, dt, 120, 12)
 
@@ -210,7 +214,7 @@ function RaceFx.step(st: State, frameAt: (number) -> CFrame, s: number, v: numbe
 	-- la caisse tourne autour du centre des roues arrière pendant le survirage (l'arrière glisse)
 	local rearPivot = CFrame.new(0, 0, st.length * 0.35)
 	local body = frame * rearPivot * CFrame.Angles(0, st.slip, 0) * rearPivot:Inverse()
-	body *= CFrame.Angles(st.pitch, 0, 0) * CFrame.Angles(0, 0, st.roll)
+	CarAnimator.lean(st.model, st.pitch, st.roll)
 
 	st.host.CFrame = body
 	for _, b in st.brakes do

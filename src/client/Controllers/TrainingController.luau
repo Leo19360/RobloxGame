@@ -16,6 +16,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -23,9 +24,10 @@ local TrainingConfig = require(Shared.Config.TrainingConfig)
 local ZoneConfig = require(Shared.Config.ZoneConfig)
 local RebirthConfig = require(Shared.Config.RebirthConfig)
 
--- Force réellement gagnée par traction (multiplicateur de renaissance du joueur)
+-- Force réellement gagnée par traction : renaissances du joueur et boost de Force du serveur (comme TrainingService)
 local function gainOf(owner: Player?, gain: number): number
-	return gain * RebirthConfig.multiplier(owner and (owner:GetAttribute("Rebirths") :: number?) or 0)
+	local boost = Workspace:GetAttribute("ServerForceBoost")
+	return gain * (if type(boost) == "number" and boost > 1 then boost else 1) * RebirthConfig.multiplier(owner and (owner:GetAttribute("Rebirths") :: number?) or 0)
 end
 local CarFactory = require(Shared.CarFactory)
 local Remotes = require(Shared.Remotes)
@@ -33,6 +35,7 @@ local Remotes = require(Shared.Remotes)
 local Ui = require(script.Parent.Ui)
 local UI = require(script.Parent.UIController)
 local Sfx = require(script.Parent.Sfx)
+local Cinematics = require(script.Parent.Cinematics)
 
 local player = Players.LocalPlayer
 local T = TrainingConfig
@@ -121,6 +124,7 @@ type Station = {
 	dust: ParticleEmitter?,
 	owner: Player?,
 	lastPull: number,
+	lastStart: number, -- TrainStart suivi (il change quand on améliore le palier)
 }
 local stations: { Station } = {}
 
@@ -195,6 +199,7 @@ local function addStation(base: Instance)
 		dust = nil,
 		owner = nil,
 		lastPull = 0,
+		lastStart = 0,
 	}
 	table.insert(stations, st)
 end
@@ -313,19 +318,19 @@ RunService.Stepped:Connect(function(t)
 end)
 
 ------------------------------------------------------------------ mise à jour de chaque station
-local function popGain(amount: number)
+local function popGain(amount: number, perfect: boolean?)
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head")
 	if not head or not head:IsA("BasePart") then
 		return
 	end
 	local bb = Instance.new("BillboardGui")
-	bb.Size = UDim2.fromOffset(160, 50)
-	bb.StudsOffsetWorldSpace = Vector3.new(math.random(-10, 10) / 10, 2.4, 0)
+	bb.Size = UDim2.fromOffset(if perfect then 260 else 160, 50)
+	bb.StudsOffsetWorldSpace = Vector3.new(math.random(-10, 10) / 10, if perfect then 4 else 2.4, 0)
 	bb.AlwaysOnTop = true
 	bb.Adornee = head
 	bb.Parent = fxFolder
-	local l = Ui.label({ Size = UDim2.fromScale(1, 1), Text = "+" .. Ui.formatRate(amount) .. " Force", TextColor3 = Color3.fromRGB(140, 255, 150), Parent = bb })
+	local l = Ui.label({ Size = UDim2.fromScale(1, 1), Text = (if perfect then "PARFAIT ! +" else "+") .. Ui.formatRate(amount) .. " Force", TextColor3 = if perfect then Color3.fromRGB(255, 214, 70) else Color3.fromRGB(140, 255, 150), Parent = bb })
 	TweenService:Create(bb, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffsetWorldSpace = bb.StudsOffsetWorldSpace + Vector3.new(0, 2.6, 0) }):Play()
 	TweenService:Create(l, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1 }):Play()
 	task.delay(1.15, function()
@@ -418,11 +423,13 @@ local function updateStation(st: Station, now: number)
 		end
 		layRope(st.tail, pts)
 		-- son et gain affiché à chaque traction du joueur local
+		if start ~= st.lastStart then
+			st.lastStart = start :: number
+			st.lastPull = 0
+		end
 		if owner == player and cycle.pulls > st.lastPull then
-			if st.lastPull > 0 then
-				Sfx.play("pull", 0.8 + 0.1 * math.random())
-				popGain(gainOf(Players.LocalPlayer, tier.gain) * (cycle.pulls - st.lastPull))
-			end
+			Sfx.play("pull", 0.8 + 0.1 * math.random())
+			popGain(gainOf(player, tier.gain) * (cycle.pulls - st.lastPull))
 			st.lastPull = cycle.pulls
 		end
 	else
@@ -526,7 +533,7 @@ local function updateGates(alley: Instance?)
 end
 
 ------------------------------------------------------------------ interface d'entraînement
-local panel = Ui.panel({ Name = "Training", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(470, 150), BackgroundColor3 = Ui.DARK, BackgroundTransparency = 0.08, Visible = false, Parent = UI.gui })
+local panel = Ui.panel({ Name = "Training", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(470, 182), BackgroundColor3 = Ui.DARK, BackgroundTransparency = 0.08, Visible = false, Parent = UI.gui })
 local title = Ui.label({ Size = UDim2.new(1, -230, 0, 26), Position = UDim2.fromOffset(10, 8), Text = "TIR À LA CORDE", TextXAlignment = Enum.TextXAlignment.Left, Parent = panel })
 local forceText = Ui.label({ AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(200, 34), Position = UDim2.new(1, -12, 0, 4), Text = "0", TextColor3 = Color3.fromRGB(140, 255, 150), TextXAlignment = Enum.TextXAlignment.Right, Parent = panel })
 local gainText = Ui.label({ Size = UDim2.new(1, -20, 0, 20), Position = UDim2.fromOffset(10, 38), Text = "", Font = Ui.BODY, TextColor3 = Color3.fromRGB(210, 215, 230), TextXAlignment = Enum.TextXAlignment.Left, Parent = panel })
@@ -538,13 +545,78 @@ local upgrade = Ui.button({ Size = UDim2.new(1, -20, 0, 44), Position = UDim2.fr
 	Remotes.Train:FireServer("upgrade")
 end)
 
+-- Coup de rein : cliquer (ou toucher l'écran) pendant que la voiture avance multiplie la Force de la traction
+local tapText = Ui.label({ Name = "Tap", Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 148), Text = "", Parent = panel })
+local panelStroke = panel:FindFirstChildOfClass("UIStroke") :: UIStroke
+local STROKE_IDLE = panelStroke.Color
+local GOLD = Color3.fromRGB(255, 214, 70)
+local TAP_TEXT = (string.gsub(tostring(T.TAP_BONUS), "%.", ","))
+local tapped, tapStart, streak, tapShownUntil = 0, 0, 0, 0
+
+local function tap()
+	local start = player:GetAttribute("TrainStart") :: number?
+	if not start then
+		return
+	end
+	if start ~= tapStart then
+		tapStart, tapped = start, 0
+	end
+	local now = Workspace:GetServerTimeNow()
+	local pull, good = T.tap(now - start)
+	if pull <= tapped then
+		return
+	end
+	if pull > tapped + 1 then
+		streak = 0 -- une traction sans clic
+	end
+	tapped = pull
+	Remotes.Train:FireServer("tap", now)
+	tapShownUntil = os.clock() + 0.9
+	if good then
+		streak += 1
+		tapText.Text = if streak > 1 then string.format("PARFAIT ! Force x%s · série de %d", TAP_TEXT, streak) else string.format("PARFAIT ! Force x%s", TAP_TEXT)
+		tapText.TextColor3 = GOLD
+		popGain(gainOf(player, T.tier(levelOf(player)).gain) * (T.TAP_BONUS - 1), true)
+		Sfx.play("click", 1.1 + math.min(streak, 10) * 0.05)
+	else
+		streak = 0
+		tapText.Text = "Raté : clique pendant que la voiture avance"
+		tapText.TextColor3 = Color3.fromRGB(255, 150, 130)
+	end
+end
+
+UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+	if not processed and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.ButtonX) then
+		tap()
+	end
+end)
+UserInputService.TouchTap:Connect(function(_positions: { any }, processed: boolean)
+	if not processed then
+		tap()
+	end
+end)
+
+RunService.RenderStepped:Connect(function()
+	local start = player:GetAttribute("TrainStart") :: number?
+	if not panel.Visible or not start then
+		return
+	end
+	local cycle = T.cycle(Workspace:GetServerTimeNow() - start)
+	local now = cycle.taut >= 1 and not cycle.resetting
+	panelStroke.Color = if now then GOLD else STROKE_IDLE
+	if os.clock() > tapShownUntil then
+		tapText.Text = if cycle.resetting then "La voiture repart au départ…" elseif now then "MAINTENANT !" else string.format("%s quand la voiture avance : Force x%s", if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Touche l'écran" else "Clique", TAP_TEXT)
+		tapText.TextColor3 = if now then GOLD else Color3.fromRGB(210, 215, 230)
+	end
+end)
+
 local function refreshPanel()
 	local force = (player:GetAttribute("Force") :: number?) or 0
 	local tier = T.tier(levelOf(player))
 	local nextTier = T.tiers[tier.level + 1]
 	forceText.Text = "Force " .. Ui.formatNumber(force)
 	title.Text = string.format("TIR À LA CORDE · NIVEAU %d", tier.level)
-	gainText.Text = string.format("%s : +%s Force par traction", tier.name, Ui.formatRate(gainOf(Players.LocalPlayer, tier.gain)))
+	gainText.Text = string.format("%s : +%s Force par traction", tier.name, Ui.formatRate(gainOf(player, tier.gain)))
 	local unlocked = ZoneConfig.unlockedFor(force)
 	local nextZone = ZoneConfig.list[unlocked + 1]
 	if nextZone then
@@ -570,6 +642,18 @@ local function refreshPanel()
 	end
 end
 
+-- Zone ouverte par la Force : grande bannière à ses couleurs (le serveur envoie aussi un message)
+local openZones: number? = nil
+player:GetAttributeChangedSignal("Force"):Connect(function()
+	local n = ZoneConfig.unlockedFor((player:GetAttribute("Force") :: number?) or 0)
+	if openZones and n > openZones then
+		local zone = ZoneConfig.list[n]
+		Cinematics.zoneBanner(zone.index, zone.name .. " débloquée", zone.color)
+		Sfx.play("reveal_Epic")
+	end
+	openZones = n
+end)
+Workspace:GetAttributeChangedSignal("ServerForceBoost"):Connect(refreshPanel)
 for _, attr in { "Force", "TrainLevel", "Money", "Rebirths" } do
 	player:GetAttributeChangedSignal(attr):Connect(refreshPanel)
 end

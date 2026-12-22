@@ -13,11 +13,10 @@ local Remotes = require(Shared.Remotes)
 local RebirthConfig = require(Shared.Config.RebirthConfig)
 
 local Ui = require(script.Parent.Ui)
-local MenuDock = require(script.Parent.MenuDock)
+local Panel = require(script.Parent.Panel)
 local UI = require(script.Parent.UIController)
 local State = require(script.Parent.State)
 local Sfx = require(script.Parent.Sfx)
-local Shop = require(script.Parent.ShopController)
 local CameraController = require(script.Parent.CameraController)
 
 local player = Players.LocalPlayer
@@ -37,17 +36,12 @@ local function mult(n: number): string
 end
 
 ------------------------------------------------------------------ bouton d'ouverture
-local openButton = MenuDock.tile("RebirthButton", "Renaissance", "🔄", PINK, 8)
-local readyBadge = MenuDock.badge(openButton)
+local handle = Panel.create("Rebirth", "RENAISSANCE", "Renaissance", PINK, Vector2.new(560, 470), 8, "🔄")
+local panel, openButton = handle.panel, handle.button
+local readyBadge = Panel.badge(openButton)
 
 ------------------------------------------------------------------ panneau principal
-local panel = Ui.panel({ Name = "Rebirth", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(560, 470), BackgroundColor3 = Ui.DARK, Visible = false, ZIndex = 40, Parent = gui })
-local panelStroke = panel:FindFirstChildOfClass("UIStroke") :: UIStroke
-panelStroke.Color = PINK
-panelStroke.Thickness = 3
-Ui.label({ Size = UDim2.new(1, -90, 0, 44), Position = UDim2.fromOffset(20, 10), Text = "RENAISSANCE", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41, Parent = panel })
-local closeButton = Ui.button({ Name = "Close", Text = "X", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(46, 46), BackgroundColor3 = Ui.RED, ZIndex = 42, Parent = panel }, function() end)
-local countLabel = Ui.label({ Size = UDim2.new(1, -40, 0, 22), Position = UDim2.fromOffset(20, 56), Text = "", Font = Ui.BODY, TextColor3 = Color3.fromRGB(200, 205, 220), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41, Parent = panel })
+local countLabel = Ui.label({ Size = UDim2.new(1, -40, 0, 22), Position = UDim2.fromOffset(20, 63), Text = "", Font = Ui.BODY, TextColor3 = Color3.fromRGB(200, 205, 220), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41, Parent = panel })
 
 -- Multiplicateur actuel -> suivant
 local multRow = Ui.panel({ Position = UDim2.fromOffset(20, 86), Size = UDim2.new(1, -40, 0, 70), ZIndex = 41, Parent = panel })
@@ -134,31 +128,13 @@ local function popIn(target: GuiObject)
 end
 
 function Rebirth.setOpen(open: boolean)
-	shade.Visible = false
-	if open == panel.Visible then
-		return
-	end
-	panel.Visible = open
-	if open then
-		Shop.setOpen(false)
-		refresh()
-		popIn(panel)
-	end
+	handle.setOpen(open)
 end
-
--- Une seule fenêtre à la fois
-Shop.opened:Connect(function()
-	Rebirth.setOpen(false)
+handle.onOpen = refresh
+panel:GetPropertyChangedSignal("Visible"):Connect(function()
+	shade.Visible = false -- la question « Tu es sûr ? » ne reste pas ouverte
 end)
 
-openButton.Activated:Connect(function()
-	Sfx.play("click")
-	Rebirth.setOpen(not panel.Visible)
-end)
-closeButton.Activated:Connect(function()
-	Sfx.play("click")
-	Rebirth.setOpen(false)
-end)
 actionButton.Activated:Connect(function()
 	if not canRebirth() then
 		Sfx.play("fail")
