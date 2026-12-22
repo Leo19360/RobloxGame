@@ -1,6 +1,6 @@
 --!strict
--- Menus du joueur : des tuiles carrées à gauche de l'écran, en briques façon kit UIverse (icône du
--- pack Simulator au-dessus, nom en dessous), rangées sur 2 colonnes sous le cadre d'argent.
+-- Menus du joueur : des tuiles à coins coupés à gauche de l'écran (icône du pack Simulator au-dessus,
+-- nom sur la bande sombre), rangées sur 2 colonnes sous les pastilles voitures et jetons.
 -- UIController fixe le parent (attach) ; chaque contrôleur ajoute sa tuile avec MenuDock.tile.
 
 local TweenService = game:GetService("TweenService")
@@ -13,7 +13,10 @@ local MenuDock = {}
 local TILE = 84
 local GAP = 9
 local COLUMNS = 2
-local TOP = 272 -- sous le cadre d'argent et la ligne « Dernière : … » (unités de l'interface à l'échelle 1)
+-- Haut de la colonne (unités de l'interface à l'échelle 1) : sous les pastilles et la ligne « Dernière : … ».
+-- Plus haut sur écran tactile, pour laisser le bas gauche au pouce.
+local TOP = if game:GetService("UserInputService").TouchEnabled then 128 else 272
+MenuDock.TOP = TOP
 
 local dock: Frame = Ui.new("Frame", { Name = "MenuDock", BackgroundTransparency = 1, Position = UDim2.fromOffset(12, TOP), Size = UDim2.fromOffset(COLUMNS * TILE + (COLUMNS - 1) * GAP, 0) })
 Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(TILE, TILE), CellPadding = UDim2.fromOffset(GAP, GAP), SortOrder = Enum.SortOrder.LayoutOrder, FillDirectionMaxCells = COLUMNS, Parent = dock })
@@ -59,10 +62,11 @@ function MenuDock.tile(name: string, label: string, icon: string, color: Color3,
 		LayoutOrder = order,
 		Parent = dock,
 	})
-	Ui.brick(button, color, 6)
+	button.BackgroundTransparency = 1
+	Ui.art("tile", color, { Name = "Face", Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = button })
 	local scale: UIScale = Ui.new("UIScale", { Parent = button })
-	Ui.icon(HudIcons.tiles[name] or icon, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromScale(0.66, 0.66), ZIndex = 4, Parent = button })
-	Ui.heavy({ Name = "Label", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.fromScale(0.94, 0.25), Text = label, ZIndex = 5, Parent = button }, 2.5)
+	Ui.icon(HudIcons.tiles[name] or icon, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromScale(0.62, 0.62), ZIndex = 4, Parent = button })
+	Ui.heavy({ Name = "Label", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.775), Size = UDim2.fromScale(0.86, 0.21), Text = label, ZIndex = 5, Parent = button }, 2.5)
 
 	-- petit rebond au survol et au clic
 	local function to(v: number, t: number)

@@ -44,9 +44,8 @@ local MEDALS = { GOLD, SILVER, BRONZE }
 local myId = "u" .. player.UserId
 
 ------------------------------------------------------------------ interface
-local banner = Ui.panel({ Name = "GrandPrixBanner", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 72), Size = UDim2.fromOffset(420, 48), BackgroundColor3 = Ui.DARK, Visible = false, ZIndex = 30, Parent = gui })
-;(banner:FindFirstChildOfClass("UIStroke") :: UIStroke).Color = GOLD
-local bannerText = Ui.label({ Size = UDim2.new(1, -20, 1, -12), Position = UDim2.fromOffset(10, 6), Text = "", TextColor3 = GOLD, ZIndex = 31, Parent = banner })
+local banner = Ui.plate(GOLD, 46, { Name = "GrandPrixBanner", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 68), Size = UDim2.fromOffset(304, 46), Visible = false, ZIndex = 30, Parent = gui })
+local bannerText = Ui.heavy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -2), Size = UDim2.new(1, -44, 0, 24), Text = "", ZIndex = 31, Parent = banner })
 
 local board = Ui.panel({ Name = "GrandPrixBoard", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(270, 60), BackgroundColor3 = Ui.DARK, BackgroundTransparency = 0.15, Visible = false, ZIndex = 30, Parent = gui })
 ;(board:FindFirstChildOfClass("UIStroke") :: UIStroke).Color = GOLD
@@ -63,13 +62,13 @@ Panel.changed:Connect(function(open: boolean)
 	overlay.Visible = not open
 end)
 local boardCars = 0
--- Sur la plateforme de lancer, le tableau se réduit au titre et au bouton, à gauche de la jauge de chance :
--- il ne cache ni la jauge ni les boutons LANCER et AUTO
+-- Sur la plateforme de lancer, le tableau se réduit au titre et au bouton, en haut à droite :
+-- il ne cache ni la jauge de chance ni les boutons LANCER et AUTO
 local function placeBoard(cars: number?)
 	boardCars = cars or boardCars
 	local small = UI.gauge.Visible
 	board.AnchorPoint = if small then Vector2.new(1, 0) else Vector2.new(1, 0.5)
-	board.Position = if small then UDim2.new(1, -222, 0, 100) else UDim2.new(1, -12, 0.5, 0)
+	board.Position = if small then UDim2.new(1, -12, 0, 78) else UDim2.new(1, -12, 0.5, 0)
 	board.Size = if small then UDim2.fromOffset(230, 38) else UDim2.fromOffset(270, 44 + 28 * boardCars)
 	for i, row in rows do
 		row.Visible = not small and i <= boardCars

@@ -42,18 +42,27 @@ end)
 -- Bouton tactile, à gauche du bouton de saut, seulement sur écran tactile. DisplayOrder -1 : sous les
 -- fenêtres des menus (MainHUD), dont il cachait les boutons.
 local gui: ScreenGui = Ui.new("ScreenGui", { Name = "SprintHud", ResetOnSpawn = false, DisplayOrder = -1, Parent = player:WaitForChild("PlayerGui") })
+local OFF = Color3.fromRGB(80, 90, 135)
 local button: TextButton = Ui.button({
 	Name = "Courir",
 	Text = "Courir",
 	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.new(1, -175, 1, -70),
-	Size = UDim2.fromOffset(64, 64),
-	BackgroundColor3 = Ui.PANEL,
+	Position = UDim2.new(1, -172, 1, -70),
+	Size = UDim2.fromOffset(70, 66),
+	BackgroundColor3 = OFF,
 	Parent = gui,
 }, function()
 	toggled = not toggled
 end)
-Ui.corner(32).Parent = button
+Ui.skinPlate(button, true)
+
+-- Sur tablette, le bouton de saut de Roblox est plus grand et plus haut : « Courir » s'en écarte
+local function place()
+	local size = gui.AbsoluteSize
+	button.Position = if math.min(size.X, size.Y) > 500 then UDim2.new(1, -222, 1, -110) else UDim2.new(1, -172, 1, -70)
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+place()
 
 local function showButton()
 	button.Visible = UserInputService.PreferredInput == Enum.PreferredInput.Touch
@@ -78,7 +87,7 @@ RunService.Heartbeat:Connect(function()
 	end
 	local running = (hold:GetState() == true or toggled) and hum.MoveDirection.Magnitude > 0.1
 	local want = running and math.max(RUN, WALK) or WALK
-	button.BackgroundColor3 = toggled and Ui.ACCENT or Ui.PANEL
+	button.BackgroundColor3 = toggled and Ui.ACCENT or OFF
 	if speed ~= want then
 		hum.WalkSpeed = want
 	end

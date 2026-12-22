@@ -25,6 +25,14 @@ return {
 	tokens = id(17368125421),
 	income = id(15402870039),
 	force = id(17368210998),
+	-- habillage du HUD « plaques de course », dessiné par tools/hud_art.py (gris, teinté en jeu)
+	art = {
+		plate = id(140372322534331), -- plaque inclinée 320 x 128
+		tile = id(110913968317537), -- tuile de menu
+		slash = id(70917440909560), -- segment incliné
+		pointer = id(109684821236432), -- flèche de la jauge
+		gear = id(132141032895187), -- réglages
+	},
 	-- motif à picots des boutons et des fenêtres (kit UIverse)
 	studs = id(6927295847),
 	bodyStuds = id(112234904981076),

@@ -800,20 +800,17 @@ local function updateGates(alley: Instance?)
 end
 
 ------------------------------------------------------------------ interface d'entraînement
-local panel = Ui.panel({ Name = "Training", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(470, 182), BackgroundColor3 = Ui.DARK, BackgroundTransparency = 0.08, Visible = false, Parent = UI.gui })
-local title = Ui.label({ Size = UDim2.new(1, -230, 0, 26), Position = UDim2.fromOffset(10, 8), Text = "TIR À LA CORDE", TextXAlignment = Enum.TextXAlignment.Left, Parent = panel })
-local forceText = Ui.label({ AnchorPoint = Vector2.new(1, 0), Size = UDim2.fromOffset(200, 34), Position = UDim2.new(1, -12, 0, 4), Text = "0", TextColor3 = Color3.fromRGB(140, 255, 150), TextXAlignment = Enum.TextXAlignment.Right, Parent = panel })
-local gainText = Ui.label({ Size = UDim2.new(1, -20, 0, 20), Position = UDim2.fromOffset(10, 38), Text = "", Font = Ui.BODY, TextColor3 = Color3.fromRGB(210, 215, 230), TextXAlignment = Enum.TextXAlignment.Left, Parent = panel })
-local barBack = Ui.new("Frame", { Size = UDim2.new(1, -20, 0, 22), Position = UDim2.fromOffset(10, 64), BackgroundColor3 = Color3.fromRGB(50, 54, 70), Parent = panel }, { Ui.corner(11) })
-local barFill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.GREEN, Parent = barBack }, { Ui.corner(11) })
-local barText = Ui.label({ Size = UDim2.new(1, -10, 1, -4), Position = UDim2.fromOffset(5, 2), Text = "", Font = Ui.BODY, ZIndex = 2, Parent = barBack })
-local upgrade = Ui.button({ Size = UDim2.new(1, -20, 0, 44), Position = UDim2.fromOffset(10, 96), Text = "AMÉLIORER", BackgroundColor3 = Color3.fromRGB(255, 160, 40), Parent = panel }, function()
+local panel = Ui.panel({ Name = "Training", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -92), Size = UDim2.fromOffset(470, 116), BackgroundColor3 = Ui.DARK, BackgroundTransparency = 0.08, Visible = false, Parent = UI.gui })
+local title = Ui.label({ Size = UDim2.new(0.5, -14, 0, 20), Position = UDim2.fromOffset(12, 8), Text = "TIR À LA CORDE", TextXAlignment = Enum.TextXAlignment.Left, Parent = panel })
+local gainText = Ui.label({ AnchorPoint = Vector2.new(1, 0), Size = UDim2.new(0.5, -14, 0, 18), Position = UDim2.new(1, -12, 0, 9), Text = "", Font = Ui.BODY, TextColor3 = Color3.fromRGB(210, 215, 230), TextXAlignment = Enum.TextXAlignment.Right, Parent = panel })
+local upgrade = Ui.button({ Size = UDim2.new(1, -20, 0, 44), Position = UDim2.fromOffset(10, 34), Text = "AMÉLIORER", BackgroundColor3 = Color3.fromRGB(255, 160, 40), Parent = panel }, function()
 	Sfx.play("click")
 	Remotes.Train:FireServer("upgrade")
 end)
 
+-- (la Force et la progression vers la prochaine zone sont dans le tableau de bord, juste en dessous : UIController)
 -- Coup de rein : cliquer (ou toucher l'écran) pendant que la voiture avance multiplie la Force de la traction
-local tapText = Ui.label({ Name = "Tap", Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 148), Text = "", Parent = panel })
+local tapText = Ui.label({ Name = "Tap", Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 85), Text = "", Parent = panel })
 local panelStroke = panel:FindFirstChildOfClass("UIStroke") :: UIStroke
 local STROKE_IDLE = panelStroke.Color
 local GOLD = Color3.fromRGB(255, 214, 70)
@@ -878,25 +875,10 @@ RunService.RenderStepped:Connect(function()
 end)
 
 local function refreshPanel()
-	local force = (player:GetAttribute("Force") :: number?) or 0
 	local tier = T.tier(levelOf(player))
 	local nextTier = T.tiers[tier.level + 1]
-	forceText.Text = "Force " .. Ui.formatNumber(force)
 	title.Text = string.format("TIR À LA CORDE · NIVEAU %d", tier.level)
 	gainText.Text = string.format("%s : +%s Force par traction", tier.name, Ui.formatRate(gainOf(player, tier.gain)))
-	local unlocked = ZoneConfig.unlockedFor(force)
-	local nextZone = ZoneConfig.list[unlocked + 1]
-	if nextZone then
-		local prev = ZoneConfig.list[unlocked].force
-		local a = math.clamp((force - prev) / math.max(1, nextZone.force - prev), 0, 1)
-		barFill.Size = UDim2.fromScale(a, 1)
-		barFill.BackgroundColor3 = nextZone.color
-		barText.Text = string.format("Zone %d : %s / %s", nextZone.index, Ui.formatNumber(force), Ui.formatNumber(nextZone.force))
-	else
-		barFill.Size = UDim2.fromScale(1, 1)
-		barFill.BackgroundColor3 = Color3.fromRGB(255, 214, 90)
-		barText.Text = "Toutes les zones sont ouvertes !"
-	end
 	if nextTier then
 		local money = (player:GetAttribute("Money") :: number?) or 0
 		upgrade.Text = string.format("AMÉLIORER : %s · %s", nextTier.name, Ui.formatMoney(nextTier.cost))

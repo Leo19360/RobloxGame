@@ -187,6 +187,52 @@ function Ui.brick(root: GuiObject, color: Color3, lip: number?, corner: number?)
 	return bg
 end
 
+------------------------------------------------------------------ style « plaques de course » (HUD)
+local ART = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Config.HudIcons).art
+
+-- Image du HUD teintée : « tile », « slash » ou « pointer »
+function Ui.art(name: string, color: Color3, props: { [string]: any }): ImageLabel
+	local defaults = { BackgroundTransparency = 1, Image = (ART :: any)[name], ImageColor3 = color }
+	for k, v in props do
+		defaults[k] = v
+	end
+	return Ui.new("ImageLabel", defaults)
+end
+
+-- Plaque inclinée de largeur libre ; height = hauteur en pixels (les bouts gardent leur forme)
+function Ui.plate(color: Color3, height: number, props: { [string]: any }): ImageLabel
+	local plate = Ui.art("plate", color, props)
+	plate.ScaleType = Enum.ScaleType.Slice
+	plate.SliceCenter = Rect.new(100, 63, 220, 65)
+	plate.SliceScale = height / 128
+	return plate
+end
+
+-- Habille un bouton de Ui.button en plaque (small : bouton presque carré, sans bouts étirables) ; la plaque suit son BackgroundColor3
+function Ui.skinPlate(button: TextButton, small: boolean?)
+	for _, c in button:GetChildren() do
+		if c:IsA("UIStroke") or c:IsA("UICorner") or c:IsA("UIPadding") then
+			c:Destroy()
+		end
+	end
+	button.BackgroundTransparency = 1
+	button.TextTransparency = 1 -- le texte passerait sous la plaque : il est recopié au-dessus
+	local look = { Name = "Plate", Size = UDim2.fromScale(1, 1), Parent = button }
+	local plate = if small then Ui.art("slash", button.BackgroundColor3, look) else Ui.plate(button.BackgroundColor3, 64, look)
+	local label = Ui.heavy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.46), Size = if small then UDim2.fromScale(0.68, 0.4) else UDim2.new(1, -36, 0.42, 0), Text = button.Text, ZIndex = 3, Parent = button }, 2.5)
+	local function fit()
+		plate.SliceScale = button.Size.Y.Offset / 128
+	end
+	button:GetPropertyChangedSignal("Size"):Connect(fit)
+	fit()
+	button:GetPropertyChangedSignal("Text"):Connect(function()
+		label.Text = button.Text
+	end)
+	button:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
+		plate.ImageColor3 = button.BackgroundColor3
+	end)
+end
+
 -- Icône : image (rbxassetid://...) ou emoji
 function Ui.icon(icon: string, props: { [string]: any }): GuiObject
 	if icon:sub(1, 13) == "rbxassetid://" then
