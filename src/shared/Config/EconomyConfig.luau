@@ -5,6 +5,9 @@
 -- Pour équilibrer : changer une valeur ici, puis relancer le simulateur
 -- (ServerStorage.DevTools.EconomySim, voir Obsidian « Économie ») et comparer aux cibles :
 --   zone 2 en ~5 min, zone 4 en ~30 min, zone 8 en plusieurs heures (joueur actif, sans renaissance).
+-- Réglage du 22/12/2026 (simulateur scratchpad eco/sim.py, joueur actif, un lancer toutes les 10 s) :
+--   zone 2 5 min, zone 4 26 min, zone 5 40 min, zone 6 1 h 20, zone 7 2 h 55, zone 8 4 h 20,
+--   dernier crochet vers 5 h 30. Chaque achat tombe quand le joueur arrive dans la zone qui va avec.
 
 local Economy = {}
 
@@ -21,8 +24,12 @@ Economy.ZONES = {
 	{ force = 5000000, odds = { Common = 1, Uncommon = 5, Rare = 15, Epic = 30, Legendary = 30, Mythic = 16, Secret = 3, Divine = 0.12 } },
 }
 
+-- Multiplicateur de valeur par zone d'origine de la voiture (index 1 à 8) : une voiture d'une zone
+-- élevée vaut plus et rapporte plus qu'une voiture de la même rareté trouvée plus bas.
+Economy.ZONE_MULT = { 1, 1.5, 2.2, 3.2, 4.8, 7, 10, 15 }
+
 -- Raretés : prix de vente et revenu passif ($/s) de base d'une voiture (× le multiplicateur de la
--- voiture, CarRoster). weight = probabilité affichée quand une zone ne précise rien.
+-- voiture, CarRoster, × ZONE_MULT de sa zone). weight = probabilité affichée quand une zone ne précise rien.
 Economy.RARITIES = {
 	Common = { value = 100, income = 0.5, weight = 55 },
 	Uncommon = { value = 350, income = 1.5, weight = 25 },
@@ -36,14 +43,14 @@ Economy.RARITIES = {
 
 -- Paliers du tir à la corde (index = niveau) : prix pour l'atteindre et Force par traction.
 Economy.TRAINING = {
-	{ cost = 0, gain = 1 },
-	{ cost = 300, gain = 3 },
-	{ cost = 2500, gain = 8 },
-	{ cost = 20000, gain = 20 },
-	{ cost = 150000, gain = 50 },
-	{ cost = 1200000, gain = 130 },
-	{ cost = 10000000, gain = 330 },
-	{ cost = 80000000, gain = 850 },
+	{ cost = 0, gain = 2 },
+	{ cost = 150, gain = 5 },
+	{ cost = 2000, gain = 8 },
+	{ cost = 25000, gain = 20 },
+	{ cost = 250000, gain = 55 },
+	{ cost = 2500000, gain = 150 },
+	{ cost = 25000000, gain = 400 },
+	{ cost = 250000000, gain = 1000 },
 }
 Economy.PULLS = 8 -- tractions par passage de la voiture
 Economy.PULL_TIME = 1.25 -- secondes par traction
@@ -52,21 +59,21 @@ Economy.RESET_TIME = 1.8 -- secondes pour que la voiture revienne au départ
 -- Crochets (par id) : prix et multiplicateur de chance.
 Economy.HOOKS = {
 	rusty = { price = 0, luck = 1 },
-	steel = { price = 7500, luck = 1.25 },
-	tow = { price = 45000, luck = 1.5 },
-	magnet = { price = 180000, luck = 2 },
-	magma = { price = 750000, luck = 2.5 },
-	crystal = { price = 3000000, luck = 3 },
-	astral = { price = 15000000, luck = 4 },
-	celestial = { price = 75000000, luck = 5 },
+	steel = { price = 5000, luck = 1.25 },
+	tow = { price = 60000, luck = 1.5 },
+	magnet = { price = 600000, luck = 2 },
+	magma = { price = 5000000, luck = 2.5 },
+	crystal = { price = 40000000, luck = 3 },
+	astral = { price = 300000000, luck = 4 },
+	celestial = { price = 2000000000, luck = 5 },
 }
 
 -- Renaissance : coût de la n-ième = BASE × GROWTH^(n-1), bonus permanent de +BONUS par renaissance.
 Economy.REBIRTH = {
-	BASE_MONEY = 1000000,
-	MONEY_GROWTH = 4,
-	BASE_FORCE = 5000,
-	FORCE_GROWTH = 3,
+	BASE_MONEY = 25000000,
+	MONEY_GROWTH = 3,
+	BASE_FORCE = 120000,
+	FORCE_GROWTH = 2.5,
 	BONUS = 0.5,
 	MAX = 50,
 }
@@ -91,7 +98,7 @@ Economy.GRAND_PRIX = {
 -- Gacha des pilotes (PilotConfig) : prix des œufs, chance de chaque rareté (en %, partagée entre les
 -- pilotes de cette rareté dans l'œuf), bonus de revenu (%) d'un pilote équipé × multiplicateur de l'œuf.
 Economy.GACHA = {
-	PRICES = { bronze = 5000, silver = 200000, gold = 8000000 },
+	PRICES = { bronze = 5000, silver = 500000, gold = 50000000 },
 	ODDS = { Common = 55, Uncommon = 28, Rare = 11, Epic = 4.5, Legendary = 1.2, Mythic = 0.25, Secret = 0.05 },
 	BONUS = { Common = 5, Uncommon = 10, Rare = 20, Epic = 40, Legendary = 80, Mythic = 150, Secret = 300 },
 	EGG_MULT = { bronze = 1, silver = 2.5, gold = 6 },

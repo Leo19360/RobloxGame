@@ -67,6 +67,12 @@ local ROWS = {
 	{ "quantum", "Quantum", "Secret", 0, 100, "hover", C(120, 255, 240), 11.0, 5.6, 1 },
 }
 
+-- Une voiture d'une zone élevée vaut plus (EconomyConfig.ZONE_MULT) ; ancienne série (zone 0) comme la zone 1
+local ZONE_MULT = require(script.Parent.EconomyConfig).ZONE_MULT
+local function zoneMult(zone: number): number
+	return ZONE_MULT[math.clamp(zone, 1, #ZONE_MULT)]
+end
+
 local list: { Car } = {}
 local byId: { [string]: Car } = {}
 
@@ -85,8 +91,8 @@ for _, row in ROWS do
 		paint = row[7] :: Color3,
 		length = row[8] :: number,
 		width = row[9] :: number,
-		value = math.floor(rarity.value * mult),
-		income = math.floor(rarity.income * mult * 10) / 10,
+		value = math.floor(rarity.value * mult * zoneMult(row[4] :: number)),
+		income = math.floor(rarity.income * mult * zoneMult(row[4] :: number) * 10) / 10,
 		hover = row[6] == "hover" or nil,
 	}
 	table.insert(list, car)
@@ -114,8 +120,8 @@ for _, row in rows do
 		length = row[7] :: number,
 		width = row[8] :: number,
 		height = row[9] :: number,
-		value = math.floor(rarity.value * mult),
-		income = math.floor(rarity.income * mult * 10) / 10,
+		value = math.floor(rarity.value * mult * zoneMult(row[4] :: number)),
+		income = math.floor(rarity.income * mult * zoneMult(row[4] :: number) * 10) / 10,
 		kit = true,
 	}
 	assert(byId[car.id] == nil, "Voiture en double : " .. car.id)
