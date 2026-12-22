@@ -159,10 +159,10 @@ function Ui.icon(icon: string, props: { [string]: any }): GuiObject
 	return Ui.new("TextLabel", defaults)
 end
 
+local Format = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Format"))
+
 function Ui.formatMoney(n: number): string
-	local s = tostring(math.floor(n))
-	local formatted = s:reverse():gsub("(%d%d%d)", "%1 "):reverse()
-	return (formatted:gsub("^ ", "")) .. " $"
+	return Format.money(n)
 end
 
 -- Revenu par seconde : une décimale tant qu'il est petit et pas entier (multiplicateur de renaissance)
@@ -174,9 +174,7 @@ function Ui.formatRate(n: number): string
 end
 
 function Ui.formatNumber(n: number): string
-	local s = tostring(math.floor(n))
-	local formatted = s:reverse():gsub("(%d%d%d)", "%1 "):reverse()
-	return (formatted:gsub("^ ", ""))
+	return Format.number(n)
 end
 
 return Ui

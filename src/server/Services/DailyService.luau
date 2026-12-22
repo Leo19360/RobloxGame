@@ -103,7 +103,7 @@ local function pay(player: Player, profile: PlayerDataService.Profile, money: nu
 end
 
 local function fmt(money: number, tokens: number): string
-	local s = "+" .. tostring(money):reverse():gsub("(%d%d%d)", "%1 "):reverse():gsub("^ ", "") .. " $"
+	local s = "+" .. require(game:GetService("ReplicatedStorage").Shared.Format).money(money)
 	if tokens > 0 then
 		s ..= string.format(" et %d jeton%s", tokens, if tokens > 1 then "s" else "")
 	end

@@ -1383,8 +1383,7 @@ end
 -- 3 marches or / argent / bronze où montent les pilotes équipés, 3 socles avec leur œuf, prix et invite
 -- « Ouvrir » (ProximityPrompt, traitée par GachaService), banderole « PILOTES ».
 local function money(n: number): string
-	local digits = tostring(math.floor(n)):reverse():gsub("(%d%d%d)", "%1 "):reverse()
-	return (digits:gsub("^ ", "")) .. " $"
+	return require(game:GetService("ReplicatedStorage").Shared.Format).money(n)
 end
 
 local function gachaPodium(static: Instance, cf: CFrame, color: Color3)

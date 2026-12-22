@@ -27,8 +27,7 @@ local stopAuto: (Player) -> boolean = function()
 end
 
 local function fmt(n: number): string
-	local s = tostring(math.floor(n)):reverse():gsub("(%d%d%d)", "%1 "):reverse()
-	return (s:gsub("^ ", ""))
+	return require(game:GetService("ReplicatedStorage").Shared.Format).number(n)
 end
 
 -- Renvoie (ok, raison)
