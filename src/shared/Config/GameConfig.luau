@@ -69,11 +69,10 @@ local GameConfig = {
 
 	-- Base et circuit
 	BASE_COUNT = 6, -- 6 circuits : régler aussi le nombre max de joueurs à 6
-	CIRCUIT_CAPACITY = 14, -- voitures qui roulent sur le circuit
-	PARKING_SLOTS = 10, -- places de parking visibles en plus
-	CAR_LIMIT = Economy.CAR_LIMIT, -- voitures possédées au maximum
-	-- vrai : seules les voitures posées sur la base rapportent ; faux : tout le garage rapporte (équilibrage actuel)
-	INCOME_ONLY_IN_BASE = false,
+	CAR_LIMIT = Economy.CAR_LIMIT, -- voitures possédées au maximum (base + garage)
+	-- vrai : seules les voitures posées sur la base rapportent (places selon le niveau de la base, BaseConfig) ;
+	-- faux : tout le garage rapporte
+	INCOME_ONLY_IN_BASE = true,
 	TRACK_SPEED = 22, -- vitesse sur le circuit d'une voiture commune de la zone 1 (studs/s)
 	-- Vitesse propre à chaque voiture (Shared.CarSpeed) : vitesse de base × (1 + SPEED_ZONE_STEP × (zone − 1))
 	-- × (1 + bonus de sa rareté). Plus la zone est haute et la voiture rare, plus elle va vite.

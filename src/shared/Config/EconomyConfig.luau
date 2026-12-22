@@ -5,9 +5,10 @@
 -- Pour équilibrer : changer une valeur ici, puis relancer le simulateur
 -- (ServerStorage.DevTools.EconomySim, voir Obsidian « Économie ») et comparer aux cibles :
 --   zone 2 en ~5 min, zone 4 en ~30 min, zone 8 en plusieurs heures (joueur actif, sans renaissance).
--- Réglage du 22/12/2026 (simulateur scratchpad eco/sim.py, joueur actif, un lancer toutes les 10 s) :
---   zone 2 5 min, zone 4 24 min, zone 5 35 min, zone 6 1 h 10, zone 7 2 h 55, zone 8 4 h 20,
---   dernier crochet vers 6 h 30. Chaque achat tombe quand le joueur arrive dans la zone qui va avec.
+-- Réglage du 22/12/2026, avec les places de la base limitées (Economy.BASE). Simulateur, joueur actif qui
+-- partage son temps entre lancer et tir à la corde, médiane de 15 parties :
+--   zone 2 6 min, zone 4 21 min, zone 5 35 min, zone 6 1 h, zone 7 2 h 40, zone 8 5 h 30 ;
+--   base niveau 2 3 min, 3 9 min, 4 18 min, 5 34 min, 6 52 min, 7 1 h 40, 8 3 h 20.
 
 local Economy = {}
 
@@ -48,11 +49,11 @@ Economy.TRAINING = {
 	{ cost = 0, gain = 2 },
 	{ cost = 1000, gain = 5 },
 	{ cost = 20000, gain = 8 },
-	{ cost = 400000, gain = 20 },
-	{ cost = 8000000, gain = 55 },
-	{ cost = 160000000, gain = 150 },
-	{ cost = 3000000000, gain = 400 },
-	{ cost = 60000000000, gain = 1000 },
+	{ cost = 300000, gain = 20 },
+	{ cost = 4000000, gain = 55 },
+	{ cost = 60000000, gain = 150 },
+	{ cost = 800000000, gain = 400 },
+	{ cost = 10000000000, gain = 1000 },
 }
 Economy.PULLS = 8 -- tractions par passage de la voiture
 Economy.PULL_TIME = 1.25 -- secondes par traction
@@ -61,18 +62,18 @@ Economy.RESET_TIME = 1.8 -- secondes pour que la voiture revienne au départ
 -- Crochets (par id) : prix et multiplicateur de chance.
 Economy.HOOKS = {
 	rusty = { price = 0, luck = 1 },
-	steel = { price = 40000, luck = 1.25 },
-	tow = { price = 1000000, luck = 1.5 },
-	magnet = { price = 20000000, luck = 2 },
-	magma = { price = 400000000, luck = 2.5 },
-	crystal = { price = 6000000000, luck = 3 },
-	astral = { price = 100000000000, luck = 4 },
-	celestial = { price = 1500000000000, luck = 5 },
+	steel = { price = 30000, luck = 1.25 },
+	tow = { price = 700000, luck = 1.5 },
+	magnet = { price = 12000000, luck = 2 },
+	magma = { price = 200000000, luck = 2.5 },
+	crystal = { price = 2500000000, luck = 3 },
+	astral = { price = 30000000000, luck = 4 },
+	celestial = { price = 300000000000, luck = 5 },
 }
 
 -- Renaissance : coût de la n-ième = BASE × GROWTH^(n-1), bonus permanent de +BONUS par renaissance.
 Economy.REBIRTH = {
-	BASE_MONEY = 5000000000,
+	BASE_MONEY = 2000000000,
 	MONEY_GROWTH = 3,
 	BASE_FORCE = 120000,
 	FORCE_GROWTH = 2.5,
@@ -84,23 +85,36 @@ Economy.REBIRTH = {
 Economy.START_TOKENS = 3 -- jetons d'un nouveau joueur
 Economy.TOKEN_EVERY = 8 -- un jeton offert toutes les N voitures récupérées
 Economy.REROLL_LUCK = 5 -- multiplicateur de chance d'une relance
-Economy.CAR_LIMIT = 200 -- voitures possédées au maximum
+Economy.CAR_LIMIT = 200 -- voitures possédées au maximum (base + garage)
+
+-- Niveaux de la base (index = niveau) : voitures sur le circuit (les seules qui rapportent) et prix pour
+-- l'atteindre. Les voitures en plus restent au garage, sans rapporter. Circuits et décors : BaseConfig.
+Economy.BASE = {
+	{ slots = 5, cost = 0 },
+	{ slots = 8, cost = 5000 },
+	{ slots = 11, cost = 100000 },
+	{ slots = 14, cost = 2000000 },
+	{ slots = 17, cost = 40000000 },
+	{ slots = 20, cost = 600000000 },
+	{ slots = 23, cost = 8000000000 },
+	{ slots = 26, cost = 100000000000 },
+}
 
 -- Grand Prix de la ville (étape 5) : gros bonus pour le podium, petit bonus pour les autres.
 -- Argent = max(MIN, SECONDS × revenu passif du joueur) : le bonus suit la progression.
 Economy.GRAND_PRIX = {
 	PODIUM = {
-		{ seconds = 600, min = 250000, tokens = 3 }, -- 1er : 10 min de revenu
-		{ seconds = 400, min = 150000, tokens = 2 },
-		{ seconds = 250, min = 100000, tokens = 1 },
+		{ seconds = 600, min = 25000, tokens = 3 }, -- 1er : 10 min de revenu
+		{ seconds = 400, min = 15000, tokens = 2 },
+		{ seconds = 250, min = 10000, tokens = 1 },
 	},
-	OTHERS = { seconds = 60, min = 25000, tokens = 0 },
+	OTHERS = { seconds = 60, min = 2500, tokens = 0 },
 }
 
 -- Gacha des pilotes (PilotConfig) : prix des œufs, chance de chaque rareté (en %, partagée entre les
 -- pilotes de cette rareté dans l'œuf), bonus de revenu (%) d'un pilote équipé × multiplicateur de l'œuf.
 Economy.GACHA = {
-	PRICES = { bronze = 50000, silver = 50000000, gold = 50000000000 },
+	PRICES = { bronze = 50000, silver = 50000000, gold = 20000000000 },
 	ODDS = { Common = 55, Uncommon = 28, Rare = 11, Epic = 4.5, Legendary = 1.2, Mythic = 0.25, Secret = 0.05 },
 	BONUS = { Common = 5, Uncommon = 10, Rare = 20, Epic = 40, Legendary = 80, Mythic = 150, Secret = 300 },
 	EGG_MULT = { bronze = 1, silver = 2.5, gold = 6 },
@@ -108,6 +122,6 @@ Economy.GACHA = {
 }
 
 -- Récompenses ponctuelles
-Economy.SECRET_ISLET = 25000 -- coffre de l'îlot secret (une fois)
+Economy.SECRET_ISLET = 10000 -- coffre de l'îlot secret (une fois)
 
 return Economy

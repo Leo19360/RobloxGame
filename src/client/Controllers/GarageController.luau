@@ -1,8 +1,8 @@
 --!strict
--- Menu « Voitures » : toutes les voitures possédées. Le joueur choisit celles posées sur sa base
--- (24 places) ou rangées au garage, verrouille ses favorites, vend, pose ses meilleures d'un clic,
+-- Menu « Voitures » : toutes les voitures possédées. Le joueur choisit celles posées sur sa base (elles
+-- roulent et rapportent ; places selon le niveau de la base, à améliorer ici) ou rangées au garage, verrouille ses favorites, vend, pose ses meilleures d'un clic,
 -- vide le garage, et règle le placement automatique des nouvelles voitures.
--- Lit State.data (cars avec b = sur la base, l = verrouillée ; autoPlace ; baseSlots) ;
+-- Lit State.data (cars avec b = sur la base, l = verrouillée ; autoPlace ; baseSlots, baseLevel) ;
 -- les choix partent au serveur par Remotes.Garage, qui vérifie tout.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CarConfig = require(Shared.Config.CarConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local ZoneConfig = require(Shared.Config.ZoneConfig)
+local BaseConfig = require(Shared.Config.BaseConfig)
 local CarFactory = require(Shared.CarFactory)
 local CarSpeed = require(Shared.CarSpeed)
 local Remotes = require(Shared.Remotes)
@@ -150,18 +151,22 @@ end)
 ------------------------------------------------------------------ barre du bas : actions groupées
 local bottom = Ui.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 42), BackgroundTransparency = 1, ZIndex = 42, Parent = body })
 Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center, Parent = bottom })
-Ui.button({ Name = "Best", LayoutOrder = 1, Size = UDim2.fromOffset(250, 42), Text = "⭐ MEILLEURES SUR LA BASE", BackgroundColor3 = TEAL, ZIndex = 43, Parent = bottom }, function()
+Ui.button({ Name = "Best", LayoutOrder = 1, Size = UDim2.fromOffset(196, 42), Text = "⭐ MEILLEURES SUR LA BASE", BackgroundColor3 = TEAL, ZIndex = 43, Parent = bottom }, function()
 	send("best")
 end)
 local garageSellText = "VENDRE LE GARAGE"
-local sellGarageButton = confirmButton({ Name = "SellGarage", LayoutOrder = 2, Size = UDim2.fromOffset(330, 42), Text = garageSellText, BackgroundColor3 = RED, ZIndex = 43, Parent = bottom }, function()
+local sellGarageButton = confirmButton({ Name = "SellGarage", LayoutOrder = 2, Size = UDim2.fromOffset(220, 42), Text = garageSellText, BackgroundColor3 = RED, ZIndex = 43, Parent = bottom }, function()
 	return garageSellText
 end, function()
 	send("sellGarage")
 end)
-local autoButton = Ui.button({ Name = "Auto", LayoutOrder = 3, Size = UDim2.fromOffset(310, 42), Text = "", BackgroundColor3 = GREEN, ZIndex = 43, Parent = bottom }, function()
+local autoButton = Ui.button({ Name = "Auto", LayoutOrder = 3, Size = UDim2.fromOffset(226, 42), Text = "", BackgroundColor3 = GREEN, ZIndex = 43, Parent = bottom }, function()
 	local data = State.data
 	send("auto", not (data and data.autoPlace))
+end)
+local baseButton = Ui.button({ Name = "BaseUpgrade", LayoutOrder = 4, Size = UDim2.fromOffset(240, 42), Text = "", BackgroundColor3 = GOLD, ZIndex = 43, Parent = bottom }, function()
+	Sfx.play("click")
+	Remotes.Base:FireServer("upgrade")
 end)
 
 ------------------------------------------------------------------ rendu
@@ -223,7 +228,7 @@ local function renderDetail(owned: any?)
 		showModel(nil)
 		dName.Text = "Choisis une voiture"
 		dRarity.Text = ""
-		dInfo.Text = "Clique sur une voiture de la liste pour la poser sur ta base, la ranger, la verrouiller ou la vendre."
+		dInfo.Text = "Seules les voitures sur ta base rapportent de l'argent. Clique sur une voiture pour la poser, la ranger, la verrouiller ou la vendre."
 		placeButton.Visible, lockButton.Visible, sellButton.Visible = false, false, false
 		return
 	end
@@ -248,7 +253,7 @@ end
 render = function()
 	local data = State.data
 	local cars = (data and data.cars) or {}
-	local slots = (data and data.baseSlots) or 24
+	local slots = (data and data.baseSlots) or BaseConfig.slots(1)
 	local placed, garage, garageValue, garageCount = 0, 0, 0, 0
 	for _, owned in cars do
 		if owned.b then
@@ -272,7 +277,12 @@ render = function()
 	rarityButton.Text = if rf then rf.name:upper() else "RARETÉ : TOUTES"
 	rarityButton.BackgroundColor3 = if rf then rf.color else DARKGREY
 	sortButton.Text = "TRI : " .. SORTS[sortIndex].name
-	garageSellText = if garageCount > 0 then string.format("VENDRE LE GARAGE (%d · %s)", garageCount, money(garageValue)) else "VENDRE LE GARAGE"
+	local nextBase = BaseConfig.levels[((data and data.baseLevel) or 1) + 1]
+	local canPay = nextBase ~= nil and data ~= nil and data.money >= nextBase.cost
+	baseButton.Text = if nextBase then string.format("⬆ BASE NIVEAU %d\n%d PLACES · %s", nextBase.level, nextBase.slots, money(nextBase.cost)) else "BASE AU NIVEAU MAXIMUM"
+	baseButton.BackgroundColor3 = if canPay then GOLD else DARKGREY
+	baseButton.TextColor3 = if canPay then Color3.fromRGB(48, 34, 8) else Color3.new(1, 1, 1)
+	garageSellText = if garageCount > 0 then string.format("VENDRE LE GARAGE\n%d · %s", garageCount, money(garageValue)) else "VENDRE LE GARAGE"
 	sellGarageButton.Text = garageSellText
 	autoButton.Text = if data and data.autoPlace then "NOUVELLES MEILLEURES → BASE : OUI" else "NOUVELLES MEILLEURES → BASE : NON"
 	autoButton.BackgroundColor3 = if data and data.autoPlace then GREEN else DARKGREY

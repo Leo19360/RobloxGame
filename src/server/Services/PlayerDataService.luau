@@ -25,6 +25,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CarConfig = require(Shared.Config.CarConfig)
 local HookConfig = require(Shared.Config.HookConfig)
 local GameConfig = require(Shared.Config.GameConfig)
+local BaseConfig = require(Shared.Config.BaseConfig)
 local PilotConfig = require(Shared.Config.PilotConfig)
 
 local STORE_NAME = "HookRNG_Phase1"
@@ -48,6 +49,7 @@ export type Profile = {
 	secrets: { [string]: boolean }, -- secrets de la map déjà trouvés (SecretService)
 	tokens: number, -- jetons de relance
 	trainLevel: number, -- palier du tir à la corde (TrainingConfig)
+	baseLevel: number, -- niveau de la base (BaseConfig) : places de voitures et circuit
 	hook: string, -- crochet équipé (HookConfig), sa chance s'applique au tirage
 	hooks: { [string]: boolean }, -- crochets possédés
 	rebirths: number, -- renaissances faites (RebirthConfig)
@@ -95,6 +97,7 @@ local function defaultProfile(): Profile
 		secrets = {},
 		tokens = GameConfig.START_TOKENS,
 		trainLevel = 1,
+		baseLevel = 1,
 		hook = HookConfig.DEFAULT,
 		hooks = { [HookConfig.DEFAULT] = true },
 		rebirths = 0,
@@ -155,6 +158,7 @@ local function reconcile(data: any): Profile
 	data.tokens = math.floor(num(data.tokens, 0, 0, 1e6))
 	data.serial = math.floor(num(data.serial, 0, 0, 1e12))
 	data.trainLevel = math.floor(num(data.trainLevel, 1, 1, 1000))
+	data.baseLevel = math.floor(num(data.baseLevel, 1, 1, BaseConfig.count))
 	data.rebirths = math.floor(num(data.rebirths, 0, 0, 1000))
 	local kept = {}
 	for _, car in data.cars do
@@ -166,8 +170,9 @@ local function reconcile(data: any): Profile
 		end
 	end
 	data.cars = kept
-	-- base et garage : les anciens profils posent leurs meilleures voitures ; jamais plus que les places de la base
-	local slots = GameConfig.CIRCUIT_CAPACITY + GameConfig.PARKING_SLOTS
+	-- base et garage : les anciens profils posent leurs meilleures voitures ; jamais plus que les
+	-- places de la base (les moins chères vont au garage, aucune voiture n'est perdue)
+	local slots = BaseConfig.slots(data.baseLevel)
 	local byValue = table.clone(kept)
 	table.sort(byValue, function(a, b)
 		return CarConfig.byId[a.carId].value > CarConfig.byId[b.carId].value

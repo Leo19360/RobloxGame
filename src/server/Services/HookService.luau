@@ -24,6 +24,7 @@ local RebirthConfig = require(Shared.Config.RebirthConfig)
 local WorldLayout = require(Shared.WorldLayout)
 local Odds = require(Shared.Odds)
 local CarConfig = require(Shared.Config.CarConfig)
+local Format = require(Shared.Format)
 local Remotes = require(Shared.Remotes)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -208,7 +209,7 @@ local function finish(player: Player, state: State, choice: string)
 			PlayerDataService.track(player, "capture", 1)
 			if where == "garage" then
 				BaseService.refresh(player)
-				notify(player, string.format("%s rangée au garage (base pleine)", result.name), rarity.color)
+				notify(player, string.format("%s rangée au garage : base pleine, améliore-la pour plus de places", result.name), rarity.color)
 			else
 				BaseService.playArrival(player, result.carId)
 				notify(player, string.format("%s envoyée sur ta base !", result.name), rarity.color)
@@ -220,7 +221,7 @@ local function finish(player: Player, state: State, choice: string)
 			PlayerDataService.track(player, "sell", 1)
 			PlayerDataService.track(player, "earn", result.value)
 			PlayerDataService.changed(player)
-			notify(player, string.format("%s vendue %d $", result.name, result.value), rarity.color)
+			notify(player, string.format("%s vendue %s", result.name, Format.money(result.value)), rarity.color)
 		end
 	end
 	Remotes.Hook:FireClient(player, { phase = "closed", choice = choice })

@@ -89,15 +89,6 @@ function WorldLayout.baseCFrame(index: number): CFrame
 	return CFrame.new(WorldLayout.BASE_POSITIONS[index])
 end
 
--- Circuit d'une base : ovale fermé (2 lignes droites + 2 virages), lignes droites le long du Z
--- local (vers la place), tribunes à gauche (-X), parking à droite (+X).
-WorldLayout.TRACK_STRAIGHT = 60
-WorldLayout.TRACK_RADIUS = 28 -- rayon de la ligne médiane
-WorldLayout.TRACK_WIDTH = 14
-WorldLayout.TRACK_CENTER = Vector3.new(0, 0, 4)
--- Repère du circuit dans la base : l'ovale générique (droites le long de X) tourné d'un quart de tour
-WorldLayout.TRACK_FRAME = CFrame.new(WorldLayout.TRACK_CENTER) * CFrame.Angles(0, math.pi / 2, 0)
-
 -- Ovale générique (lignes droites le long de X), centré sur l'origine : CFrame à la distance s.
 function WorldLayout.ovalLength(straight: number, radius: number): number
 	return 2 * straight + 2 * math.pi * radius
@@ -123,16 +114,6 @@ function WorldLayout.oval(straight: number, radius: number, s: number): CFrame
 	end
 	local pos = Vector3.new(x, 0, z)
 	return CFrame.lookAt(pos, pos + Vector3.new(dx, 0, dz))
-end
-
-function WorldLayout.trackLength(): number
-	return WorldLayout.ovalLength(WorldLayout.TRACK_STRAIGHT, WorldLayout.TRACK_RADIUS)
-end
-
--- Position et orientation locales (dans la base) à la distance s le long du circuit.
-function WorldLayout.trackLocal(s: number): CFrame
-	return CFrame.new(0, 0.6, 0) * WorldLayout.TRACK_FRAME
-		* WorldLayout.oval(WorldLayout.TRACK_STRAIGHT, WorldLayout.TRACK_RADIUS, s)
 end
 
 -- Circulation dans chaque zone de l'allée : une boucle sur les deux voies de la route.
@@ -167,12 +148,6 @@ WorldLayout.GACHA_EGGS = { -- dessus de chaque socle
 	silver = Vector3.new(0, 2.4, -19.5),
 	gold = Vector3.new(-7, 2.4, -19),
 }
-
--- Places de parking (local), en colonne le long du côté droit (+X) de la base.
-function WorldLayout.parkingLocal(slot: number): CFrame
-	local z = -54 + (slot - 1) * (120 / 9)
-	return CFrame.new(46, 0.6, z) * CFrame.Angles(0, -math.pi / 2, 0)
-end
 
 -- Colline d'entraînement (plateau surélevé dans le coin avant gauche de l'île)
 WorldLayout.TRAINING_HEIGHT = 10

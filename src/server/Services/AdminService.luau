@@ -24,6 +24,7 @@ local WorldLayout = require(Shared.WorldLayout)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local BaseService = require(script.Parent.BaseService)
 local GarageService = require(script.Parent.GarageService)
+local BaseUpgradeService = require(script.Parent.BaseUpgradeService)
 local TrainingService = require(script.Parent.TrainingService)
 local RebirthService = require(script.Parent.RebirthService)
 local RaceService = require(script.Parent.RaceService)
@@ -100,7 +101,7 @@ local function refresh(player: Player, profile: any)
 	TrainingService.onLoaded(player, profile)
 	RebirthService.onLoaded(player, profile)
 	PlayerDataService.changed(player)
-	BaseService.refresh(player)
+	BaseUpgradeService.apply(player) -- circuit du bon niveau (remise à zéro), puis les voitures
 end
 
 local function rarityRank(id: string): number
@@ -121,6 +122,7 @@ local function playerRow(p: Player): any
 		force = profile and profile.force or 0,
 		tokens = profile and profile.tokens or 0,
 		trainLevel = profile and profile.trainLevel or 0,
+		baseLevel = profile and profile.baseLevel or 0,
 		rebirths = profile and profile.rebirths or 0,
 		cars = profile and #profile.cars or 0,
 		hook = profile and profile.hook or "",
@@ -307,6 +309,17 @@ actions.trainLevel = function(admin, args)
 	refresh(target, profile)
 	record(admin, string.format("palier de tir de %s : %d", target.Name, profile.trainLevel))
 	return true, "Palier de tir : " .. profile.trainLevel
+end
+
+actions.baseLevel = function(admin, args)
+	local target = targetOf(args)
+	local value = num(args and args.value, 1, 100)
+	local level = target and value and BaseUpgradeService.setLevel(target, value)
+	if not target or not level then
+		return false, "Valeurs invalides"
+	end
+	record(admin, string.format("base de %s : niveau %d", target.Name, level))
+	return true, "Niveau de la base : " .. level
 end
 
 actions.rebirths = function(admin, args)

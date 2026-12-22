@@ -1,6 +1,6 @@
 --!strict
--- Bases des joueurs : attribution d'une base libre, panneau du propriétaire, voitures sur le circuit
--- et au parking, arrivée d'une voiture gardée, revenu passif.
+-- Bases des joueurs : attribution d'une base libre, panneau du propriétaire, voitures sur le circuit,
+-- arrivée d'une voiture gardée, revenu passif. Niveaux de la base : BaseUpgradeService.
 -- Les voitures du circuit sont des modèles créés ici avec leur place sur la boucle (attribut S0) ;
 -- chaque client les fait rouler (RacetrackController) : mouvement contrôlé, sans physique.
 
@@ -14,6 +14,7 @@ local GameConfig = require(Shared.Config.GameConfig)
 local RebirthConfig = require(Shared.Config.RebirthConfig)
 local PilotConfig = require(Shared.Config.PilotConfig)
 local WorldLayout = require(Shared.WorldLayout)
+local TrackPath = require(Shared.TrackPath)
 local CarFactory = require(Shared.CarFactory)
 local CarSpeed = require(Shared.CarSpeed)
 
@@ -117,7 +118,7 @@ function BaseService.payIncome(player: Player)
 end
 
 -- Reconstruit les voitures visibles de la base : seulement celles que le joueur a posées sur sa base
--- (GarageService) ; les plus précieuses roulent sur le circuit, les suivantes sont garées au parking.
+-- (GarageService, places selon le niveau de la base). Elles roulent toutes sur le circuit.
 local function rebuild(player: Player)
 	local base = BaseService.baseOf(player)
 	local profile = PlayerDataService.get(player)
@@ -140,8 +141,9 @@ local function rebuild(player: Player)
 		return a.uid < b.uid
 	end)
 	local baseCf = (base:GetAttribute("Pivot") :: CFrame)
-	local onTrack = math.min(#sorted, GameConfig.CIRCUIT_CAPACITY)
-	local loop = WorldLayout.trackLength()
+	local onTrack = #sorted
+	local path = TrackPath.get(profile.baseLevel)
+	local loop = path.length
 	local now = workspace:GetServerTimeNow()
 	for i = 1, onTrack do
 		local model = CarFactory.build(sorted[i].carId, false, true)
@@ -151,13 +153,7 @@ local function rebuild(player: Player)
 		model:SetAttribute("S0", s0)
 		model:SetAttribute("Speed", speed)
 		model:SetAttribute("Base", base:GetAttribute("Index"))
-		model:PivotTo(baseCf * WorldLayout.trackLocal(s0 + speed * now))
-		model.Parent = folder
-	end
-	for slot = 1, math.min(#sorted - onTrack, GameConfig.PARKING_SLOTS) do
-		local model = CarFactory.build(sorted[onTrack + slot].carId, false, false)
-		model.Name = "ParkedCar"
-		model:PivotTo(baseCf * WorldLayout.parkingLocal(slot))
+		model:PivotTo(baseCf * TrackPath.carLocal(path, s0 + speed * now))
 		model.Parent = folder
 	end
 	base:SetAttribute("CarCount", #profile.cars)

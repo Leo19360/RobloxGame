@@ -13,7 +13,7 @@
 --   Spawn          la longue place : garage d'exposition, machine, portail, marché, cercle
 --                  d'apparition, ligne à damier, route vers la zone de lancer
 --   MainAlley      LaunchZone (dépanneuse, vitre) + Zones/Zone1..8 (arche dorée, route, biome)
---   PlayerBases    Base1..6 en rangée derrière la place (circuit, tribunes, arrivée, parking)
+--   PlayerBases    Base1..6 en rangée derrière la place (portail, podium, tir à la corde, Circuit selon le niveau)
 --   TrainingArea   la colline d'entraînement (coin avant gauche de l'île)
 --   SecretIslet    l'îlot oublié, accessible par des pierres flottantes depuis la colline
 --   Sky            nuages et îlots aux anneaux dorés
@@ -40,6 +40,7 @@ local VoxelProps = require(script.Parent.VoxelProps)
 local VoxelKit = require(script.Parent.VoxelKit)
 local TownData = require(script.Parent.TownData) -- généré par blender/town.py
 local TownKit = require(script.Parent.TownKit)
+local BaseTrack = require(script.Parent.BaseTrack) -- circuit et décor d'une base selon son niveau
 local TowTruck = require(script.Parent.TowTruck) -- pièces Blender de la ville (ServerStorage.TownKit)
 
 local WorldBuilder = {}
@@ -1268,38 +1269,6 @@ local function buildHub(map: Instance, island: Instance)
 end
 
 ------------------------------------------------------------------ bases (circuits)
-local function trackSegments(parent: Instance, cf: CFrame)
-	local tcf = cf * WorldLayout.TRACK_FRAME
-	local straight = WorldLayout.TRACK_STRAIGHT
-	local radius = WorldLayout.TRACK_RADIUS
-	local width = WorldLayout.TRACK_WIDTH
-	local asphalt = C(64, 66, 78)
-	for _, z in { -radius, radius } do
-		Env.part(parent, V(straight, 0.4, width), tcf * CFrame.new(0, 0.2, z), asphalt, Enum.Material.Asphalt).Name = "Track"
-		for _, e in { width / 2 - 0.4, -width / 2 + 0.4 } do
-			Env.deco(parent, V(straight, 0.42, 0.4), tcf * CFrame.new(0, 0.21, z + e), C(255, 255, 255)).CastShadow = false
-		end
-	end
-	local segs = 14
-	for _, sd in { -1, 1 } do
-		local cx = sd * straight / 2
-		for i = 0, segs - 1 do
-			local am = -math.pi / 2 + (i + 0.5) / segs * math.pi
-			local p = V(cx + sd * math.cos(am) * radius, 0.2, math.sin(am) * radius)
-			local arcLen = (radius + width / 2) * math.pi / segs + 0.6
-			local dir = V(-sd * math.sin(am), 0, math.cos(am))
-			local segCf = tcf * CFrame.lookAt(p, p + dir)
-			Env.part(parent, V(width, 0.4, arcLen), segCf, asphalt, Enum.Material.Asphalt).Name = "Track"
-			Env.deco(parent, V(1.2, 0.44, arcLen), segCf * CFrame.new(-sd * (width / 2 + 0.6), 0.02, 0), if i % 2 == 0 then C(230, 50, 50) else C(255, 255, 255)).CastShadow = false
-		end
-	end
-	for i = 0, 6 do
-		for j = 0, 1 do
-			Env.deco(parent, V(1, 0.44, 2), tcf * CFrame.new(j - 0.5, 0.22, -radius - width / 2 + 1 + i * 2), if (i + j) % 2 == 0 then C(255, 255, 255) else C(30, 30, 36)).CastShadow = false
-		end
-	end
-end
-
 -- Station de tir à la corde (îlot central du circuit) : piste avec bordures et graduations, tapis
 -- où le joueur se place, panneau du niveau (texte et invite d'amélioration gérés par
 -- TrainingService / TrainingController). La voiture, la corde et l'animation sont côté client.
@@ -1377,8 +1346,6 @@ local function tugStation(static: Instance, cf: CFrame, color: Color3)
 	Env.deco(f, V(0.1, 1.3, 1.3), bucket * CFrame.new(0, 1.42, 0) * CFrame.Angles(0, 0, math.rad(90)), C(250, 250, 250), Enum.Material.Sand, Enum.PartType.Cylinder)
 end
 
--- Une case de base : entrée côté place (-Z), circuit dans la longueur, tribunes à gauche (-X),
--- parking à droite (+X), zone d'arrivée dans l'îlot central.
 -- Podium du gacha (dans la base, sur la zone d'arrivée) : estrade ronde aux couleurs de la base, podium à
 -- 3 marches or / argent / bronze où montent les pilotes équipés, 3 socles avec leur œuf, prix et invite
 -- « Ouvrir » (ProximityPrompt, traitée par GachaService), banderole « PILOTES ».
@@ -1469,6 +1436,39 @@ local function gachaPodium(static: Instance, cf: CFrame, color: Color3)
 	end
 end
 
+-- Panneau d'amélioration de la base, dehors à droite du portail, tourné vers la place. Textes et achat :
+-- BaseUpgradeService.
+local function baseBoard(static: Instance, cf: CFrame, color: Color3)
+	local at = cf * CFrame.new(25, 0, -74.6)
+	for _, x in { -6.4, 6.4 } do
+		Env.part(static, V(0.9, 10.4, 0.9), at * CFrame.new(x, 5.2, 0.2), C(70, 72, 86), Enum.Material.Metal)
+	end
+	local board = Env.part(static, V(14, 7.6, 0.6), at * CFrame.new(0, 6.4, 0), C(26, 28, 38), Enum.Material.SmoothPlastic)
+	board.Name = "BaseBoard"
+	Env.deco(static, V(14.8, 0.5, 0.9), at * CFrame.new(0, 10.4, 0), color, Enum.Material.Neon)
+	local g = gui(board, Enum.NormalId.Front, Vector2.new(840, 456))
+	g.Name = "BaseGui"
+	local function line(name: string, text: string, y: number, h: number, c: Color3, font: Enum.Font?)
+		label(g, text, UDim2.fromScale(0.92, h), UDim2.fromScale(0.04, y), c, font).Name = name
+	end
+	line("Title", "AMÉLIORE TA BASE", 0.04, 0.2, color:Lerp(C(255, 255, 255), 0.45))
+	line("Level", "", 0.27, 0.16, C(255, 255, 255))
+	line("Slots", "", 0.45, 0.13, C(140, 240, 150), Enum.Font.GothamBold)
+	line("Next", "", 0.61, 0.13, C(200, 205, 222), Enum.Font.GothamBold)
+	line("Price", "", 0.76, 0.19, C(255, 214, 110))
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "BasePrompt"
+	prompt.ActionText = "Améliorer"
+	prompt.ObjectText = "Ma base"
+	prompt.HoldDuration = 0.4
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.Enabled = false
+	prompt.Parent = board
+end
+
+-- Une case de base : entrée côté place (-Z), podium des pilotes et tir à la corde au centre ; le circuit et le
+-- décor autour dépendent du niveau de la base (BaseTrack, dossier « Circuit »).
 local function buildBase(parent: Instance, index: number): Model
 	local cf = WorldLayout.baseCFrame(index)
 	local color = BASE_COLORS[index] or C(255, 255, 255)
@@ -1511,31 +1511,10 @@ local function buildBase(parent: Instance, index: number): Model
 	local arrivalSign = Env.sign(static, arrival * CFrame.new(-15, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0), "ARRIVÉE", C(52, 56, 70), 10)
 	arrivalSign.Name = "ArrivalSign"
 
-	-- Circuit ovale, station de tir à la corde dans l'îlot central, drapeau, tribunes et bancs
-	trackSegments(static, cf)
 	tugStation(static, cf, color)
-	Env.flag(static, cf * CFrame.new(0, 0.4, -34))
-	for _, z in { -28, 28 } do
-		kit(static, "Grandstand", cf * CFrame.new(-47, 0.3, z) * CFrame.Angles(0, -math.pi / 2, 0), 1.1, { collide = true }, C(230, 230, 240))
-	end
-	for _, z in { -58, 56 } do
-		Env.bench(static, cf * CFrame.new(-46, 0.3, z) * CFrame.Angles(0, -math.pi / 2, 0))
-	end
-
-	-- Parking en colonne le long du côté droit
-	for slot = 1, 10 do
-		local p = cf * WorldLayout.parkingLocal(slot)
-		Env.deco(static, V(0.4, 0.32, 14), p * CFrame.new(-6.4, -0.4, 0), C(255, 255, 255)).CastShadow = false
-		if slot == 10 then
-			Env.deco(static, V(0.4, 0.32, 14), p * CFrame.new(6.4, -0.4, 0), C(255, 255, 255)).CastShadow = false
-		end
-	end
-	Env.part(static, V(16, 0.3, 134), cf * CFrame.new(46, 0.2, 6), C(80, 82, 94), Enum.Material.Asphalt)
-
-	-- Pins aux coins, lampadaires au portail
-	for _, p in { V(-50, 0, -66), V(50, 0, -68), V(-49, 0, 68) } do
-		kit(static, "Pine", cf * CFrame.new(p) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), rng:NextNumber(1.1, 1.4), nil, C(60, 150, 70))
-	end
+	baseBoard(static, cf, color)
+	BaseTrack.build(base, 1)
+	-- Lampadaires au portail
 	for _, x in { -22, 22 } do
 		Env.lamp(static, cf * CFrame.new(x, 0.3, -66) * CFrame.Angles(0, if x > 0 then 0 else math.pi, 0), color:Lerp(Color3.new(1, 1, 1), 0.5))
 	end
@@ -1812,25 +1791,10 @@ local function paved(x: number, z: number): boolean
 	if ax <= 36 and z < WorldLayout.PLAZA_FRONT_Z then
 		return true
 	end
-	local straight, radius = WorldLayout.TRACK_STRAIGHT, WorldLayout.TRACK_RADIUS
 	for _, cf in baseFrames do
 		local l = cf:PointToObjectSpace(V(x, 0, z))
-		if math.abs(l.X) < WorldLayout.BASE_W / 2 + 2 and math.abs(l.Z) < WorldLayout.BASE_D / 2 + 2 then
-			local q = WorldLayout.TRACK_FRAME:PointToObjectSpace(l)
-			local dx = math.max(math.abs(q.X) - straight / 2, 0)
-			local r = math.sqrt(dx * dx + q.Z * q.Z)
-			if math.abs(r - radius) < WorldLayout.TRACK_WIDTH / 2 + 3 then
-				return true
-			end
-			if l.X > 36 and l.X < 56 and l.Z > -64 and l.Z < 76 then
-				return true -- parking
-			end
-			if V(l.X, 0, l.Z - WorldLayout.ARRIVAL.Z).Magnitude < 14 then
-				return true -- zone d'arrivée
-			end
-			if l.X > -56 and l.X < -38 and math.abs(math.abs(l.Z) - 28) < 19 then
-				return true -- tribunes
-			end
+		if math.abs(l.X) < WorldLayout.BASE_W / 2 and math.abs(l.Z) < WorldLayout.BASE_D / 2 then
+			return true -- chaque niveau de base pose son propre sol (BaseTrack)
 		end
 	end
 	return false
@@ -2048,6 +2012,13 @@ local function declutter(map: Folder): (number, number)
 		end
 	end
 	return moved, removed
+end
+
+-- Change le circuit d'une base pendant la partie (BaseUpgradeService), avec le même rendu que le reste
+function WorldBuilder.setBaseLevel(base: Model, level: number)
+	local circuit = BaseTrack.build(base, level)
+	studify(circuit)
+	softenNeon(circuit)
 end
 
 function WorldBuilder.build(): Folder

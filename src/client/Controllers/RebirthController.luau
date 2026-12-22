@@ -69,7 +69,7 @@ local moneyValue, moneyFill = requirementRow(192, "Argent", Color3.fromRGB(120, 
 local forceValue, forceFill = requirementRow(250, "Force", Color3.fromRGB(140, 200, 255))
 
 Ui.label({ Size = UDim2.new(1, -40, 0, 20), Position = UDim2.fromOffset(20, 314), Text = "Tu perds : ton argent, ta Force, ton palier de tir à la corde", Font = Ui.BODY, TextColor3 = Color3.fromRGB(255, 150, 130), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41, Parent = panel })
-Ui.label({ Size = UDim2.new(1, -40, 0, 20), Position = UDim2.fromOffset(20, 338), Text = "Tu gardes : tes voitures, ton index, tes crochets, tes jetons", Font = Ui.BODY, TextColor3 = Color3.fromRGB(150, 255, 170), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41, Parent = panel })
+Ui.label({ Size = UDim2.new(1, -40, 0, 20), Position = UDim2.fromOffset(20, 338), Text = "Tu gardes : tes voitures, ta base, ton index, tes crochets, tes jetons", Font = Ui.BODY, TextColor3 = Color3.fromRGB(150, 255, 170), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41, Parent = panel })
 
 local actionButton = Ui.button({ Name = "Action", Text = "RENAÎTRE", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.new(1, -40, 0, 58), BackgroundColor3 = PINK, ZIndex = 42, Parent = panel }, function() end)
 

@@ -14,10 +14,13 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared.Config.GameConfig)
 local WorldLayout = require(Shared.WorldLayout)
 local TrackLanes = require(Shared.TrackLanes)
+local TrackPath = require(Shared.TrackPath)
+local Remotes = require(Shared.Remotes)
+local Sfx = require(script.Parent.Sfx)
 
 local RacetrackController = {}
 
-type TrackInfo = { pivot: CFrame, car: TrackLanes.Car }
+type TrackInfo = { pivot: CFrame, base: Instance, car: TrackLanes.Car }
 local trackCars: { [Model]: TrackInfo } = {} -- voiture -> repère de sa base et son état sur le circuit
 local trafficCars: { [Model]: boolean } = {}
 
@@ -34,7 +37,7 @@ local function track(model: Instance)
 			local len = (model:GetAttribute("Length") :: number?) or 12
 			local width = (model:GetAttribute("Width") :: number?) or 6
 			local s0 = (model:GetAttribute("S0") :: number?) or 0
-			trackCars[model] = { pivot = pivot, car = TrackLanes.new(s0, speed, len, width, -1, GameConfig.TRACK_LANE) }
+			trackCars[model] = { pivot = pivot, base = base :: Instance, car = TrackLanes.new(s0, speed, len, width, -1, GameConfig.TRACK_LANE) }
 		end
 	elseif model:GetAttribute("Epoch") then
 		trafficCars[model] = true
@@ -94,7 +97,12 @@ task.spawn(function()
 	zones.ChildAdded:Connect(watchZone)
 end)
 
-local LOOP = WorldLayout.trackLength()
+-- Circuit de la base, selon son niveau (l'attribut Level change quand le joueur l'améliore)
+local function pathOf(base: Instance): TrackPath.Path
+	return TrackPath.get(base:GetAttribute("Level") :: number?)
+end
+
+local FAR = 700 -- au-delà, les voitures d'une base ne sont plus animées (invisibles dans la brume)
 
 RunService.RenderStepped:Connect(function(dt: number)
 	local t = Workspace:GetServerTimeNow()
@@ -113,12 +121,21 @@ RunService.RenderStepped:Connect(function(dt: number)
 			trackCars[model] = nil
 		end
 	end
-	for _, list in groups do
-		TrackLanes.step(list, LOOP, GameConfig.TRACK_LANE, dt)
+	local paths: { [Instance]: TrackPath.Path } = {}
+	for folder, list in groups do
+		local path = pathOf(folder.Parent :: Instance)
+		paths[folder] = path
+		TrackLanes.step(list, path.length, GameConfig.TRACK_LANE, dt)
 	end
+	local camera = Workspace.CurrentCamera
+	local eye = if camera then camera.CFrame.Position else Vector3.zero
 	for model, info in trackCars do
+		local path = paths[model.Parent :: Instance]
+		if not path or (info.pivot.Position - eye).Magnitude > FAR then
+			continue
+		end
 		local c = info.car
-		model:PivotTo(info.pivot * WorldLayout.trackLocal(c.s) * CFrame.new(-c.off, 0, 0) * CFrame.Angles(0, c.yaw, 0))
+		model:PivotTo(info.pivot * TrackPath.carLocal(path, c.s) * CFrame.new(-c.off, 0, 0) * CFrame.Angles(0, c.yaw, 0))
 	end
 	for model in trafficCars do
 		if model.Parent then
@@ -128,6 +145,13 @@ RunService.RenderStepped:Connect(function(dt: number)
 		else
 			trafficCars[model] = nil
 		end
+	end
+end)
+
+-- Base améliorée : son de récompense (le nouveau circuit arrive du serveur)
+Remotes.Base.OnClientEvent:Connect(function(event: any)
+	if event == "upgraded" then
+		Sfx.play("reveal_Legendary")
 	end
 end)
 

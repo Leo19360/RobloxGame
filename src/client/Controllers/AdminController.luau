@@ -717,6 +717,16 @@ local function start()
 				refreshDetail()
 			end
 		end, 30)
+		local prBase = row(prog)
+		label(prBase, "Niveau de base", 14, TEXT, BOLD, UDim.new(0, 110), 34)
+		local baseBox = input(prBase, "1", 70)
+		button(prBase, "Fixer", GREY, 60, function()
+			local v = tonumber(baseBox.Text)
+			if v then
+				call("baseLevel", targetArgs({ value = v }))
+				refreshDetail()
+			end
+		end, 30)
 		local pr2 = row(prog)
 		button(pr2, "🔄  Quêtes et cadeau du jour à zéro", GREY, 260, function()
 			call("resetDaily", targetArgs())
@@ -877,6 +887,7 @@ local function start()
 				rebirthBox.PlaceholderText = tostring(r.rebirths)
 			end
 			trainBox.PlaceholderText = tostring(r.trainLevel)
+			baseBox.PlaceholderText = tostring(r.baseLevel)
 			if lastThumb ~= r.userId then
 				lastThumb = r.userId
 				local id = r.userId

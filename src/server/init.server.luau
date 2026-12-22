@@ -33,6 +33,7 @@ local LeaderboardService = require(Services.LeaderboardService)
 local AdminService = require(Services.AdminService)
 local GachaService = require(Services.GachaService)
 local MechanicService = require(Services.MechanicService)
+local BaseUpgradeService = require(Services.BaseUpgradeService)
 
 CarService.loadKit()
 CarService.loadMeshKit()
@@ -56,6 +57,7 @@ AdminService.init()
 GarageService.init()
 GachaService.init(WorldBuilder.bases)
 MechanicService.init(WorldBuilder.alley)
+BaseUpgradeService.init(WorldBuilder.bases)
 
 ------------------------------------------------------------------ état envoyé au client
 local dirty: { [Player]: boolean } = {}
@@ -82,7 +84,8 @@ local function sendState(player: Player)
 		daily = DailyService.snapshot(player, profile),
 		gp = profile.gp,
 		autoPlace = profile.autoPlace,
-		baseSlots = GarageService.SLOTS,
+		baseSlots = GarageService.slots(profile),
+		baseLevel = profile.baseLevel,
 		pilots = profile.pilots,
 		crew = profile.crew,
 	})
@@ -187,7 +190,7 @@ local function onPlayerAdded(player: Player)
 	RebirthService.onLoaded(player, profile)
 	LeaderboardService.onLoaded(player, profile)
 	player:SetAttribute("Loaded", true)
-	BaseService.refresh(player)
+	BaseUpgradeService.apply(player) -- circuit du bon niveau, puis les voitures
 	GachaService.showCrew(player)
 	sendState(player)
 end
@@ -204,6 +207,7 @@ Players.PlayerRemoving:Connect(function(player)
 	HookShopService.onLeave(player)
 	RebirthService.onLeave(player)
 	GachaService.onLeave(player)
+	BaseUpgradeService.onLeave(player)
 	BaseService.release(player)
 	LeaderboardService.onLeave(player)
 	PlayerDataService.release(player)
@@ -222,6 +226,9 @@ if RunService:IsStudio() then
 			return false
 		end
 		profile.money += grant.money or 0
+		if grant.baseLevel then
+			BaseUpgradeService.setLevel(player, grant.baseLevel)
+		end
 		if grant.force then
 			profile.force += grant.force
 			player:SetAttribute("Force", profile.force)
