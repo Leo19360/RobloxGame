@@ -2,13 +2,24 @@
 -- Gacha des pilotes : 3 œufs (bronze, argent, or) achetés au podium de sa base, 13 pilotes
 -- différents par œuf (39 en tout, jamais deux fois le même design) : 3 communs, 3 peu communs,
 -- 2 rares, 2 épiques, 1 légendaire, 1 mythique, 1 secret.
+-- Pilotes spéciaux : 5 par œuf spécial de la boutique Robux (PAID_EGGS, un par rareté) et ceux du pass de combat
+-- (PASS). Ils ne se vendent pas (value = 0) ; un double devient de la Force (EconomyConfig.ROBUX.DOUBLE).
 -- Un pilote équipé (3 au plus) augmente l'argent des voitures de la base ET la Force gagnée au tir à la corde :
 -- deux bonus en % selon la rareté, multipliés par le rang de l'œuf. L'équipe se tient sur les marches du podium.
 --
 -- Design : chaque pilote est une figurine sculptée dans Blender (blender/pilots.py : casque, tenue, pose,
 -- objet) assemblée par PilotFactory. suit et accent : couleurs de secours et des effets ; scale : taille.
 
-export type Egg = { id: string, name: string, price: number, rank: number, color: Color3, accent: Color3 }
+export type Egg = {
+	id: string,
+	name: string,
+	price: number,
+	rank: number,
+	color: Color3,
+	accent: Color3,
+	paid: boolean?, -- œuf spécial ou pass de combat : jamais vendu contre l'argent du jeu
+	odds: { [string]: number }?, -- chance (%) de chaque rareté (rempli plus bas)
+}
 export type Pilot = {
 	id: string,
 	name: string,
@@ -35,6 +46,13 @@ PilotConfig.EGGS = {
 	{ id = "silver", name = "Œuf d'argent", price = 0, rank = 2, color = C(206, 214, 226), accent = C(110, 120, 140) },
 	{ id = "gold", name = "Œuf d'or", price = 0, rank = 3, color = C(255, 200, 40), accent = C(200, 120, 20) },
 } :: { Egg }
+
+PilotConfig.PAID_EGGS = {
+	{ id = "neon", name = "Œuf Néon", price = 0, rank = 4, color = C(255, 70, 190), accent = C(40, 225, 255), paid = true },
+	{ id = "galaxie", name = "Œuf Galaxie", price = 0, rank = 5, color = C(140, 100, 255), accent = C(255, 210, 110), paid = true },
+} :: { Egg }
+-- Pas un œuf : la provenance des pilotes gagnés dans le pass de combat
+PilotConfig.PASS = { id = "pass", name = "Pass de combat", price = 0, rank = 6, color = C(90, 190, 255), accent = C(255, 196, 60), paid = true } :: Egg
 
 -- Chiffres dans EconomyConfig.GACHA
 PilotConfig.ODDS = G.ODDS
@@ -85,6 +103,24 @@ PilotConfig.list = {
 	{ id = "roidore", name = "Roi Doré", egg = "gold", rarity = "Legendary", suit = C(255, 200, 40), accent = C(200, 30, 50) },
 	{ id = "vitesse", name = "Dieu de la Vitesse", egg = "gold", rarity = "Mythic", suit = C(250, 250, 255), accent = C(255, 210, 80), scale = 1.08 },
 	{ id = "eclipse", name = "L'Éclipse", egg = "gold", rarity = "Secret", suit = C(15, 12, 25), accent = C(160, 80, 255), scale = 1.1 },
+
+	-- Œuf Néon (boutique Robux) : la nuit sur la piste
+	{ id = "pixel", name = "Pixel", egg = "neon", rarity = "Rare", suit = C(60, 90, 230), accent = C(90, 255, 170) },
+	{ id = "djderapage", name = "DJ Dérapage", egg = "neon", rarity = "Epic", suit = C(120, 50, 200), accent = C(255, 80, 200) },
+	{ id = "laserlola", name = "Laser Lola", egg = "neon", rarity = "Legendary", suit = C(255, 60, 160), accent = C(60, 235, 255) },
+	{ id = "hologramme", name = "Hologramme", egg = "neon", rarity = "Mythic", suit = C(70, 200, 255), accent = C(200, 250, 255) },
+	{ id = "leglitch", name = "Le Glitch", egg = "neon", rarity = "Secret", suit = C(20, 20, 26), accent = C(60, 255, 120) },
+
+	-- Œuf Galaxie (boutique Robux) : venus d'ailleurs
+	{ id = "martien", name = "Martien Marcel", egg = "galaxie", rarity = "Rare", suit = C(110, 210, 80), accent = C(200, 210, 225) },
+	{ id = "nebula", name = "Comtesse Nébula", egg = "galaxie", rarity = "Epic", suit = C(130, 60, 190), accent = C(255, 150, 230) },
+	{ id = "supernova", name = "Supernova", egg = "galaxie", rarity = "Legendary", suit = C(255, 140, 40), accent = C(255, 240, 160) },
+	{ id = "saturne", name = "Seigneur Saturne", egg = "galaxie", rarity = "Mythic", suit = C(214, 170, 110), accent = C(120, 90, 200) },
+	{ id = "trounoir", name = "Trou Noir", egg = "galaxie", rarity = "Secret", suit = C(12, 10, 22), accent = C(255, 160, 60) },
+
+	-- Pass de combat, saison 1 « Grand Froid » : gagnés à un palier, jamais tirés au sort
+	{ id = "flocon", name = "Flocon", egg = "pass", rarity = "Epic", suit = C(150, 215, 255), accent = C(255, 255, 255) },
+	{ id = "yetiturbo", name = "Yéti Turbo", egg = "pass", rarity = "Legendary", suit = C(236, 244, 255), accent = C(60, 150, 255) },
 } :: { Pilot }
 
 PilotConfig.byId = {} :: { [string]: Pilot }
@@ -93,9 +129,17 @@ PilotConfig.byEgg = {} :: { [string]: { Pilot } }
 
 for _, egg in PilotConfig.EGGS do
 	egg.price = assert(G.PRICES[egg.id], "EconomyConfig.GACHA : prix manquant " .. egg.id)
+	egg.odds = G.ODDS
 	PilotConfig.eggById[egg.id] = egg
 	PilotConfig.byEgg[egg.id] = {}
 end
+for _, egg in PilotConfig.PAID_EGGS do
+	egg.odds = G.PAID_ODDS
+	PilotConfig.eggById[egg.id] = egg
+	PilotConfig.byEgg[egg.id] = {}
+end
+PilotConfig.eggById.pass = PilotConfig.PASS
+PilotConfig.byEgg.pass = {}
 for _, p in PilotConfig.list do
 	local egg = PilotConfig.eggById[p.egg]
 	assert(egg, "PilotConfig : œuf inconnu " .. p.egg)
@@ -116,15 +160,33 @@ do -- ouvrir un œuf pour revendre le pilote ne doit jamais rapporter
 	assert(back < 1, "EconomyConfig.GACHA.SELL : la revente rapporte plus que le prix de l'œuf")
 end
 
--- Chance (en %) d'un pilote précis dans son œuf
+-- Les chances affichées doivent être les vraies : 100 % en tout, et un pilote au moins pour chaque rareté annoncée
+for id, egg in PilotConfig.eggById do
+	local sum = 0
+	for rarity, odds in egg.odds or {} do
+		sum += odds
+		local found = false
+		for _, p in PilotConfig.byEgg[id] do
+			found = found or p.rarity == rarity
+		end
+		assert(found, "PilotConfig : pas de pilote " .. rarity .. " dans " .. id)
+	end
+	assert(egg.odds == nil or math.abs(sum - 100) < 1e-6, "PilotConfig : les chances de " .. id .. " ne font pas 100 %")
+end
+
+-- Chance (en %) d'un pilote précis dans son œuf (0 : pilote du pass de combat, jamais tiré au sort)
 function PilotConfig.chanceOf(pilot: Pilot): number
+	local odds = PilotConfig.eggById[pilot.egg].odds
+	if not odds then
+		return 0
+	end
 	local same = 0
 	for _, p in PilotConfig.byEgg[pilot.egg] do
 		if p.rarity == pilot.rarity then
 			same += 1
 		end
 	end
-	return PilotConfig.ODDS[pilot.rarity] / same
+	return odds[pilot.rarity] / same
 end
 
 -- Tirage d'un pilote dans un œuf (r dans [0, 1[)

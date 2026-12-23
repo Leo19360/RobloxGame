@@ -328,7 +328,26 @@ end
 player:GetAttributeChangedSignal("AutoLaunch"):Connect(refreshAuto)
 refreshAuto()
 
--- Écran tactile : LANCER et AUTO à gauche du bouton Courir, à droite de la jauge (en bas à droite, le
+-- Lancers super chanceux (offerts chaque jour par le VIP) : un clic arme le prochain tirage, un autre l'annule
+local superButton = Ui.button({ Name = "SuperLuck", Text = "", BackgroundColor3 = Color3.fromRGB(160, 80, 255), Visible = false, Parent = gui }, function()
+	Sfx.play("click")
+	Remotes.Launch:FireServer("superluck", not (player:GetAttribute("SuperArmed") == true))
+end)
+Ui.skinPlate(superButton)
+UI.superButton = superButton
+UI.superLeft = 0 -- lancers super chanceux restants
+local function refreshSuper()
+	local armed = player:GetAttribute("SuperArmed") == true
+	superButton.Text = if armed then "SUPER LANCER ARMÉ !" else string.format("SUPER LANCER (%d)", UI.superLeft)
+	superButton.BackgroundColor3 = if armed then Color3.fromRGB(255, 180, 30) else Color3.fromRGB(160, 80, 255)
+end
+player:GetAttributeChangedSignal("SuperArmed"):Connect(refreshSuper)
+State.observe(function(data)
+	UI.superLeft = data.superLuck or 0
+	refreshSuper()
+end)
+
+-- Écran tactile : LANCER, AUTO et SUPER LANCER à gauche du bouton Courir, à droite de la jauge (en bas à droite, le
 -- bouton de saut de Roblox les recouvrait). Ordinateur : AUTO en bas à droite de la jauge.
 -- Argent et Force : l'un sur l'autre dans le coin ; écran tactile : côte à côte, à droite du joystick.
 local function placeLaunchButtons()
@@ -347,6 +366,9 @@ local function placeLaunchButtons()
 	autoButton.AnchorPoint = if touch then Vector2.new(1, 1) else Vector2.new(0.5, 0.5)
 	autoButton.Position = if touch then UDim2.new(1, -194, 1, -300 - up) else UDim2.new(0.5, GAUGE_X + 170, GAUGE_Y, 150)
 	autoButton.Size = if touch then UDim2.fromOffset(170, 58) else UDim2.fromOffset(160, 44)
+	superButton.AnchorPoint = autoButton.AnchorPoint
+	superButton.Position = if touch then UDim2.new(1, -194, 1, -368 - up) else UDim2.new(0.5, GAUGE_X + 190, GAUGE_Y, 204)
+	superButton.Size = if touch then UDim2.fromOffset(216, 58) else UDim2.fromOffset(200, 44)
 end
 UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(placeLaunchButtons)
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeLaunchButtons)

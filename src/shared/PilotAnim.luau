@@ -25,7 +25,7 @@ local A = CFrame.Angles
 local sin = math.sin
 
 -- Pilotes qui flottent au-dessus du sol
-local HOVER = { fantome = true, comete = true, phenix = true, vitesse = true, eclipse = true }
+local HOVER = { fantome = true, comete = true, phenix = true, vitesse = true, eclipse = true, supernova = true, trounoir = true }
 local EGG_CENTER = Vector3.new(0, 2.25, 0)
 
 function PilotAnim.rig(model: Model, id: string): Rig

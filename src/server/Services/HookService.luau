@@ -9,6 +9,8 @@
 --      carte de la voiture. Choix : GARDER (elle part sur la base), VENDRE, ou RELANCER avec un
 --      jeton (nouveau tirage dans la même zone, chance x GameConfig.REROLL_LUCK).
 --   4. Lancer automatique : le serveur relance seul tant que le joueur reste dans la zone.
+--      Il fait partie de la boutique Robux (passe « auto ») dès que ce passe existe.
+--      Lancer super chanceux (offerts par le VIP) : le joueur l'arme, il sert au prochain tirage, chance x PERKS.SUPER_LUCK.
 --   5. Décrochage & Boost : pendant le vol, un clic décroche le crochet ; près du sommet de
 --      l'arc, il file plus loin (GameConfig.BOOST). Le serveur juge le timing et le bonus.
 -- Le client n'envoie jamais de résultat : seulement « j'ai cliqué à tel instant » et ses choix.
@@ -21,6 +23,8 @@ local ZoneConfig = require(Shared.Config.ZoneConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local GameConfig = require(Shared.Config.GameConfig)
 local HookConfig = require(Shared.Config.HookConfig)
+local EconomyConfig = require(Shared.Config.EconomyConfig)
+local RobuxConfig = require(Shared.Config.RobuxConfig)
 local WorldLayout = require(Shared.WorldLayout)
 local Odds = require(Shared.Odds)
 local CarConfig = require(Shared.Config.CarConfig)
@@ -72,6 +76,7 @@ type State = {
 	token: number,
 	flight: Flight?,
 	gaugeLuck: number, -- multiplicateur de la jauge de chance du dernier lancer
+	super: boolean, -- lancer super chanceux armé (attribut SuperArmed)
 }
 
 local states: { [Player]: State } = {}
@@ -82,7 +87,7 @@ local function getState(player: Player): State
 	if existing then
 		return existing
 	end
-	local s: State = { phase = "idle", lastLaunch = 0, pending = nil, impact = nil, autoDecide = nil, auto = false, autoSince = 0, autoTicket = 0, autoToggle = 0, token = 0, flight = nil, gaugeLuck = 1 }
+	local s: State = { phase = "idle", lastLaunch = 0, pending = nil, impact = nil, autoDecide = nil, auto = false, autoSince = 0, autoTicket = 0, autoToggle = 0, token = 0, flight = nil, gaugeLuck = 1, super = false }
 	states[player] = s
 	return s
 end
@@ -160,6 +165,11 @@ local function setAuto(player: Player, state: State, on: boolean)
 	state.auto = on
 	state.autoTicket += 1
 	player:SetAttribute("AutoLaunch", on)
+end
+
+-- Le lancer auto est vendu en Robux ; tant que le passe n'est pas créé sur Roblox, il reste gratuit dans le jeu publié
+local function canAuto(player: Player): boolean
+	return not RobuxConfig.sellable(RobuxConfig.byKey.auto) or PerksService.has(player, "auto")
 end
 
 local function scheduleAuto(player: Player, state: State)
@@ -247,12 +257,23 @@ local function decideLater(player: Player, state: State, result: Result, delay: 
 	end)
 end
 
+local function armSuper(player: Player, state: State, on: boolean)
+	state.super = on
+	player:SetAttribute("SuperArmed", if on then true else nil)
+end
+
 local function reveal(player: Player, state: State, zoneIndex: number, luck: number, rerolled: boolean)
 	local profile = PlayerDataService.get(player)
 	local at = state.impact
 	if not profile or not at then
 		state.phase = "idle"
 		return
+	end
+	local super = state.super and not rerolled and profile.superLuck > 0
+	if super then
+		profile.superLuck -= 1
+		luck *= EconomyConfig.PERKS.SUPER_LUCK
+		armSuper(player, state, false)
 	end
 	local car = Odds.roll(random, zoneIndex, luck)
 	-- Studio seulement : Workspace.ThrowTestCar (id de voiture) force le tirage pour tester les effets
@@ -298,7 +319,7 @@ local function reveal(player: Player, state: State, zoneIndex: number, luck: num
 	if state.auto and rarity.index < GameConfig.SCENE_AUTO_FROM and not result.isNew then
 		scene = 0
 	end
-	Remotes.Hook:FireClient(player, { phase = "reveal", result = result, at = at, suspense = suspense, scene = scene, startedAt = startedAt, tokens = profile.tokens })
+	Remotes.Hook:FireClient(player, { phase = "reveal", result = result, at = at, suspense = suspense, scene = scene, startedAt = startedAt, tokens = profile.tokens, super = super })
 	Remotes.HookFx:FireAllClients({ phase = "reveal", owner = player.UserId, carId = car.id, at = at, suspense = suspense, startedAt = startedAt })
 	if rarity.index >= 5 then
 		task.delay(suspense, function()
@@ -335,7 +356,7 @@ launch = function(player: Player, state: State, gauge: number)
 	local flight: Flight = { from = from, to = at, startedAt = now, duration = duration, distance = distance, range = range, released = state.auto or not GameConfig.BOOST.ENABLED, boost = nil }
 	state.flight = flight
 	local startZone = ZoneConfig.atDistance(distance) or ZoneConfig.list[1]
-	Remotes.Hook:FireClient(player, { phase = "flying", zone = startZone.index, distance = math.floor(distance), from = from, to = at, duration = duration, startedAt = now, gauge = gauge, tier = tier, luck = state.gaugeLuck, canRelease = not state.auto and GameConfig.BOOST.ENABLED })
+	Remotes.Hook:FireClient(player, { phase = "flying", zone = startZone.index, distance = math.floor(distance), from = from, to = at, duration = duration, startedAt = now, gauge = gauge, tier = tier, luck = state.gaugeLuck, super = state.super, canRelease = not state.auto and GameConfig.BOOST.ENABLED })
 	Remotes.HookFx:FireAllClients({ phase = "throw", owner = player.UserId, from = from, to = at, duration = duration, startedAt = now })
 	-- Attend la fin du vol ; un Décrochage peut la repousser (flight est alors modifié)
 	while true do
@@ -383,7 +404,7 @@ local function windup(player: Player, state: State, gauge: number)
 	end
 	local now = workspace:GetServerTimeNow()
 	local tier = GameConfig.gaugeTier(gauge)
-	Remotes.Hook:FireClient(player, { phase = "windup", startedAt = now, duration = duration, tier = tier, luck = GameConfig.gaugeLuck(tier) })
+	Remotes.Hook:FireClient(player, { phase = "windup", startedAt = now, duration = duration, tier = tier, luck = GameConfig.gaugeLuck(tier), super = state.super })
 	Remotes.HookFx:FireAllClients({ phase = "windup", owner = player.UserId, startedAt = now, duration = duration })
 	task.wait(duration)
 	if token ~= state.token or not player.Parent then
@@ -509,9 +530,20 @@ function HookService.init()
 				return
 			end
 			state.autoToggle = os.clock()
+			if value and not canAuto(player) then
+				Remotes.Robux:FireClient(player, "open", "auto")
+				return
+			end
 			setAuto(player, state, value)
 			if state.auto and state.phase == "idle" then
 				scheduleAuto(player, state)
+			end
+			return
+		end
+		if action == "superluck" then
+			local profile = PlayerDataService.get(player)
+			if type(value) == "boolean" and profile and (not value or profile.superLuck > 0) then
+				armSuper(player, state, value)
 			end
 			return
 		end

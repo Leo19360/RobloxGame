@@ -2,7 +2,8 @@
 -- Vitrine d'une voiture dans un ViewportFrame (menus) : la voiture entre en glissant depuis la gauche,
 -- freine et se pose sur sa suspension, puis tourne sur une plaque comme dans un salon automobile.
 -- La lumière du cadre (LightDirection) tourne lentement : le reflet glisse sur la carrosserie.
--- Fond dégradé et anneau de plaque à la couleur de la rareté. Rien n'est créé hors du cadre.
+-- Fond dégradé et anneau de plaque à la couleur de la rareté. Le dégradé est sur un cadre à part, « Backdrop », juste
+-- derrière : posé sur le ViewportFrame, il assombrirait aussi la voiture.
 --
 --   local sc = CarShowcase.new(viewport)
 --   sc:show(carId, look)  -- change de voiture (animation d'entrée) ; look : réglages de l'atelier (CarStats.look)
@@ -57,17 +58,25 @@ function CarShowcase.new(view: ViewportFrame): Showcase
 	camera.FieldOfView = 30
 	camera.Parent = view
 	view.CurrentCamera = camera
-	view.BackgroundColor3 = Color3.new(1, 1, 1) -- le dégradé donne la couleur du fond
+	view.BackgroundTransparency = 1
 	local world = Instance.new("WorldModel")
 	world.Parent = view
-	local gradient = view:FindFirstChild("ShowcaseGradient") :: UIGradient?
-	if not gradient then
-		local g = Instance.new("UIGradient")
-		g.Name = "ShowcaseGradient"
-		g.Rotation = 90
-		g.Parent = view
-		gradient = g
+	local backdrop = Instance.new("Frame")
+	backdrop.Name = "Backdrop"
+	backdrop.AnchorPoint, backdrop.Position, backdrop.Size = view.AnchorPoint, view.Position, view.Size
+	backdrop.BorderSizePixel = 0
+	backdrop.BackgroundColor3 = Color3.new(1, 1, 1) -- le dégradé donne la couleur
+	backdrop.ZIndex = view.ZIndex - 1
+	local corner = view:FindFirstChildOfClass("UICorner")
+	if corner then
+		corner:Clone().Parent = backdrop
 	end
+	local gradient = Instance.new("UIGradient")
+	gradient.Rotation = 90
+	gradient.Color = ColorSequence.new(C(20, 22, 30), C(52, 58, 80))
+	gradient.Parent = backdrop
+	backdrop.Parent = view.Parent
+	view.Visible = false -- rien à montrer avant show
 	local disc = piece(world, { Shape = Enum.PartType.Cylinder, Material = Enum.Material.SmoothPlastic, Color = C(34, 36, 46), Size = Vector3.new(0.4, 10, 10), CFrame = CFrame.new(0, -0.2, 0) * CFrame.Angles(0, 0, math.rad(90)) })
 	local ring = piece(world, { Shape = Enum.PartType.Cylinder, Material = Enum.Material.SmoothPlastic, Color = C(120, 130, 160), Size = Vector3.new(0.3, 10.5, 10.5), CFrame = CFrame.new(0, -0.3, 0) * CFrame.Angles(0, 0, math.rad(90)) })
 	local self = setmetatable({
@@ -80,7 +89,7 @@ function CarShowcase.new(view: ViewportFrame): Showcase
 		size = Vector3.one,
 		disc = disc,
 		ring = ring,
-		gradient = gradient :: UIGradient,
+		gradient = gradient,
 		age = 0,
 		spin = 0,
 		pitch = 0,
@@ -99,6 +108,7 @@ function CarShowcase.show(self: Showcase, carId: string?, look: CarStats.Look?)
 		self.model:Destroy()
 		self.model = nil
 	end
+	self.view.Visible = carId ~= nil
 	if not carId then
 		return
 	end

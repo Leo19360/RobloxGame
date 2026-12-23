@@ -399,7 +399,6 @@ function PlayerDataService.save(player: Player, release: boolean?): boolean
 		return false
 	end
 	saving[player] = (saving[player] or 0) + 1
-	local snapshot = table.clone(profile)
 	local lost = false
 	local ok, err = withRetries(function()
 		currentStore:UpdateAsync(key(player), function(old)
@@ -408,7 +407,8 @@ function PlayerDataService.save(player: Player, release: boolean?): boolean
 				lost = true
 				return nil -- un autre serveur a repris le profil : on n'écrase rien
 			end
-			local data = table.clone(snapshot) :: any
+			-- le profil tel qu'il est au moment d'écrire : un gain et son reçu d'achat partent toujours ensemble
+			local data = table.clone(profile) :: any
 			data.lock = if release then nil else { job = game.JobId, t = os.time() }
 			return data, { player.UserId }
 		end)
@@ -468,17 +468,34 @@ function PlayerDataService.track(player: Player, stat: string, amount: number?)
 	end
 end
 
--- Remise à zéro (panneau admin) : profil neuf à la place de l'ancien, sauvegardé normalement ensuite
+-- Remise à zéro (panneau admin) : profil neuf à la place de l'ancien, sauvegardé normalement ensuite. Ce qui a été
+-- acheté en Robux reste : reçus, pilotes des œufs spéciaux, voitures à part, lancers super chanceux, pass premium.
 function PlayerDataService.reset(player: Player): Profile?
 	local profile = profiles[player] :: any
 	if not profile then
 		return nil
 	end
+	local fresh = defaultProfile()
+	fresh.serial = profile.serial
+	fresh.receipts = profile.receipts
+	fresh.superLuck, fresh.vipDay = profile.superLuck, profile.vipDay
+	fresh.season.id, fresh.season.premium = profile.season.id, profile.season.premium
+	for id, n in profile.pilots do
+		local pilot = PilotConfig.byId[id]
+		if pilot and PilotConfig.eggById[pilot.egg].paid then
+			fresh.pilots[id] = n
+		end
+	end
+	for _, owned in profile.cars do
+		if CarConfig.byId[owned.carId].special then
+			table.insert(fresh.cars, owned)
+		end
+	end
 	-- sur place : les services qui gardent une référence au profil voient le profil neuf
 	for k in profile do
 		profile[k] = nil
 	end
-	for k, v in defaultProfile() :: any do
+	for k, v in fresh :: any do
 		profile[k] = v
 	end
 	PlayerDataService.changed(player)

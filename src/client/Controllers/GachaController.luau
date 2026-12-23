@@ -5,7 +5,8 @@
 --  * ouverture plein écran à la réception de Remotes.Gacha : l'œuf tremble 3 fois de plus en plus fort et se
 --    fissure à chaque coup (lueur de la rareté au 3e pour Légendaire et plus), flash, les deux moitiés de la
 --    coquille s'envolent et le pilote bondit devant des rayons de la couleur de sa rareté, avec son nom,
---    sa rareté, sa chance et son bonus.
+--    sa rareté, sa chance et son bonus. Œufs achetés par lot en Robux ({ egg, many }) : l'ouverture montre le meilleur
+--    pilote, puis une grille montre tous les autres. Un œuf payé n'est jamais coupé par le suivant : ils font la queue.
 -- Le menu « Pilotes » est dans PilotsController.
 
 local CollectionService = game:GetService("CollectionService")
@@ -121,12 +122,31 @@ local infoLabel = Ui.label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2
 local newLabel = Ui.heavy({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0.45, -236), Size = UDim2.fromOffset(420, 44), Text = "", ZIndex = 85, Parent = stage }, 2.5)
 local hint = Ui.label({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -24), Size = UDim2.fromOffset(400, 22), Text = "Touche l'écran pour continuer", Font = Ui.BODY, TextColor3 = C(200, 200, 215), ZIndex = 85, Visible = false, Parent = stage })
 
+-- Résultats d'un lot : une carte par œuf ouvert
+local grid = Ui.new("Frame", { Name = "Results", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(1010, 640), BackgroundTransparency = 1, Visible = false, ZIndex = 86, Parent = stage }) :: Frame
+local gridTitle = Ui.heavy({ Size = UDim2.new(1, 0, 0, 54), Text = "", TextColor3 = C(255, 226, 90), ZIndex = 87, Parent = grid }, 3.5)
+local gridCards = Ui.new("Frame", { Position = UDim2.fromOffset(0, 66), Size = UDim2.new(1, 0, 0, 520), BackgroundTransparency = 1, ZIndex = 86, Parent = grid }) :: Frame
+Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(190, 250), CellPadding = UDim2.fromOffset(12, 14), HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder, FillDirectionMaxCells = 5, Parent = gridCards })
+
 local playing = 0
 local canClose = false
+local paid = false -- un œuf payé en Robux est à l'écran
+local after: (() -> ())? = nil -- ce qui suit l'ouverture (grille d'un lot)
+local pending: { any } = {}
+local playNext: () -> ()
 local function close()
 	playing += 1
+	local follow = after
+	after = nil
+	if follow then
+		follow()
+		return
+	end
 	overlay.Visible = false
+	grid.Visible = false
 	view:ClearAllChildren()
+	paid = false
+	playNext()
 end
 overlay.Activated:Connect(function()
 	if canClose then
@@ -153,6 +173,7 @@ local function hatch(result: any)
 	canClose = false
 	hint.Visible = false
 	setTexts(false)
+	grid.Visible = false
 	view:ClearAllChildren()
 	overlay.Visible = true
 	overlay.BackgroundTransparency = 1
@@ -293,6 +314,9 @@ local function hatch(result: any)
 	if result.isNew then
 		newLabel.Text = "NOUVEAU PILOTE !"
 		newLabel.TextColor3 = C(120, 255, 140)
+	elseif result.force then
+		newLabel.Text = "DOUBLE : +" .. Format.number(result.force) .. " FORCE"
+		newLabel.TextColor3 = PilotView.FORCE
 	else -- déjà découvert (count vaut 1 si les autres exemplaires ont été vendus)
 		newLabel.Text = if result.count > 1 then "DOUBLE ×" .. tostring(result.count) else "DÉJÀ DÉCOUVERT"
 		newLabel.TextColor3 = C(200, 205, 220)
@@ -322,9 +346,87 @@ local function hatch(result: any)
 	end
 end
 
-Remotes.Gacha.OnClientEvent:Connect(function(result)
-	if type(result) == "table" then
+local function rank(id: string): number
+	return RarityConfig.byId[PilotConfig.byId[id].rarity].index
+end
+
+-- Grille des pilotes d'un lot, du plus rare au plus courant ; les cartes arrivent une par une
+local function showMany(many: { any })
+	playing += 1
+	local token = playing
+	canClose = false
+	hint.Visible = false
+	setTexts(false)
+	view:ClearAllChildren()
+	rays.Visible = false
+	glow.BackgroundTransparency = 1
+	for _, c in gridCards:GetChildren() do
+		if c:IsA("Frame") then
+			c:Destroy()
+		end
+	end
+	gridTitle.Text = string.format("%d PILOTES !", #many)
+	grid.Visible = true
+	local sorted = table.clone(many)
+	table.sort(sorted, function(a, b)
+		return rank(a.pilot) > rank(b.pilot)
+	end)
+	for i, given in sorted do
+		local pilot = PilotConfig.byId[given.pilot]
+		local rarity = RarityConfig.byId[pilot.rarity]
+		local cell = Ui.new("Frame", { Name = "Result" .. i, LayoutOrder = i, BackgroundTransparency = 1, ZIndex = 86, Parent = gridCards }) :: Frame
+		local f = Ui.panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundColor3 = C(34, 37, 52), ZIndex = 87, Parent = cell })
+		local stroke = f:FindFirstChildOfClass("UIStroke") :: UIStroke
+		stroke.Color, stroke.Thickness = rarity.color, 4
+		PilotView.setPortrait(PilotView.portrait(f, UDim2.fromOffset(6, 6), UDim2.new(1, -12, 0, 144), 88), pilot.id, true)
+		Ui.heavy({ Position = UDim2.fromOffset(8, 154), Size = UDim2.new(1, -16, 0, 30), Text = pilot.name, ZIndex = 90, Parent = f }, 2.5)
+		Ui.heavy({ Position = UDim2.fromOffset(8, 185), Size = UDim2.new(1, -16, 0, 25), Text = rarity.name, TextColor3 = rarity.color, ZIndex = 90, Parent = f }, 2)
+		Ui.heavy({ Position = UDim2.fromOffset(8, 212), Size = UDim2.new(1, -16, 0, 28), Text = if given.isNew then "NOUVEAU !" else "+" .. Format.number(given.force or 0) .. " Force", TextColor3 = if given.isNew then C(120, 255, 140) else PilotView.FORCE, ZIndex = 90, Parent = f }, 2)
+		local s = Ui.new("UIScale", { Scale = 0.2, Parent = f }) :: UIScale
+		TweenService:Create(s, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		Sfx.play("pull", 1 + i * 0.06)
+		task.wait(0.09)
+		if playing ~= token then
+			return
+		end
+	end
+	canClose = true
+	hint.Visible = true
+end
+
+playNext = function()
+	local result = table.remove(pending, 1)
+	if not result then
+		return
+	end
+	after = nil
+	paid = result.many ~= nil
+	if not paid then
 		task.spawn(hatch, result)
+		return
+	end
+	local best = result.many[1]
+	for _, given in result.many do
+		local a, b = rank(given.pilot), rank(best.pilot)
+		if a > b or (a == b and given.isNew and not best.isNew) then
+			best = given
+		end
+	end
+	if #result.many > 1 then
+		after = function()
+			task.spawn(showMany, result.many)
+		end
+	end
+	task.spawn(hatch, { egg = result.egg, pilot = best.pilot, isNew = best.isNew, force = best.force, equipped = best.equipped, count = 1 })
+end
+
+Remotes.Gacha.OnClientEvent:Connect(function(result)
+	if type(result) ~= "table" then
+		return
+	end
+	table.insert(pending, result)
+	if not overlay.Visible or not paid then
+		playNext()
 	end
 end)
 

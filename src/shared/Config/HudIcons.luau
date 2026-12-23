@@ -9,6 +9,8 @@ end
 return {
 	-- tuiles de la colonne de menus (nom de la tuile -> image)
 	tiles = {
+		RobuxButton = id(15403066964), -- magasin (boutique Robux)
+		BattlePassButton = id(17368068524), -- récompenses
 		base = id(15403180857), -- maison
 		alley = id(16670799841), -- fusée
 		training = id(17368490346), -- peinture (l'atelier de la colline)
@@ -31,6 +33,18 @@ return {
 	back = id(17368177673),
 	check = id(17368190066),
 	lock = id(17368080973),
+	robux = id(15403000023),
+	-- articles de la boutique Robux (RobuxConfig)
+	shop = {
+		vip = id(16912465495),
+		money2 = id(15402870039),
+		force2 = id(15403007921),
+		luck2 = id(17368085981),
+		auto = id(16670799841),
+		egg = id(17368104272),
+		cash = { id(15402858705), id(15402864619), id(15402870039), id(15402872439) },
+		lucky = id(17368085294),
+	},
 	-- rayons de l'atelier (AtelierController)
 	tune = {
 		paint = id(17368490346),

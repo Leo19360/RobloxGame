@@ -70,11 +70,10 @@ local function startSession(player: Player, session: Session, root: BasePart)
 	player:SetAttribute("TrainStart", now)
 end
 
-local function addForce(player: Player, profile: PlayerDataService.Profile, amount: number)
+-- Ajoute de la Force telle quelle (achat, pass de combat, pilote en double) et annonce les zones ouvertes
+function TrainingService.give(player: Player, profile: PlayerDataService.Profile, amount: number)
 	local before = ZoneConfig.unlockedFor(profile.force)
-	-- boost de Force du serveur lancé depuis le panneau admin (AdminService, attribut ServerForceBoost)
-	local boost = workspace:GetAttribute("ServerForceBoost")
-	profile.force += amount * PerksService.forceMult(profile) * (if type(boost) == "number" and boost > 1 then boost else 1)
+	profile.force += amount
 	player:SetAttribute("Force", profile.force)
 	local after = ZoneConfig.unlockedFor(profile.force)
 	for i = before + 1, after do
@@ -82,6 +81,17 @@ local function addForce(player: Player, profile: PlayerDataService.Profile, amou
 		Remotes.Notify:FireClient(player, string.format("Zone %d débloquée : %s !", zone.index, zone.name), zone.color)
 	end
 	PlayerDataService.changed(player)
+end
+
+-- Force que ce joueur gagnerait en tant de minutes de tir à la corde
+function TrainingService.minutes(profile: PlayerDataService.Profile, minutes: number): number
+	return math.floor(TrainingConfig.perMinute(profile.trainLevel, PerksService.forceMult(profile)) * minutes)
+end
+
+-- Force d'une traction : × les bonus du joueur et le boost du serveur (panneau admin, attribut ServerForceBoost)
+local function addForce(player: Player, profile: PlayerDataService.Profile, amount: number)
+	local boost = workspace:GetAttribute("ServerForceBoost")
+	TrainingService.give(player, profile, amount * PerksService.forceMult(profile) * (if type(boost) == "number" and boost > 1 then boost else 1))
 end
 
 local function updateTraining(player: Player, now: number)

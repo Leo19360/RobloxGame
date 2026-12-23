@@ -35,6 +35,7 @@ local AdminService = require(Services.AdminService)
 local GachaService = require(Services.GachaService)
 local BaseUpgradeService = require(Services.BaseUpgradeService)
 local TuningService = require(Services.TuningService)
+local RobuxService = require(Services.RobuxService)
 
 CarService.loadKit()
 CarService.loadMeshKit()
@@ -61,6 +62,7 @@ GarageService.init()
 GachaService.init(WorldBuilder.bases)
 BaseUpgradeService.init()
 TuningService.init()
+RobuxService.init()
 
 ------------------------------------------------------------------ état envoyé au client
 local dirty: { [Player]: boolean } = {}
@@ -96,6 +98,8 @@ local function sendState(player: Player)
 		pilotLocks = profile.pilotLocks,
 		crew = profile.crew,
 		looks = profile.looks,
+		superLuck = profile.superLuck,
+		luck = HookService.luckFor(player), -- chance du joueur, jauge de lancer au plus bas
 	})
 end
 
@@ -111,6 +115,15 @@ PlayerDataService.Changed:Connect(function(player: Player, profile: PlayerDataSe
 				sendState(player)
 			end
 		end)
+	end
+end)
+
+-- le boost de chance du serveur change les probabilités affichées à tout le monde
+workspace:GetAttributeChangedSignal("ServerLuck"):Connect(function()
+	for _, player in game:GetService("Players"):GetPlayers() do
+		if PlayerDataService.get(player) then
+			PlayerDataService.changed(player)
+		end
 	end
 end)
 
@@ -203,6 +216,7 @@ local function onPlayerAdded(player: Player)
 	BaseUpgradeService.apply(player) -- circuit du bon niveau, puis les voitures
 	GachaService.showCrew(player)
 	sendState(player)
+	RobuxService.onLoaded(player)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -218,6 +232,7 @@ Players.PlayerRemoving:Connect(function(player)
 	RebirthService.onLeave(player)
 	GachaService.onLeave(player)
 	BaseUpgradeService.onLeave(player)
+	RobuxService.onLeave(player)
 	BaseService.release(player)
 	LeaderboardService.onLeave(player)
 	PlayerDataService.release(player)
@@ -260,6 +275,7 @@ if RunService:IsStudio() then
 		if grant.crew then
 			profile.crew = grant.crew
 		end
+		profile.superLuck += grant.superLuck or 0
 		for pass, on in grant.passes or {} do
 			PerksService.set(player, pass, on)
 		end
@@ -342,6 +358,15 @@ if RunService:IsStudio() then
 			return { profile = profile, canSave = PlayerDataService.isSaving(player), seconds = os.clock() - t0 }
 		elseif action == "save" then
 			return PlayerDataService.save(player, a)
+		elseif action == "receipt" then
+			-- un reçu comme Roblox les présente : a = clé de RobuxConfig, b = numéro d'achat
+			return tostring(RobuxService._onReceipt({ PlayerId = player.UserId, ProductId = 0, TestKey = a, PurchaseId = b }))
+		elseif action == "policy" then
+			RobuxService._checkPolicy(player)
+			return player:GetAttribute("PaidRandom")
+		elseif action == "vip" then
+			RobuxService._vipDaily(player)
+			return true
 		elseif action == "realStore" then
 			PlayerDataService._setStore(nil)
 			return true

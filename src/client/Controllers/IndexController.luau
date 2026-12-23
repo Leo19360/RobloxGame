@@ -1,8 +1,9 @@
 --!strict
 -- Index de la collection, zone par zone : la liste des zones est à droite (voitures trouvées / total), les
 -- voitures de la zone choisie à gauche. Une voiture obtenue est en couleur, une inconnue en silhouette « ??? ».
--- Chaque carte : rareté, probabilité dans sa zone (sans bonus de chance), revenu, nombre obtenu.
--- Lit State.data.index (compté par le serveur à chaque voiture gardée) : rien n'est envoyé au serveur.
+-- Chaque carte : rareté, probabilité dans sa zone avec la chance actuelle du joueur (crochet, passes, boost du serveur ;
+-- jauge de lancer au plus bas), revenu, nombre obtenu.
+-- Lit State.data.index (compté par le serveur à chaque voiture gardée) et State.data.luck : rien n'est envoyé au serveur.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -65,7 +66,7 @@ local scroll = Ui.new("ScrollingFrame", { Name = "Cars", Position = UDim2.fromOf
 Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(119, 140), CellPadding = UDim2.fromOffset(7, 7), SortOrder = Enum.SortOrder.LayoutOrder, Parent = scroll })
 Ui.new("UIPadding", { PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 3), PaddingLeft = UDim.new(0, 3), Parent = scroll })
 
-type Card = { car: CarConfig.Car, frame: Frame, view: ViewportFrame, name: TextLabel, count: TextLabel, income: TextLabel, known: boolean?, model: Model? }
+type Card = { car: CarConfig.Car, frame: Frame, view: ViewportFrame, name: TextLabel, count: TextLabel, income: TextLabel, chance: TextLabel, known: boolean?, model: Model? }
 local cards: { [number]: { Card } } = {} -- par zone, créées quand la zone est montrée pour la première fois
 
 local function cardsOf(zone: number): { Card }
@@ -85,13 +86,13 @@ local function cardsOf(zone: number): { Card }
 		local name = line(70, 18, "???", WHITE)
 		name.Font = Ui.FONT
 		line(88, 14, rarity.name, rarity.color)
-		line(103, 14, Odds.oneIn(Odds.chanceOf(car.id, zone)), GREY)
 		table.insert(list, {
 			car = car,
 			frame = frame,
 			view = Ui.new("ViewportFrame", { Position = UDim2.fromOffset(4, 3), Size = UDim2.new(1, -8, 0, 65), BackgroundTransparency = 1, Ambient = Color3.fromRGB(150, 150, 165), LightColor = Color3.fromRGB(255, 245, 230), LightDirection = Vector3.new(-1, -1.2, -0.8), ZIndex = 44, Parent = frame }),
 			name = name,
 			income = line(118, 15, "", GREY),
+			chance = line(103, 14, "", GREY),
 			count = Ui.label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 4), Size = UDim2.fromOffset(44, 18), Text = "", Font = Ui.BODY, TextColor3 = CYAN, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 45, Parent = frame }),
 		})
 	end
@@ -160,7 +161,8 @@ refresh = function()
 		end
 		found += foundIn[i]
 	end
-	handle.subtitle.Text = string.format("%d / %d voitures (%d %%)", found, total, math.floor(found / total * 100))
+	local luck: number = (State.data and State.data.luck) or 1
+	handle.subtitle.Text = string.format("%d / %d voitures  ·  chance ×%s", found, total, Ui.formatRate(math.floor(luck * 10 + 0.5) / 10))
 
 	-- première ouverture : la zone la plus lointaine où le joueur a trouvé une voiture
 	local current = selected or farthest
@@ -191,7 +193,12 @@ refresh = function()
 			end
 		end
 	end
+	local chances: { [string]: number } = {}
+	for _, e in Odds.carChances(current, luck) do
+		chances[e.car.id] = e.p
+	end
 	for _, card in cardsOf(current) do
+		card.chance.Text = Odds.oneIn(chances[card.car.id] or 0)
 		local n = index[card.car.id] or 0
 		local known = n > 0
 		card.frame.Visible = true

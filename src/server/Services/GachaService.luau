@@ -9,6 +9,8 @@
 -- Vente : argent du profil + pilote.value. Un pilote verrouillé, ou le dernier exemplaire d'un pilote équipé,
 -- ne se vend pas. Un pilote vendu reste découvert (0 exemplaire dans le profil).
 -- Le client reçoit Remotes.Gacha:FireClient(player, { egg, pilot, count, isNew, equipped }) et joue l'ouverture.
+-- Pilotes spéciaux (œufs de la boutique Robux, pass de combat) : donnés par GachaService.give et openPaid, jamais contre
+-- l'argent du jeu, jamais vendus ; un double devient aussitôt de la Force. Le client reçoit { egg, many = { ... } }.
 -- Les pilotes équipés montent sur les marches du podium de la base du joueur (dossier Pilots) et augmentent son
 -- argent (PilotConfig.multiplier) et sa Force (PilotConfig.forceMultiplier) : voir PerksService.
 
@@ -18,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared.Format)
 local Remotes = require(Shared.Remotes)
+local EconomyConfig = require(Shared.Config.EconomyConfig)
 local PilotConfig = require(Shared.Config.PilotConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local PilotFactory = require(Shared.PilotFactory)
@@ -25,6 +28,7 @@ local WorldLayout = require(Shared.WorldLayout)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local BaseService = require(script.Parent.BaseService)
+local TrainingService = require(script.Parent.TrainingService)
 
 local GachaService = {}
 
@@ -76,7 +80,7 @@ end
 function GachaService.open(player: Player, eggId: string): (boolean, string, PilotConfig.Pilot?, number?, boolean?)
 	local profile = PlayerDataService.get(player)
 	local egg = PilotConfig.eggById[eggId]
-	if not profile or not egg then
+	if not profile or not egg or egg.paid then
 		return false, "invalid"
 	end
 	if profile.money < egg.price then
@@ -94,8 +98,53 @@ function GachaService.open(player: Player, eggId: string): (boolean, string, Pil
 	return true, "ok", pilot, profile.pilots[pilot.id], isNew
 end
 
--- Actions du menu Pilotes : renvoient (fait, message?, couleur?). Le serveur vérifie tout.
+-- Annonce à tout le serveur pour les pilotes Légendaires et plus
+local function announce(player: Player, pilot: PilotConfig.Pilot)
+	local rarity = RarityConfig.byId[pilot.rarity]
+	if rarity.index >= 5 then
+		for _, other in game:GetService("Players"):GetPlayers() do
+			if other ~= player then
+				notify(other, string.format("%s a obtenu %s (%s) !", player.DisplayName, pilot.name, rarity.name), rarity.color)
+			end
+		end
+	end
+end
+
+-- Donne un pilote spécial, sans attente (RobuxService l'écrit dans la même sauvegarde que le reçu). Déjà possédé : il
+-- devient de la Force. Il rejoint l'équipe s'il reste une place, ou s'il est plus fort que le plus faible de l'équipe.
 type Profile = PlayerDataService.Profile
+export type Given = { pilot: string, isNew: boolean, force: number?, equipped: boolean? }
+function GachaService.give(player: Player, profile: Profile, pilot: PilotConfig.Pilot): Given
+	if (profile.pilots[pilot.id] or 0) > 0 then
+		local force = TrainingService.minutes(profile, EconomyConfig.ROBUX.DOUBLE[pilot.rarity])
+		TrainingService.give(player, profile, force)
+		return { pilot = pilot.id, isNew = false, force = force }
+	end
+	profile.pilots[pilot.id] = 1
+	local crew = profile.crew
+	local out = if #crew >= PilotConfig.MAX_EQUIPPED then PilotConfig.weakest(crew) else nil
+	if #crew < PilotConfig.MAX_EQUIPPED then
+		table.insert(crew, pilot.id)
+	elseif out and PilotConfig.stronger(pilot.id, out) then
+		crew[table.find(crew, out) :: number] = pilot.id
+	end
+	return { pilot = pilot.id, isNew = true, equipped = table.find(crew, pilot.id) ~= nil }
+end
+
+-- Ouvre des œufs spéciaux déjà payés. Le client montre l'œuf puis tous les pilotes obtenus.
+function GachaService.openPaid(player: Player, profile: Profile, eggId: string, count: number)
+	local many: { Given } = {}
+	for i = 1, count do
+		local pilot = PilotConfig.roll(eggId, rng:NextNumber())
+		many[i] = GachaService.give(player, profile, pilot)
+		announce(player, pilot)
+	end
+	profile.eggs += count
+	Remotes.Gacha:FireClient(player, { egg = eggId, many = many })
+	GachaService.showCrew(player)
+end
+
+-- Actions du menu Pilotes : renvoient (fait, message?, couleur?). Le serveur vérifie tout.
 local ORANGE = Color3.fromRGB(255, 200, 80)
 local GREEN = Color3.fromRGB(120, 230, 140)
 
@@ -147,6 +196,9 @@ local onPilot: { [string]: (Profile, PilotConfig.Pilot) -> (boolean, string?, Co
 		if not owns(profile, pilot.id) then
 			return false, "Tu n'as pas ce pilote.", RED
 		end
+		if pilot.value <= 0 then
+			return false, "Un pilote spécial ne se vend pas.", ORANGE
+		end
 		if profile.pilotLocks[pilot.id] then
 			return false, "Ce pilote est verrouillé : déverrouille-le pour le vendre", ORANGE
 		end
@@ -188,7 +240,7 @@ local onAll: { [string]: (Profile) -> (boolean, string?, Color3?) } = {
 	sellDoubles = function(profile)
 		local total, count = 0, 0
 		for id, n in profile.pilots do
-			if n > 1 and not profile.pilotLocks[id] then
+			if n > 1 and not profile.pilotLocks[id] and PilotConfig.byId[id].value > 0 then
 				total += sell(profile, id, n - 1)
 				count += n - 1
 			end
@@ -226,15 +278,7 @@ local function requestOpen(player: Player, eggId: string)
 		equipped = profile ~= nil and table.find(profile.crew, pilot.id) ~= nil,
 	})
 	GachaService.showCrew(player)
-	local rarity = RarityConfig.byId[pilot.rarity]
-	if rarity.index >= 5 then
-		-- annonce à tout le serveur pour les pilotes Légendaires et plus
-		for _, other in game:GetService("Players"):GetPlayers() do
-			if other ~= player then
-				notify(other, string.format("%s a obtenu %s (%s) !", player.DisplayName, pilot.name, rarity.name), rarity.color)
-			end
-		end
-	end
+	announce(player, pilot)
 end
 
 function GachaService.init(bases: { Model })

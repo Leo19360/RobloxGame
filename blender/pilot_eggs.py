@@ -1,4 +1,5 @@
-# Les 3 œufs du gacha : garage steampunk (bronze), casque de course (argent), trophée royal (or). Voir pilotkit.py.
+# Les œufs du gacha : garage steampunk (bronze), casque de course (argent), trophée royal (or) ; et les deux œufs
+# payants (lot eggs2) : néon et galaxie. Voir pilotkit.py.
 #
 # Groupes : Base (nid, posé, ne bouge pas), Bottom et Top (les deux moitiés de coquille, coupées en zigzag et
 # jointives : à l'ouverture Top saute), Spin (pièces qui tournent), Crack1..3 (fissures lumineuses, cachées
@@ -286,4 +287,127 @@ def gold():
     return f
 
 
-SETS = {"eggs": [("egg_bronze", bronze), ("egg_silver", silver), ("egg_gold", gold)]}
+def neon():
+    """Œuf néon (payant) : coucher de soleil rétro, casque de DJ, égaliseur en ceinture, piste de danse."""
+    f = Egg("egg_neon", "#2A1458")
+    cy, mg, ye = Mat("#2FE6FF", "glow"), Mat("#FF3CA6", "glow"), Mat("#FFE14D", "glow")
+    az = lambda P: np.arctan2(P[:, 0], -P[:, 1])
+    column = lambda P: (np.abs((az(P) / (2 * PI) * 20) % 1 - .5) > .452).astype(float)
+    row = lambda P: (np.abs((np.maximum(CZ + .2 - P[:, 2], 0) ** 1.35 * 2.6) % 1 - .5) > .43).astype(float)  # rangs serrés vers l'horizon
+    f.shell(Mat("#1D0F4A", "paint", [L(lambda P: np.maximum(column(P), row(P)), "#FF3CA6"), L(lambda P: smooth(CZ - .9, CZ + .1, P[:, 2]) * .35, "#7A2AE0")]),
+            Mat("#FF4FA0", "paint", [L(grad(2, CZ + .1, CZ + 1.55), "#FFC23A"), L(lambda P: (((P[:, 2] - CZ) / .29) % 1 < np.clip(.52 - .3 * (P[:, 2] - CZ), 0, 1)).astype(float) * (P[:, 2] < CZ + 1.5), "#5A1E9A")]),
+            Mat("#C8F4FF", "flat"))
+    f.on("Top")  # casque audio
+    white, dk = Mat("#F6F6FA", "paint"), Mat("#2A2350", "rubber")
+    pts = []
+    for i in range(15):
+        a = -PI / 2 + PI * i / 14
+        e = PI / 2 - abs(a) * .72
+        p = egg_pt(PI / 2 if a > 0 else -PI / 2, e, .16)
+        pts.append((p.x, -.02, p.z))
+    f.limb(pts, [.13, .13, .14, .15, .16, .17, .17, .17, .17, .17, .16, .15, .14, .13, .13], white, 10, 2, (0, 1, 0), .7)
+    f.limb([(x, y - .0, z + .115) for x, y, z in pts[3:12]], .045, cy, 6, 2)
+    for sx in (-1, 1):
+        with f.at(f.on_shell(sx * PI / 2, .44, -.04)):
+            f.lathe([(.44, -.06), (.56, .02), (.56, .16), (.46, .24)], dk, 24)
+            f.lathe([(.48, .14), (.52, .4), (.42, .5), (.002, .5)], white, 24)
+            f.ring((0, 0, .5), .32, .055, mg if sx > 0 else cy, seg=24, tseg=6)
+            f.star(ye, .19, .07, 5, .5, tr(0, 0, .53) @ rx(-PI / 2) @ tr(0, .04, 0))
+    f.on("Bottom")  # égaliseur
+    n = 30
+    for k in range(n):
+        a = 2 * PI * k / n
+        h = 1 + int(2.4 + 2.4 * math.sin(k * 1.9) * math.cos(k * .7 + 1))
+        for j in range(max(1, h)):
+            with f.at(f.on_shell(a, -.62 + .085 * j, .02)):
+                f.box((.075, .2, .07), cy if j < 3 else ye, None, .0)
+    f.girdle(-.74, .02, .06, mg)
+    heart = [".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X.."]
+    for j, r in enumerate(heart):  # cœur en gros carrés, posé sur la coquille
+        for i, c in enumerate(r):
+            if c == "X":
+                with f.at(f.on_shell((i - 2) * .118, .235 - .098 * j - .43 + .34, .05)):
+                    f.box((.165, .165, .1), mg, None, .0)
+    f.on("Base", (0, 0, 0))  # piste de danse à dalles
+    tiles = lambda P: ((np.floor(P[:, 0] / .42 + 50) + np.floor(P[:, 1] / .42 + 50)) % 2 < .5).astype(float)
+    f.lathe([(1.62, 0), (1.72, .05), (1.72, .22), (1.6, .27), (1.45, .27), (1.45, .44), (1.36, .5), (.002, .5)], Mat("#2A1458", "paint", [L(lambda P: tiles(P) * (P[:, 2] > .49), "#FF4FA0"), L(lambda P: (1 - tiles(P)) * (P[:, 2] > .49), "#3A6BFF")]), 8, rz(PI / 8), False)
+    for z, r in ((.25, 1.66), (.47, 1.43)):
+        f.ring((0, 0, z), r, .035, cy if z < .3 else mg, seg=8, tseg=5, M=rz(PI / 8))
+    f.lathe([(.95, .45), (1.02, .62), (.9, .74), (.7, .7), (.6, .5)], dk, 26)
+    f.on("SpinA", (0, 0, CZ))  # gros pixels en orbite
+    for k in range(12):
+        a = 2 * PI * k / 12
+        s_ = .1 + .05 * (k % 3)
+        with f.at(tr(2.12 * math.sin(a), -2.12 * math.cos(a), CZ + .55 * math.sin(k * 2.3)) @ rz(a)):
+            f.box((s_, s_, s_), (cy, mg, ye)[k % 3], None, .0)
+    f.cracks("#F4FFFF")
+    return f
+
+
+def galaxie():
+    """Œuf galaxie (payant) : un ciel d'étoiles, un anneau de planète, un croissant de lune, posé sur un nuage de gaz."""
+    f = Egg("egg_galaxie", "#1A1040")
+    au, star_ = Mat("#FFD27A", "metal"), Mat("#FFF3C8", "glow")
+    gas = lambda k: [L(lambda P, i=i: np.clip(noise3(P * (k + .4 * i) + 3.7 * i) * 1.2 - .1, 0, 1), c) for i, c in enumerate(("#6A2FD8", "#FF5FB4", "#2F7BFF"))] + \
+        [L(spots(.21, .2, 2.0), "#FFFFFF"), L(spots(.36, .16, 6.0), "#FFE9B8")]
+    f.shell(Mat("#160E3C", "paint", gas(1.3)), Mat("#1B1148", "paint", gas(1.3)), Mat("#F0D8FF", "flat"))
+    f.on("Top")
+    f.girdle(.5, .03, .06, au)
+    lines = (((-.95, .72), (-.6, .95), (-.2, .78), (.12, 1.0), (.5, .74)), ((1.2, .7), (1.55, .98), (1.95, .72)), ((2.6, .7), (3.0, 1.0), (3.4, .74), (3.8, .92)), ((4.4, .72), (4.75, .94)))
+    for c in lines:  # constellations
+        for a, b in zip(c, c[1:]):
+            f.limb([egg_pt(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, .02) for t in (0, .33, .67, 1)], .014, star_, 5, 1)
+        for i, (a, e) in enumerate(c):
+            with f.at(f.on_shell(a, e, .0) @ rx(-PI / 2)):
+                f.star(star_, .13 if i % 2 else .17, .07, 4, .34, tr(0, -.02, 0))
+    k_, up = .8, .36  # croissant de lune au sommet
+    a0 = math.acos((1 + up * up - k_ * k_) / (2 * up))
+    n = 20
+    out = [(math.sin(t), math.cos(t)) for t in (a0 + (2 * PI - 2 * a0) * i / n for i in range(n + 1))]
+    b0 = math.atan2(math.sin(a0), math.cos(a0) - up)
+    out += [(k_ * math.sin(t), up + k_ * math.cos(t)) for t in (-b0 - (2 * PI - 2 * b0) * i / n for i in range(1, n))]
+    f.lathe([(.3, -.1), (.32, .02), (.2, .09), (.1, .13), (.09, .24), (.002, .24)], au, 18, tr(0, 0, CZ + H - .02))
+    f.plate([(x * .46, z * .46) for x, z in out], .16, au, tr(0, .08, CZ + H + .62), .04)
+    f.star(star_, .2, .1, 5, .48, tr(0, 0, CZ + H + .74))
+    f.on("Bottom")
+    for k in range(10):  # étoiles d'or sous la ceinture
+        a = 2 * PI * k / 10
+        with f.at(f.on_shell(a, -.62, .0) @ rx(-PI / 2)):
+            f.star(au, .2 if k % 2 == 0 else .13, .09, 5, .48, tr(0, -.02, 0))
+    f.on("Base", (0, 0, 0))  # nuage de gaz et cristaux
+    import random
+    R_ = random.Random(4)
+    puff = [Mat(c, "skin", [L(grad(2, .35, -.35), d)]) for c, d in (("#C79BFF", "#6A3AD0"), ("#FF9ADB", "#B0408F"), ("#9FC4FF", "#3F5FD0"))]
+    f.lathe([(1.3, .02), (1.4, .2), (1.15, .42), (.002, .5)], puff[0], 24)
+    for k in range(15):
+        a = 2 * PI * k / 15
+        r = 1.28 + .16 * (k % 2)
+        q = .42 + .1 * R_.random()
+        f.ell((r * math.sin(a), -r * math.cos(a), .3 + .08 * (k % 3)), (q, q, q * .78), puff[k % 3], 12, 8)
+    for k in range(9):
+        a = 2 * PI * k / 9 + .2
+        f.ell((.98 * math.sin(a), -.98 * math.cos(a), .66), (.34, .34, .27), puff[(k + 1) % 3], 11, 7)
+    for k, (a, h) in enumerate(((.62, .85), (.95, .55), (-.7, .75), (-1.0, .5), (2.4, .8), (-2.5, .7))):
+        with f.at(tr(1.42 * math.sin(a), -1.42 * math.cos(a), .4) @ rz(a) @ rx(.45)):
+            f.lathe([(.1, -.1), (.16, h * .55), (.003, h)], Mat("#7FE8FF" if k % 2 else "#E08AFF", "gem", [L(grad(2, .1, .8), "#FFFFFF")]), 6, None, False)
+    f.on("SpinA", (0, 0, CZ))  # anneau de planète, incliné
+    M = tr(0, 0, CZ - .12) @ rx(.2) @ ry(.16)
+
+    def disc_(r0, r1, t, mat, seg=56):
+        rows = []
+        for i in range(seg):
+            d = V((math.cos(2 * PI * i / seg), math.sin(2 * PI * i / seg), 0))
+            rows.append([d * r0 - V((0, 0, t / 2)), d * r1 - V((0, 0, t / 2)), d * r1 + V((0, 0, t / 2)), d * r0 + V((0, 0, t / 2))])
+        f.emit([v for r in rows for v in r], [(i * 4 + k, i * 4 + (k + 1) % 4, (i + 1) % seg * 4 + (k + 1) % 4, (i + 1) % seg * 4 + k) for i in range(seg) for k in range(4)], mat, False)
+    grooves = lambda c, d: Mat(c, "paint", [L(lambda P: (np.sin(np.hypot(P[:, 0], P[:, 1]) * 52) > .25).astype(float), d)])
+    with f.at(M):
+        disc_(1.62, 1.8, .05, grooves("#FFE3A8", "#E8B460"))
+        disc_(1.85, 2.16, .05, grooves("#E3B8FF", "#A066E8"))
+        disc_(2.16, 2.21, .07, star_)
+        for a, r, c in ((.7, .17, "#8FD8FF"), (2.9, .13, "#FFB38A"), (4.8, .2, "#FF8FC8")):
+            f.ell((2.0 * math.cos(a), 2.0 * math.sin(a), .0), r, Mat(c, "gem", [L(spots(.13, .4, 1.0), dark(c, .35))]), 12, 8)
+    f.cracks("#FFF3D8")
+    return f
+
+
+SETS = {"eggs": [("egg_bronze", bronze), ("egg_silver", silver), ("egg_gold", gold)], "eggs2": [("egg_neon", neon), ("egg_galaxie", galaxie)]}

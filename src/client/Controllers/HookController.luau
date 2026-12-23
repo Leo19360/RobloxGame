@@ -18,6 +18,7 @@ local ZoneConfig = require(Shared.Config.ZoneConfig)
 local CarConfig = require(Shared.Config.CarConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local GameConfig = require(Shared.Config.GameConfig)
+local EconomyConfig = require(Shared.Config.EconomyConfig)
 local WorldLayout = require(Shared.WorldLayout)
 local Ambience = require(Shared.Config.Ambience)
 local CarFactory = require(Shared.CarFactory)
@@ -44,6 +45,7 @@ local SLAM = ShowMotion.slam
 local SLAM_TIME = 1.2 -- durée (s) des courbes d'impact
 local BASE_FOV = 70
 
+local SUPER_LUCK = EconomyConfig.PERKS.SUPER_LUCK
 local luckText: string? = nil -- chance du lancer en cours (jauge), affichée pendant le vol et la révélation
 
 local player = Players.LocalPlayer
@@ -277,14 +279,14 @@ Remotes.Hook.OnClientEvent:Connect(function(event)
 		phase = "windup"
 		ThrowScene.windup(event.startedAt, event.duration)
 		if typeof(event.tier) == "number" and typeof(event.luck) == "number" then
-			Cinematics.throwCard(event.tier, event.luck, event.startedAt, event.duration)
+			Cinematics.throwCard(event.tier, event.luck * (if event.super then SUPER_LUCK else 1), event.startedAt, event.duration)
 		end
 	elseif event.phase == "flying" then
 		phase = "flying"
 		ThrowScene.flying()
 		UI.hideCard()
 		if typeof(event.tier) == "number" and typeof(event.luck) == "number" then
-			luckText = string.format("CHANCE x%.1f  (palier %d/%d)", event.luck, event.tier, GameConfig.LUCK_GAUGE.TIERS)
+			luckText = string.format("CHANCE x%.1f  (palier %d/%d%s)", event.luck * (if event.super then SUPER_LUCK else 1), event.tier, GameConfig.LUCK_GAUGE.TIERS, if event.super then " · SUPER LANCER" else "")
 		end
 		UI.showFlight(true)
 		UI.setFlight(0, nil)
@@ -418,6 +420,8 @@ RunService.RenderStepped:Connect(function()
 	end
 	local scene = ThrowScene.isCinematic()
 	UI.autoButton.Visible = (inZone or auto) and not scene and not CaptureReel.active() and not UI.raceWatching
+	local armed = player:GetAttribute("SuperArmed") == true
+	UI.superButton.Visible = UI.autoButton.Visible and (UI.superLeft > 0 or armed)
 	UI.skipButton.Visible = skipReveal ~= nil and phase == "reveal" and CaptureReel.ready()
 	local canRelease = f ~= nil and not f.released and phase == "flying"
 	UI.launchButton.Visible = (ready and not auto or canRelease) and UserInputService.TouchEnabled
@@ -429,7 +433,7 @@ RunService.RenderStepped:Connect(function()
 			UI.setHint("Les voitures communes sont vendues, les autres gardées")
 		else
 			UI.setCallout(if UserInputService.TouchEnabled then "TOUCHE LANCER !" else "CLIQUE POUR LANCER !", Color3.fromRGB(255, 220, 90))
-			UI.setHint("Vise le haut de la jauge : palier 20 = chance x" .. GameConfig.LUCK_GAUGE.MAX)
+			UI.setHint(if armed then "Super lancer armé : chance x" .. SUPER_LUCK .. " en plus de la jauge" else "Vise le haut de la jauge : palier 20 = chance x" .. GameConfig.LUCK_GAUGE.MAX)
 		end
 	else
 		UI.setGauge(false)

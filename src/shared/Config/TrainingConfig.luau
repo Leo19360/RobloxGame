@@ -65,6 +65,12 @@ function TrainingConfig.tier(level: number?): Tier
 	return TIERS[math.clamp(level or 1, 1, #TIERS)]
 end
 
+-- Force gagnée en une minute de tir sans cliquer (mult : multiplicateur de Force du joueur), recul de la voiture compris
+function TrainingConfig.perMinute(level: number?, mult: number?): number
+	local run = TrainingConfig.PULLS * TrainingConfig.PULL_TIME + TrainingConfig.RESET_TIME
+	return TrainingConfig.tier(level).gain * (mult or 1) * TrainingConfig.PULLS / run * 60
+end
+
 local function ease(x: number): number
 	x = math.clamp(x, 0, 1)
 	return 1 - (1 - x) * (1 - x)

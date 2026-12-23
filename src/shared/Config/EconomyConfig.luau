@@ -143,11 +143,13 @@ Economy.GACHA = {
 	PRICES = { bronze = 50000, silver = 50000000, gold = 100000000000 },
 	ODDS = { Common = 55, Uncommon = 28, Rare = 11, Epic = 4.5, Legendary = 1.2, Mythic = 0.25, Secret = 0.05 },
 	BONUS = { Common = 5, Uncommon = 10, Rare = 20, Epic = 40, Legendary = 80, Mythic = 150, Secret = 300 },
-	EGG_MULT = { bronze = 1, silver = 2.5, gold = 6 },
+	EGG_MULT = { bronze = 1, silver = 2.5, gold = 6, neon = 4, galaxie = 8, pass = 4 },
 	FORCE = { Common = 3, Uncommon = 5, Rare = 8, Epic = 15, Legendary = 30, Mythic = 60, Secret = 120 },
-	FORCE_EGG_MULT = { bronze = 1, silver = 2, gold = 3 },
+	FORCE_EGG_MULT = { bronze = 1, silver = 2, gold = 3, neon = 2.5, galaxie = 4, pass = 2.5 },
 	SELL = { Common = 0.1, Uncommon = 0.2, Rare = 0.4, Epic = 0.8, Legendary = 3, Mythic = 10, Secret = 30 },
 	CREW = 3, -- pilotes équipés au maximum (un par marche du podium)
+	-- Œufs spéciaux de la boutique Robux (neon, galaxie) : un pilote par rareté, chances en % (somme = 100)
+	PAID_ODDS = { Rare = 50, Epic = 30, Legendary = 14, Mythic = 5, Secret = 1 },
 }
 
 -- Avantages achetés en Robux (passes : RobuxConfig ; appliqués par server/Services/Perks). Ils multiplient ce que le
@@ -175,6 +177,21 @@ Economy.TUNING = {
 Economy.SPECIAL_CARS = {
 	hyper = { share = 1.5, min = 25, speed = 0.12 },
 	pass = { share = 1.25, min = 15, speed = 0.1 },
+}
+
+-- Boutique Robux (RobuxConfig). L'argent et la Force vendus suivent le joueur, comme tout le reste du jeu : des secondes
+-- de son revenu et des minutes de son tir à la corde, passes et pilotes compris. min : pour un débutant presque sans revenu.
+-- Un plus gros lot donne plus par Robux, avec un bonus de plus en plus petit (vérifié au démarrage par RobuxConfig).
+-- DOUBLE : un pilote spécial déjà possédé devient aussitôt de la Force (minutes de tir à la corde) : jamais un achat perdu.
+Economy.ROBUX = {
+	MONEY = {
+		{ seconds = 900, min = 5000 },
+		{ seconds = 2100, min = 12000 },
+		{ seconds = 6000, min = 34000 },
+		{ seconds = 18000, min = 100000 },
+	},
+	FORCE = { 10, 25, 70 },
+	DOUBLE = { Rare = 15, Epic = 30, Legendary = 60, Mythic = 180, Secret = 600 },
 }
 
 -- Récompenses ponctuelles

@@ -1,0 +1,2211 @@
+{
+ "pixel": {
+  "parts": [
+   {
+    "name": "pixel__Body",
+    "group": "Body",
+    "kind": "tex",
+    "size": [
+     2.2023,
+     3.7645,
+     2.0998
+    ],
+    "center": [
+     -0.0,
+     1.8823,
+     -0.5264
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 3388
+   },
+   {
+    "name": "pixel__ArmL",
+    "group": "ArmL",
+    "kind": "tex",
+    "size": [
+     1.0719,
+     1.3776,
+     1.7748
+    ],
+    "center": [
+     -1.0232,
+     2.7122,
+     -0.5684
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 1188
+   },
+   {
+    "name": "pixel__ArmR",
+    "group": "ArmR",
+    "kind": "tex",
+    "size": [
+     1.0719,
+     1.3776,
+     1.7748
+    ],
+    "center": [
+     1.0232,
+     2.7122,
+     -0.5684
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 1188
+   },
+   {
+    "name": "pixel__Head",
+    "group": "Head",
+    "kind": "tex",
+    "size": [
+     2.3053,
+     2.5633,
+     2.0671
+    ],
+    "center": [
+     -0.0078,
+     4.9189,
+     0.2122
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 1110
+   },
+   {
+    "name": "pixel__Body_n1",
+    "group": "Body",
+    "kind": "glow",
+    "size": [
+     0.9908,
+     0.8618,
+     0.9305
+    ],
+    "center": [
+     -0.2454,
+     2.8391,
+     -0.9765
+    ],
+    "color": [
+     255,
+     79,
+     160
+    ],
+    "alpha": 0.6,
+    "tris": 136
+   },
+   {
+    "name": "pixel__Body_n2",
+    "group": "Body",
+    "kind": "glow",
+    "size": [
+     0.1617,
+     0.1552,
+     0.1256
+    ],
+    "center": [
+     -0.5,
+     2.6319,
+     -1.3137
+    ],
+    "color": [
+     255,
+     225,
+     77
+    ],
+    "alpha": 0.6,
+    "tris": 64
+   },
+   {
+    "name": "pixel__Body_n3",
+    "group": "Body",
+    "kind": "glow",
+    "size": [
+     0.1617,
+     0.1552,
+     0.1256
+    ],
+    "center": [
+     -0.5,
+     2.3397,
+     -1.4442
+    ],
+    "color": [
+     107,
+     255,
+     122
+    ],
+    "alpha": 0.6,
+    "tris": 64
+   },
+   {
+    "name": "pixel__Body_n4",
+    "group": "Body",
+    "kind": "glow",
+    "size": [
+     0.1617,
+     0.1552,
+     0.1256
+    ],
+    "center": [
+     -0.34,
+     2.4858,
+     -1.3789
+    ],
+    "color": [
+     57,
+     230,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 64
+   },
+   {
+    "name": "pixel__Head_n1",
+    "group": "Head",
+    "kind": "glow",
+    "size": [
+     1.4605,
+     2.1557,
+     1.0101
+    ],
+    "center": [
+     0.1713,
+     5.1827,
+     -0.357
+    ],
+    "color": [
+     57,
+     230,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 252
+   },
+   {
+    "name": "pixel__Head_n2",
+    "group": "Head",
+    "kind": "glow",
+    "size": [
+     1.3791,
+     2.0632,
+     1.1753
+    ],
+    "center": [
+     -0.1012,
+     5.3185,
+     -0.2614
+    ],
+    "color": [
+     255,
+     79,
+     160
+    ],
+    "alpha": 0.6,
+    "tris": 144
+   }
+  ],
+  "joints": {
+   "Body": [
+    -0.0,
+    1.6,
+    0.0
+   ],
+   "ArmL": [
+    -0.903,
+    3.06,
+    0.0
+   ],
+   "ArmR": [
+    0.903,
+    3.06,
+    0.0
+   ],
+   "Head": [
+    -0.0,
+    3.5,
+    0.0
+   ]
+  }
+ },
+ "djderapage": {
+  "parts": [
+   {
+    "name": "djderapage__Body",
+    "group": "Body",
+    "kind": "tex",
+    "size": [
+     2.1082,
+     3.6445,
+     1.5292
+    ],
+    "center": [
+     -0.0335,
+     1.9423,
+     -0.1552
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 3356
+   },
+   {
+    "name": "djderapage__ArmL",
+    "group": "ArmL",
+    "kind": "tex",
+    "size": [
+     1.3982,
+     2.176,
+     1.1648
+    ],
+    "center": [
+     -1.2585,
+     3.807,
+     -0.0424
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 1476
+   },
+   {
+    "name": "djderapage__ArmR",
+    "group": "ArmR",
+    "kind": "tex",
+    "size": [
+     1.2441,
+     1.2979,
+     1.6094
+    ],
+    "center": [
+     1.1814,
+     3.0245,
+     -0.2647
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 1448
+   },
+   {
+    "name": "djderapage__Orbit",
+    "group": "Orbit",
+    "kind": "tex",
+    "size": [
+     1.533,
+     0.4037,
+     1.5289
+    ],
+    "center": [
+     -1.5823,
+     4.8716,
+     -0.5752
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 260
+   },
+   {
+    "name": "djderapage__Head",
+    "group": "Head",
+    "kind": "tex",
+    "size": [
+     2.7085,
+     2.275,
+     2.1955
+    ],
+    "center": [
+     0.0056,
+     4.6805,
+     0.0492
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 5950
+   },
+   {
+    "name": "djderapage__Body_n1",
+    "group": "Body",
+    "kind": "glow",
+    "size": [
+     2.1849,
+     3.1877,
+     1.5317
+    ],
+    "center": [
+     -0.0384,
+     1.5938,
+     -0.2005
+    ],
+    "color": [
+     255,
+     60,
+     200
+    ],
+    "alpha": 0.6,
+    "tris": 468
+   },
+   {
+    "name": "djderapage__Body_n2",
+    "group": "Body",
+    "kind": "glow",
+    "size": [
+     0.46,
+     0.405,
+     0.1073
+    ],
+    "center": [
+     -0.0,
+     2.145,
+     -0.5375
+    ],
+    "color": [
+     140,
+     255,
+     60
+    ],
+    "alpha": 0.6,
+    "tris": 156
+   },
+   {
+    "name": "djderapage__ArmL_n1",
+    "group": "ArmL",
+    "kind": "glow",
+    "size": [
+     0.3385,
+     0.3125,
+     0.3808
+    ],
+    "center": [
+     -1.08,
+     3.3,
+     -0.02
+    ],
+    "color": [
+     255,
+     60,
+     200
+    ],
+    "alpha": 0.6,
+    "tris": 160
+   },
+   {
+    "name": "djderapage__ArmR_n1",
+    "group": "ArmR",
+    "kind": "glow",
+    "size": [
+     0.3385,
+     0.3125,
+     0.3808
+    ],
+    "center": [
+     1.08,
+     3.3,
+     -0.02
+    ],
+    "color": [
+     140,
+     255,
+     60
+    ],
+    "alpha": 0.6,
+    "tris": 160
+   },
+   {
+    "name": "djderapage__Orbit_n1",
+    "group": "Orbit",
+    "kind": "glow",
+    "size": [
+     0.5242,
+     0.2095,
+     0.5376
+    ],
+    "center": [
+     -1.5823,
+     4.8716,
+     -0.5752
+    ],
+    "color": [
+     255,
+     60,
+     200
+    ],
+    "alpha": 0.6,
+    "tris": 160
+   },
+   {
+    "name": "djderapage__Head_n1",
+    "group": "Head",
+    "kind": "glow",
+    "size": [
+     2.038,
+     1.9173,
+     1.5637
+    ],
+    "center": [
+     -0.3454,
+     4.9351,
+     -0.315
+    ],
+    "color": [
+     140,
+     255,
+     60
+    ],
+    "alpha": 0.6,
+    "tris": 572
+   },
+   {
+    "name": "djderapage__Head_n2",
+    "group": "Head",
+    "kind": "glow",
+    "size": [
+     1.7454,
+     0.6378,
+     1.2867
+    ],
+    "center": [
+     0.5028,
+     4.5032,
+     -0.4352
+    ],
+    "color": [
+     255,
+     60,
+     200
+    ],
+    "alpha": 0.6,
+    "tris": 264
+   }
+  ],
+  "joints": {
+   "Body": [
+    -0.0,
+    1.6,
+    0.0
+   ],
+   "ArmL": [
+    -0.8944,
+    3.06,
+    0.0
+   ],
+   "ArmR": [
+    0.8944,
+    3.06,
+    0.0
+   ],
+   "Orbit": [
+    -1.5823,
+    4.8716,
+    -0.5752
+   ],
+   "Head": [
+    -0.0,
+    3.5,
+    0.0
+   ]
+  }
+ },
+ "laserlola": {
+  "parts": [
+   {
+    "name": "laserlola__Body",
+    "group": "Body",
+    "kind": "tex",
+    "size": [
+     2.3024,
+     3.6045,
+     2.3226
+    ],
+    "center": [
+     -0.0,
+     1.9623,
+     -0.0549
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 3552
+   },
+   {
+    "name": "laserlola__ArmL",
+    "group": "ArmL",
+    "kind": "tex",
+    "size": [
+     1.0618,
+     2.0971,
+     1.0198
+    ],
+    "center": [
+     -1.0347,
+     3.8336,
+     -0.2527
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 1216
+   },
+   {
+    "name": "laserlola__ArmR",
+    "group": "ArmR",
+    "kind": "tex",
+    "size": [
+     1.4554,
+     0.983,
+     1.5538
+    ],
+    "center": [
+     1.2315,
+     2.8435,
+     -0.2437
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 1300
+   },
+   {
+    "name": "laserlola__WingR",
+    "group": "WingR",
+    "kind": "tex",
+    "size": [
+     0.3709,
+     0.6,
+     0.312
+    ],
+    "center": [
+     0.3,
+     2.95,
+     0.52
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 120
+   },
+   {
+    "name": "laserlola__WingL",
+    "group": "WingL",
+    "kind": "tex",
+    "size": [
+     0.3709,
+     0.6,
+     0.312
+    ],
+    "center": [
+     -0.3,
+     2.95,
+     0.52
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 120
+   },
+   {
+    "name": "laserlola__Head",
+    "group": "Head",
+    "kind": "tex",
+    "size": [
+     1.985,
+     1.8433,
+     2.0739
+    ],
+    "center": [
+     -0.0611,
+     4.4642,
+     -0.0775
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 3168
+   },
+   {
+    "name": "laserlola__Body_n1",
+    "group": "Body",
+    "kind": "glow",
+    "size": [
+     0.4565,
+     0.4342,
+     0.08
+    ],
+    "center": [
+     -0.0,
+     2.0629,
+     -0.4779
+    ],
+    "color": [
+     255,
+     225,
+     77
+    ],
+    "alpha": 0.6,
+    "tris": 56
+   },
+   {
+    "name": "laserlola__Body_n2",
+    "group": "Body",
+    "kind": "glow",
+    "size": [
+     1.4083,
+     0.6668,
+     1.8076
+    ],
+    "center": [
+     0.1416,
+     0.34,
+     -0.2716
+    ],
+    "color": [
+     255,
+     79,
+     160
+    ],
+    "alpha": 0.6,
+    "tris": 464
+   },
+   {
+    "name": "laserlola__Body_n3",
+    "group": "Body",
+    "kind": "glow",
+    "size": [
+     1.2687,
+     0.6668,
+     1.7851
+    ],
+    "center": [
+     0.0993,
+     0.34,
+     -0.0093
+    ],
+    "color": [
+     69,
+     232,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 464
+   },
+   {
+    "name": "laserlola__ArmL_n1",
+    "group": "ArmL",
+    "kind": "glow",
+    "size": [
+     0.3053,
+     1.6659,
+     0.6805
+    ],
+    "center": [
+     -0.8939,
+     5.6511,
+     -0.9962
+    ],
+    "color": [
+     69,
+     232,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 28
+   },
+   {
+    "name": "laserlola__ArmL_n2",
+    "group": "ArmL",
+    "kind": "glow",
+    "size": [
+     0.26,
+     0.26,
+     0.26
+    ],
+    "center": [
+     -0.987,
+     4.8386,
+     -0.7124
+    ],
+    "color": [
+     239,
+     255,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 80
+   },
+   {
+    "name": "laserlola__WingR_n1",
+    "group": "WingR",
+    "kind": "glow",
+    "size": [
+     2.2789,
+     2.5954,
+     0.7414
+    ],
+    "center": [
+     1.5225,
+     3.6672,
+     0.9623
+    ],
+    "color": [
+     255,
+     79,
+     160
+    ],
+    "alpha": 0.6,
+    "tris": 198
+   },
+   {
+    "name": "laserlola__WingR_n2",
+    "group": "WingR",
+    "kind": "glow",
+    "size": [
+     1.9875,
+     1.8509,
+     0.7558
+    ],
+    "center": [
+     1.4362,
+     3.8488,
+     0.9695
+    ],
+    "color": [
+     69,
+     232,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 132
+   },
+   {
+    "name": "laserlola__WingL_n1",
+    "group": "WingL",
+    "kind": "glow",
+    "size": [
+     2.2789,
+     2.5954,
+     0.7414
+    ],
+    "center": [
+     -1.5225,
+     3.6672,
+     0.9623
+    ],
+    "color": [
+     255,
+     79,
+     160
+    ],
+    "alpha": 0.6,
+    "tris": 198
+   },
+   {
+    "name": "laserlola__WingL_n2",
+    "group": "WingL",
+    "kind": "glow",
+    "size": [
+     1.9875,
+     1.8509,
+     0.7558
+    ],
+    "center": [
+     -1.4362,
+     3.8488,
+     0.9695
+    ],
+    "color": [
+     69,
+     232,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 132
+   },
+   {
+    "name": "laserlola__Head_n1",
+    "group": "Head",
+    "kind": "glow",
+    "size": [
+     1.9362,
+     0.508,
+     0.4854
+    ],
+    "center": [
+     0.0379,
+     5.1519,
+     0.2048
+    ],
+    "color": [
+     255,
+     225,
+     77
+    ],
+    "alpha": 0.6,
+    "tris": 240
+   },
+   {
+    "name": "laserlola__Head_n2",
+    "group": "Head",
+    "kind": "glow",
+    "size": [
+     3.8934,
+     2.3302,
+     0.7504
+    ],
+    "center": [
+     -0.0044,
+     4.704,
+     0.3722
+    ],
+    "color": [
+     255,
+     79,
+     160
+    ],
+    "alpha": 0.6,
+    "tris": 312
+   },
+   {
+    "name": "laserlola__Head_n3",
+    "group": "Head",
+    "kind": "glow",
+    "size": [
+     3.0582,
+     1.6587,
+     0.6499
+    ],
+    "center": [
+     -0.0305,
+     4.6352,
+     0.5366
+    ],
+    "color": [
+     69,
+     232,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 312
+   }
+  ],
+  "joints": {
+   "Body": [
+    -0.0,
+    1.6,
+    0.0
+   ],
+   "ArmL": [
+    -0.774,
+    3.06,
+    0.0
+   ],
+   "ArmR": [
+    0.774,
+    3.06,
+    0.0
+   ],
+   "WingR": [
+    0.3,
+    2.95,
+    0.5
+   ],
+   "WingL": [
+    -0.3,
+    2.95,
+    0.5
+   ],
+   "Head": [
+    -0.0,
+    3.5,
+    0.0
+   ]
+  }
+ },
+ "hologramme": {
+  "parts": [
+   {
+    "name": "hologramme__Body",
+    "group": "Body",
+    "kind": "tex",
+    "size": [
+     2.92,
+     0.5797,
+     2.68
+    ],
+    "center": [
+     -0.0,
+     0.2899,
+     0.0
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 980
+   },
+   {
+    "name": "hologramme__Body_n1",
+    "group": "Body",
+    "kind": "glow",
+    "size": [
+     2.06,
+     3.0333,
+     2.06
+    ],
+    "center": [
+     -0.0,
+     1.7833,
+     0.0
+    ],
+    "color": [
+     37,
+     191,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 2886
+   },
+   {
+    "name": "hologramme__Body_n2",
+    "group": "Body",
+    "kind": "glow",
+    "size": [
+     1.3554,
+     3.2846,
+     1.3507
+    ],
+    "center": [
+     -0.0,
+     1.8423,
+     -0.0046
+    ],
+    "color": [
+     221,
+     251,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 422
+   },
+   {
+    "name": "hologramme__Body_v1",
+    "group": "Body",
+    "kind": "glass",
+    "size": [
+     1.2363,
+     3.4623,
+     1.1918
+    ],
+    "center": [
+     -0.0,
+     2.0312,
+     -0.0041
+    ],
+    "color": [
+     143,
+     235,
+     255
+    ],
+    "alpha": 0.62,
+    "tris": 416
+   },
+   {
+    "name": "hologramme__Body_v2",
+    "group": "Body",
+    "kind": "glass",
+    "size": [
+     1.7354,
+     2.0,
+     1.0181
+    ],
+    "center": [
+     -0.0,
+     2.42,
+     -0.0143
+    ],
+    "color": [
+     60,
+     200,
+     255
+    ],
+    "alpha": 0.38,
+    "tris": 718
+   },
+   {
+    "name": "hologramme__ArmL_n1",
+    "group": "ArmL",
+    "kind": "glow",
+    "size": [
+     0.6785,
+     0.6828,
+     0.596
+    ],
+    "center": [
+     -1.4696,
+     2.952,
+     -0.4695
+    ],
+    "color": [
+     37,
+     191,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 126
+   },
+   {
+    "name": "hologramme__ArmL_n2",
+    "group": "ArmL",
+    "kind": "glow",
+    "size": [
+     0.7066,
+     0.3804,
+     0.79
+    ],
+    "center": [
+     -0.94,
+     3.11,
+     0.0
+    ],
+    "color": [
+     221,
+     251,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 200
+   },
+   {
+    "name": "hologramme__ArmL_v1",
+    "group": "ArmL",
+    "kind": "glass",
+    "size": [
+     1.2826,
+     0.9817,
+     1.0205
+    ],
+    "center": [
+     -1.1662,
+     2.9102,
+     -0.1913
+    ],
+    "color": [
+     60,
+     200,
+     255
+    ],
+    "alpha": 0.38,
+    "tris": 414
+   },
+   {
+    "name": "hologramme__ArmL_v2",
+    "group": "ArmL",
+    "kind": "glass",
+    "size": [
+     0.3503,
+     0.8146,
+     0.8766
+    ],
+    "center": [
+     -1.4513,
+     3.2862,
+     -0.9262
+    ],
+    "color": [
+     143,
+     235,
+     255
+    ],
+    "alpha": 0.62,
+    "tris": 760
+   },
+   {
+    "name": "hologramme__ArmR_n1",
+    "group": "ArmR",
+    "kind": "glow",
+    "size": [
+     0.6699,
+     0.5273,
+     0.6703
+    ],
+    "center": [
+     1.3623,
+     3.9649,
+     -0.1895
+    ],
+    "color": [
+     37,
+     191,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 126
+   },
+   {
+    "name": "hologramme__ArmR_n2",
+    "group": "ArmR",
+    "kind": "glow",
+    "size": [
+     0.7066,
+     0.3804,
+     0.79
+    ],
+    "center": [
+     0.94,
+     3.11,
+     0.0
+    ],
+    "color": [
+     221,
+     251,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 200
+   },
+   {
+    "name": "hologramme__ArmR_v1",
+    "group": "ArmR",
+    "kind": "glass",
+    "size": [
+     1.2257,
+     1.4423,
+     0.7854
+    ],
+    "center": [
+     1.1378,
+     3.4402,
+     -0.0737
+    ],
+    "color": [
+     60,
+     200,
+     255
+    ],
+    "alpha": 0.38,
+    "tris": 414
+   },
+   {
+    "name": "hologramme__ArmR_v2",
+    "group": "ArmR",
+    "kind": "glass",
+    "size": [
+     0.6651,
+     0.7957,
+     0.5785
+    ],
+    "center": [
+     1.1817,
+     4.4186,
+     -0.2516
+    ],
+    "color": [
+     143,
+     235,
+     255
+    ],
+    "alpha": 0.62,
+    "tris": 676
+   },
+   {
+    "name": "hologramme__Orbit_n1",
+    "group": "Orbit",
+    "kind": "glow",
+    "size": [
+     0.4573,
+     0.2257,
+     0.5495
+    ],
+    "center": [
+     -1.3262,
+     3.9418,
+     -0.8401
+    ],
+    "color": [
+     37,
+     191,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 40
+   },
+   {
+    "name": "hologramme__Orbit_n2",
+    "group": "Orbit",
+    "kind": "glow",
+    "size": [
+     0.7,
+     0.3101,
+     0.834
+    ],
+    "center": [
+     -1.3262,
+     3.6964,
+     -0.8772
+    ],
+    "color": [
+     221,
+     251,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 240
+   },
+   {
+    "name": "hologramme__Orbit_v1",
+    "group": "Orbit",
+    "kind": "glass",
+    "size": [
+     0.5978,
+     0.3151,
+     1.0644
+    ],
+    "center": [
+     -1.3262,
+     3.7719,
+     -0.8979
+    ],
+    "color": [
+     143,
+     235,
+     255
+    ],
+    "alpha": 0.62,
+    "tris": 74
+   },
+   {
+    "name": "hologramme__Head_n1",
+    "group": "Head",
+    "kind": "glow",
+    "size": [
+     2.0504,
+     1.4307,
+     2.1612
+    ],
+    "center": [
+     -0.0041,
+     4.8141,
+     -0.1221
+    ],
+    "color": [
+     221,
+     251,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 1060
+   },
+   {
+    "name": "hologramme__Head_n2",
+    "group": "Head",
+    "kind": "glow",
+    "size": [
+     1.8855,
+     1.6268,
+     2.1464
+    ],
+    "center": [
+     0.012,
+     4.5562,
+     -0.1078
+    ],
+    "color": [
+     37,
+     191,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 1400
+   },
+   {
+    "name": "hologramme__Head_v1",
+    "group": "Head",
+    "kind": "glass",
+    "size": [
+     1.9628,
+     1.8542,
+     2.1685
+    ],
+    "center": [
+     0.0003,
+     4.4923,
+     -0.0662
+    ],
+    "color": [
+     60,
+     200,
+     255
+    ],
+    "alpha": 0.38,
+    "tris": 756
+   },
+   {
+    "name": "hologramme__Head_v2",
+    "group": "Head",
+    "kind": "glass",
+    "size": [
+     1.7542,
+     0.686,
+     0.6984
+    ],
+    "center": [
+     -0.0259,
+     4.5084,
+     -0.7793
+    ],
+    "color": [
+     27,
+     95,
+     224
+    ],
+    "alpha": 0.25,
+    "tris": 324
+   },
+   {
+    "name": "hologramme__WingR_n1",
+    "group": "WingR",
+    "kind": "glow",
+    "size": [
+     1.8135,
+     2.64,
+     0.3813
+    ],
+    "center": [
+     1.704,
+     3.49,
+     0.8018
+    ],
+    "color": [
+     37,
+     191,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 300
+   },
+   {
+    "name": "hologramme__WingR_n2",
+    "group": "WingR",
+    "kind": "glow",
+    "size": [
+     1.8621,
+     1.8367,
+     0.4241
+    ],
+    "center": [
+     1.2293,
+     3.4482,
+     0.6904
+    ],
+    "color": [
+     221,
+     251,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 80
+   },
+   {
+    "name": "hologramme__WingR_v1",
+    "group": "WingR",
+    "kind": "glass",
+    "size": [
+     1.6851,
+     2.4992,
+     0.3351
+    ],
+    "center": [
+     1.7071,
+     3.4868,
+     0.7974
+    ],
+    "color": [
+     60,
+     200,
+     255
+    ],
+    "alpha": 0.5,
+    "tris": 100
+   },
+   {
+    "name": "hologramme__WingL_n1",
+    "group": "WingL",
+    "kind": "glow",
+    "size": [
+     1.8135,
+     2.64,
+     0.3813
+    ],
+    "center": [
+     -1.704,
+     3.49,
+     0.8018
+    ],
+    "color": [
+     37,
+     191,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 300
+   },
+   {
+    "name": "hologramme__WingL_n2",
+    "group": "WingL",
+    "kind": "glow",
+    "size": [
+     1.8604,
+     1.8372,
+     0.4256
+    ],
+    "center": [
+     -1.2326,
+     3.4476,
+     0.689
+    ],
+    "color": [
+     221,
+     251,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 80
+   },
+   {
+    "name": "hologramme__WingL_v1",
+    "group": "WingL",
+    "kind": "glass",
+    "size": [
+     1.6851,
+     2.4992,
+     0.3351
+    ],
+    "center": [
+     -1.7071,
+     3.4868,
+     0.7974
+    ],
+    "color": [
+     60,
+     200,
+     255
+    ],
+    "alpha": 0.5,
+    "tris": 100
+   },
+   {
+    "name": "hologramme__Halo_n1",
+    "group": "Halo",
+    "kind": "glow",
+    "size": [
+     1.4732,
+     1.6479,
+     0.05
+    ],
+    "center": [
+     -0.9234,
+     5.324,
+     0.95
+    ],
+    "color": [
+     221,
+     251,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 84
+   },
+   {
+    "name": "hologramme__Halo_n2",
+    "group": "Halo",
+    "kind": "glow",
+    "size": [
+     2.9862,
+     3.095,
+     0.05
+    ],
+    "center": [
+     0.166,
+     4.3901,
+     0.95
+    ],
+    "color": [
+     37,
+     191,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 168
+   }
+  ],
+  "joints": {
+   "Body": [
+    -0.0,
+    1.6,
+    0.0
+   ],
+   "ArmL": [
+    -0.86,
+    3.06,
+    0.0
+   ],
+   "ArmR": [
+    0.86,
+    3.06,
+    0.0
+   ],
+   "Orbit": [
+    -1.3262,
+    3.7464,
+    -0.8772
+   ],
+   "Head": [
+    -0.0,
+    3.5,
+    0.0
+   ],
+   "WingR": [
+    0.3,
+    2.95,
+    0.5
+   ],
+   "WingL": [
+    -0.3,
+    2.95,
+    0.5
+   ],
+   "Halo": [
+    -0.0,
+    4.5,
+    0.7
+   ]
+  }
+ },
+ "leglitch": {
+  "parts": [
+   {
+    "name": "leglitch__Body",
+    "group": "Body",
+    "kind": "tex",
+    "size": [
+     2.1734,
+     3.6445,
+     1.236
+    ],
+    "center": [
+     -0.0807,
+     1.9423,
+     -0.0835
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 2312
+   },
+   {
+    "name": "leglitch__ArmL",
+    "group": "ArmL",
+    "kind": "tex",
+    "size": [
+     1.3361,
+     1.4542,
+     2.0517
+    ],
+    "center": [
+     -1.1507,
+     2.7894,
+     -0.5199
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 1494
+   },
+   {
+    "name": "leglitch__ArmR",
+    "group": "ArmR",
+    "kind": "tex",
+    "size": [
+     1.9638,
+     1.6341,
+     1.3456
+    ],
+    "center": [
+     1.5045,
+     3.5271,
+     -0.1668
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 826
+   },
+   {
+    "name": "leglitch__Cape",
+    "group": "Cape",
+    "kind": "tex",
+    "size": [
+     2.0716,
+     2.8818,
+     0.7079
+    ],
+    "center": [
+     -0.0,
+     1.7738,
+     0.8084
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 108
+   },
+   {
+    "name": "leglitch__Head",
+    "group": "Head",
+    "kind": "tex",
+    "size": [
+     2.1597,
+     2.2612,
+     2.0954
+    ],
+    "center": [
+     -0.0,
+     4.528,
+     0.085
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 1308
+   },
+   {
+    "name": "leglitch__Body_n1",
+    "group": "Body",
+    "kind": "glow",
+    "size": [
+     2.1925,
+     1.895,
+     0.9912
+    ],
+    "center": [
+     -0.0238,
+     1.7775,
+     -0.0135
+    ],
+    "color": [
+     25,
+     240,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 740
+   },
+   {
+    "name": "leglitch__Body_n2",
+    "group": "Body",
+    "kind": "glow",
+    "size": [
+     2.4221,
+     2.725,
+     1.2271
+    ],
+    "center": [
+     -0.0811,
+     1.3625,
+     -0.1314
+    ],
+    "color": [
+     255,
+     42,
+     140
+    ],
+    "alpha": 0.6,
+    "tris": 740
+   },
+   {
+    "name": "leglitch__ArmL_n1",
+    "group": "ArmL",
+    "kind": "glow",
+    "size": [
+     1.4484,
+     1.0086,
+     1.1266
+    ],
+    "center": [
+     -1.1517,
+     2.8141,
+     -0.0325
+    ],
+    "color": [
+     25,
+     240,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 342
+   },
+   {
+    "name": "leglitch__ArmR_n1",
+    "group": "ArmR",
+    "kind": "glow",
+    "size": [
+     2.2047,
+     1.3624,
+     1.4393
+    ],
+    "center": [
+     1.5698,
+     3.4713,
+     -0.1888
+    ],
+    "color": [
+     255,
+     42,
+     140
+    ],
+    "alpha": 0.6,
+    "tris": 264
+   },
+   {
+    "name": "leglitch__ArmR_n2",
+    "group": "ArmR",
+    "kind": "glow",
+    "size": [
+     0.8584,
+     0.7208,
+     0.6114
+    ],
+    "center": [
+     2.0226,
+     3.2012,
+     -0.4922
+    ],
+    "color": [
+     25,
+     240,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 48
+   },
+   {
+    "name": "leglitch__Orbit_n1",
+    "group": "Orbit",
+    "kind": "glow",
+    "size": [
+     3.283,
+     2.695,
+     2.8368
+    ],
+    "center": [
+     0.2669,
+     2.5975,
+     -0.1339
+    ],
+    "color": [
+     25,
+     240,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 36
+   },
+   {
+    "name": "leglitch__Orbit_n2",
+    "group": "Orbit",
+    "kind": "glow",
+    "size": [
+     3.8223,
+     2.695,
+     2.8729
+    ],
+    "center": [
+     0.0691,
+     3.4375,
+     0.397
+    ],
+    "color": [
+     255,
+     42,
+     140
+    ],
+    "alpha": 0.6,
+    "tris": 36
+   },
+   {
+    "name": "leglitch__Orbit_n3",
+    "group": "Orbit",
+    "kind": "glow",
+    "size": [
+     3.9433,
+     2.695,
+     3.5576
+    ],
+    "center": [
+     -0.4588,
+     2.9675,
+     -0.1238
+    ],
+    "color": [
+     246,
+     250,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 36
+   },
+   {
+    "name": "leglitch__Cape_n1",
+    "group": "Cape",
+    "kind": "glow",
+    "size": [
+     2.0716,
+     1.3107,
+     0.344
+    ],
+    "center": [
+     -0.0,
+     0.9,
+     1.0018
+    ],
+    "color": [
+     255,
+     42,
+     140
+    ],
+    "alpha": 0.6,
+    "tris": 60
+   },
+   {
+    "name": "leglitch__Cape_n2",
+    "group": "Cape",
+    "kind": "glow",
+    "size": [
+     1.6012,
+     0.9107,
+     0.2517
+    ],
+    "center": [
+     -0.0,
+     0.9,
+     1.0298
+    ],
+    "color": [
+     25,
+     240,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 48
+   },
+   {
+    "name": "leglitch__Head_n1",
+    "group": "Head",
+    "kind": "glow",
+    "size": [
+     1.1622,
+     0.8333,
+     0.2066
+    ],
+    "center": [
+     -0.0,
+     4.2864,
+     -0.9537
+    ],
+    "color": [
+     246,
+     250,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 168
+   },
+   {
+    "name": "leglitch__Head_n2",
+    "group": "Head",
+    "kind": "glow",
+    "size": [
+     1.9566,
+     1.8852,
+     0.4079
+    ],
+    "center": [
+     -0.0,
+     4.3601,
+     -0.7981
+    ],
+    "color": [
+     25,
+     240,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 540
+   },
+   {
+    "name": "leglitch__Head_n3",
+    "group": "Head",
+    "kind": "glow",
+    "size": [
+     0.4017,
+     0.4129,
+     0.1875
+    ],
+    "center": [
+     -0.4162,
+     4.4584,
+     -0.9083
+    ],
+    "color": [
+     255,
+     42,
+     140
+    ],
+    "alpha": 0.6,
+    "tris": 60
+   },
+   {
+    "name": "leglitch__Flame_n1",
+    "group": "Flame",
+    "kind": "glow",
+    "size": [
+     2.905,
+     1.455,
+     0.5
+    ],
+    "center": [
+     -0.0275,
+     4.81,
+     0.05
+    ],
+    "color": [
+     25,
+     240,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 36
+   },
+   {
+    "name": "leglitch__Flame_n2",
+    "group": "Flame",
+    "kind": "glow",
+    "size": [
+     2.78,
+     0.625,
+     0.5
+    ],
+    "center": [
+     -0.04,
+     4.575,
+     0.05
+    ],
+    "color": [
+     255,
+     42,
+     140
+    ],
+    "alpha": 0.6,
+    "tris": 24
+   },
+   {
+    "name": "leglitch__Flame_n3",
+    "group": "Flame",
+    "kind": "glow",
+    "size": [
+     2.45,
+     1.775,
+     0.5
+    ],
+    "center": [
+     -0.125,
+     4.6,
+     0.05
+    ],
+    "color": [
+     246,
+     250,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 24
+   },
+   {
+    "name": "leglitch__Halo_n1",
+    "group": "Halo",
+    "kind": "glow",
+    "size": [
+     3.435,
+     3.555,
+     0.06
+    ],
+    "center": [
+     0.06,
+     4.6,
+     0.9
+    ],
+    "color": [
+     25,
+     240,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 84
+   },
+   {
+    "name": "leglitch__Halo_n2",
+    "group": "Halo",
+    "kind": "glow",
+    "size": [
+     0.6283,
+     0.8077,
+     0.12
+    ],
+    "center": [
+     -2.0167,
+     5.7351,
+     0.93
+    ],
+    "color": [
+     246,
+     250,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 24
+   },
+   {
+    "name": "leglitch__Halo_n3",
+    "group": "Halo",
+    "kind": "glow",
+    "size": [
+     4.4267,
+     4.6616,
+     0.06
+    ],
+    "center": [
+     0.1175,
+     4.6,
+     0.96
+    ],
+    "color": [
+     255,
+     42,
+     140
+    ],
+    "alpha": 0.6,
+    "tris": 84
+   }
+  ],
+  "joints": {
+   "Body": [
+    -0.0,
+    1.6,
+    0.0
+   ],
+   "ArmL": [
+    -0.86,
+    3.06,
+    0.0
+   ],
+   "ArmR": [
+    0.9,
+    3.06,
+    0.0
+   ],
+   "Orbit": [
+    -0.0,
+    3.0,
+    0.0
+   ],
+   "Cape": [
+    -0.0,
+    3.25,
+    0.42
+   ],
+   "Head": [
+    -0.0,
+    3.5,
+    0.0
+   ],
+   "Flame": [
+    -0.0,
+    4.5,
+    0.0
+   ],
+   "Halo": [
+    -0.0,
+    4.6,
+    0.85
+   ]
+  }
+ }
+}

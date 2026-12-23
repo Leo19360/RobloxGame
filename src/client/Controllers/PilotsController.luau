@@ -2,8 +2,8 @@
 -- Menu « Pilotes » :
 --  * en haut, l'équipe : une case par marche du podium (croix = retirer), bonus total, « Équiper les
 --    meilleurs » et « Tout déséquiper » ;
---  * à gauche, un onglet « Mes pilotes » (du plus fort au plus faible) et un onglet par œuf (les 13 pilotes
---    à découvrir, silhouettes) ;
+--  * à gauche, un onglet « Mes pilotes » (du plus fort au plus faible), un onglet par œuf (les 13 pilotes
+--    à découvrir, silhouettes) et « Spéciaux » (œufs de la boutique Robux et pass de combat) ;
 --  * à droite, la fiche du pilote choisi : équiper ou retirer, verrouiller, vendre un exemplaire ;
 --  * en bas, « Vendre les doubles » et « Aller aux œufs ».
 -- Lit State.data (pilots : id -> exemplaires, 0 = découvert puis vendu ; pilotLocks ; crew). Tout part au serveur
@@ -16,7 +16,6 @@ local Format = require(Shared.Format)
 local Remotes = require(Shared.Remotes)
 local PilotConfig = require(Shared.Config.PilotConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
-local PilotFactory = require(Shared.PilotFactory)
 
 local Ui = require(script.Parent.Ui)
 local State = require(script.Parent.State)
@@ -24,7 +23,9 @@ local Panel = require(script.Parent.Panel)
 local PilotView = require(script.Parent.PilotView)
 local Sfx = require(script.Parent.Sfx)
 
-local PilotsController = {}
+local PilotsController = {
+	openShop = nil :: ((string) -> ())?, -- provenance (« neon », « galaxie », « pass ») : ouvre la boutique (RobuxController)
+}
 
 local C = Color3.fromRGB
 local WHITE = Ui.WHITE
@@ -35,14 +36,13 @@ local RED = Ui.RED
 local GOLD = C(255, 205, 60)
 local DARKGREY = C(70, 75, 92)
 local GREY = C(170, 175, 190)
-local SHADOW = C(8, 9, 14)
 local MAX = PilotConfig.MAX_EQUIPPED
 local LEFT = 624 -- largeur de la colonne de gauche
 
 local handle = Panel.create("Pilots", "PILOTES", "Pilotes", ORANGE, Vector2.new(940, 580), 6, "🥚")
 local body = handle.body
 
-local tab = "mine" -- "mine" ou l'id d'un œuf
+local tab = "mine" -- "mine", "special" ou l'id d'un œuf
 local selected: string? = nil
 local render: () -> ()
 
@@ -51,33 +51,15 @@ local function send(action: string, id: string?)
 	Remotes.Pilots:FireServer(action, id)
 end
 
------------------------------------------------------------------- portrait (équipe, cartes, fiche)
-type Portrait = { view: ViewportFrame, back: Frame, id: string?, known: boolean? }
+type Portrait = PilotView.Portrait
+local newPortrait, setPortrait = PilotView.portrait, PilotView.setPortrait
 
--- Fond à la couleur de la rareté à part du ViewportFrame : ImageColor3 (silhouette) assombrit aussi le sien
-local function newPortrait(parent: Instance, position: UDim2, size: UDim2, z: number): Portrait
-	local back = Ui.new("Frame", { Position = position, Size = size, BackgroundTransparency = 0.6, BorderSizePixel = 0, ZIndex = z, Parent = parent }, { Ui.corner(9), Ui.new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.55, 0) }) }) :: Frame
-	local view = Ui.new("ViewportFrame", { Position = position, Size = size, BackgroundTransparency = 1, Ambient = C(160, 160, 175), LightColor = C(255, 245, 230), LightDirection = Vector3.new(-0.6, -1, 0.8), ZIndex = z + 1, Parent = parent }) :: ViewportFrame
-	return { view = view, back = back }
-end
-
-local function setPortrait(p: Portrait, id: string?, known: boolean)
-	p.view.Visible = id ~= nil
-	p.back.BackgroundColor3 = if id then RarityConfig.byId[PilotConfig.byId[id].rarity].color else DARKGREY
-	if not id then
-		return
+-- Pilotes spéciaux, par provenance puis du plus courant au plus rare
+local SPECIAL: { string } = {}
+for _, egg in { PilotConfig.PAID_EGGS[1], PilotConfig.PAID_EGGS[2], PilotConfig.PASS } do
+	for _, p in PilotConfig.byEgg[egg.id] do
+		table.insert(SPECIAL, p.id)
 	end
-	p.view.ImageColor3 = if known then WHITE else SHADOW
-	if p.id == id then
-		return
-	end
-	p.id = id
-	local old = p.view:FindFirstChildOfClass("Model")
-	if old then
-		old:Destroy()
-	end
-	local top = PilotFactory.height(id) -- du genou au sommet du casque
-	PilotView.frame(p.view, PilotFactory.build(id, true), top * 0.64, top * 0.84, -0.45)
 end
 
 ------------------------------------------------------------------ équipe
@@ -135,10 +117,12 @@ local function addTab(id: string, order: number, color: Color3, width: number)
 	end)
 	tabs[id] = { button = button, color = color }
 end
-addTab("mine", 1, TEAL, 162)
+addTab("mine", 1, TEAL, 134)
 for i, egg in PilotConfig.EGGS do
-	addTab(egg.id, i + 1, egg.color, 146)
+	addTab(egg.id, i + 1, egg.color, 112)
 end
+addTab("special", 5, C(170, 90, 255), 122)
+local TAB_NAMES = { bronze = "BRONZE", silver = "ARGENT", gold = "OR" }
 
 ------------------------------------------------------------------ cartes
 local scroll = Ui.new("ScrollingFrame", { Name = "List", Position = UDim2.fromOffset(0, 174), Size = UDim2.new(0, LEFT, 1, -174 - 50), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 42, Parent = body }) :: ScrollingFrame
@@ -196,6 +180,14 @@ local lockButton = Ui.button({ Name = "Lock", Position = UDim2.new(0, 10, 1, -84
 		send("lock", selected)
 	end
 end)
+-- pilote spécial pas encore obtenu : où le trouver
+local source = Ui.button({ Name = "Source", Position = UDim2.new(0, 10, 1, -60), Size = UDim2.new(1, -20, 0, 50), Text = "", BackgroundColor3 = C(150, 90, 255), Visible = false, ZIndex = 45, Parent = detail }, function()
+	local p = selected and PilotConfig.byId[selected]
+	if p and PilotsController.openShop then
+		Sfx.play("click")
+		PilotsController.openShop(p.egg)
+	end
+end)
 local sell = Ui.confirmButton({ Name = "Sell", Position = UDim2.new(0, 10, 1, -46), Size = UDim2.new(1, -20, 0, 38), Text = "", ZIndex = 45, Parent = detail }, function()
 	if selected then
 		send("sell", selected)
@@ -250,6 +242,7 @@ local function renderDetail(owned: { [string]: number }, locks: { [string]: bool
 	setPortrait(dPortrait, if p then p.id else nil, p ~= nil and owned[p.id] ~= nil)
 	local n = if p then owned[p.id] or 0 else 0
 	equipButton.Visible, lockButton.Visible, sell.button.Visible = n > 0, n > 0, n > 0
+	source.Visible = false
 	if not p then
 		dName.Text, dRarity.Text, dBonus.Text = "Choisis un pilote", "", ""
 		dInfo.Text = "Un pilote équipé augmente l'argent de tes voitures et la Force du tir à la corde."
@@ -262,7 +255,11 @@ local function renderDetail(owned: { [string]: number }, locks: { [string]: bool
 	dRarity.Text = rarity.name .. "  ·  " .. egg.name
 	dRarity.TextColor3 = rarity.color
 	dBonus.Text = PilotView.bonusText(p)
-	local chance = "Chance dans l'œuf : " .. PilotView.chanceText(p)
+	local chance = if p.egg == "pass" then "Récompense d'un palier du pass" else "Chance dans l'œuf : " .. PilotView.chanceText(p)
+	if n == 0 and egg.paid and (p.egg == "pass" or game:GetService("Players").LocalPlayer:GetAttribute("PaidRandom") == true) then
+		source.Visible = PilotsController.openShop ~= nil
+		source.Text = if p.egg == "pass" then "VOIR LE PASS DE COMBAT" else "VOIR LA BOUTIQUE"
+	end
 	dInfo.Text = chance .. "\n" .. (if n > 0 then string.format("Exemplaires : %d", n) elseif known then "Vendu : tu n'en as plus" else "Pas encore découvert")
 	if n == 0 then
 		sell.set("", p.id .. "-", false)
@@ -274,8 +271,8 @@ local function renderDetail(owned: { [string]: number }, locks: { [string]: bool
 	equipButton.BackgroundColor3 = if equipped then DARKGREY else GREEN
 	local locked = locks[p.id] == true
 	lockButton.Text = if locked then "🔓 DÉVERROUILLER" else "🔒 VERROUILLER"
-	local can = not locked and not (equipped and n == 1)
-	sell.set(if locked then "VERROUILLÉ" elseif can then "VENDRE  +" .. Ui.formatMoney(p.value) else "ÉQUIPÉ : RETIRE-LE POUR LE VENDRE", p.id .. n, can)
+	local can = not locked and not (equipped and n == 1) and p.value > 0
+	sell.set(if p.value <= 0 then "PILOTE SPÉCIAL : À TOI POUR TOUJOURS" elseif locked then "VERROUILLÉ" elseif can then "VENDRE  +" .. Ui.formatMoney(p.value) else "ÉQUIPÉ : RETIRE-LE POUR LE VENDRE", p.id .. n, can)
 	sell.button.BackgroundColor3 = if can then RED else DARKGREY
 end
 
@@ -296,7 +293,7 @@ render = function()
 		if n > 0 then
 			table.insert(mine, id)
 		end
-		if n > 1 and not locks[id] then
+		if n > 1 and not locks[id] and p.value > 0 then
 			doubles += n - 1
 			doublesValue += (n - 1) * p.value
 		end
@@ -305,10 +302,10 @@ render = function()
 	handle.subtitle.Text = string.format("%d / %d pilotes découverts", found, #PilotConfig.list)
 
 	-- onglets
+	local special = (foundIn.neon or 0) + (foundIn.galaxie or 0) + (foundIn.pass or 0)
 	for id, t in tabs do
 		local on = id == tab
-		local egg = PilotConfig.eggById[id]
-		t.button.Text = if egg then string.format("%s  %d/%d", egg.name, foundIn[id] or 0, #PilotConfig.byEgg[id]) else string.format("MES PILOTES (%d)", #mine)
+		t.button.Text = if id == "mine" then string.format("MES PILOTES %d", #mine) elseif id == "special" then string.format("SPÉCIAUX %d/%d", special, #SPECIAL) else string.format("%s %d/%d", TAB_NAMES[id], foundIn[id] or 0, #PilotConfig.byEgg[id])
 		t.button.BackgroundColor3 = if on then t.color else t.color:Lerp(C(30, 32, 44), 0.6)
 		local stroke = t.button:FindFirstChildOfClass("UIStroke") :: UIStroke
 		stroke.Color = if on then WHITE else Color3.new()
@@ -316,7 +313,9 @@ render = function()
 
 	-- liste
 	local shown = mine
-	if tab ~= "mine" then
+	if tab == "special" then
+		shown = SPECIAL
+	elseif tab ~= "mine" then
 		shown = {}
 		for _, p in PilotConfig.byEgg[tab] do
 			table.insert(shown, p.id)

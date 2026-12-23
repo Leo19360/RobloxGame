@@ -1,0 +1,656 @@
+{
+ "egg_neon": {
+  "parts": [
+   {
+    "name": "egg_neon__Bottom",
+    "group": "Bottom",
+    "kind": "tex",
+    "size": [
+     2.8579,
+     2.2647,
+     2.858
+    ],
+    "center": [
+     0.0007,
+     1.5824,
+     -0.0007
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 1536
+   },
+   {
+    "name": "egg_neon__Top",
+    "group": "Top",
+    "kind": "tex",
+    "size": [
+     3.6076,
+     2.1624,
+     2.7941
+    ],
+    "center": [
+     -0.0,
+     3.2478,
+     -0.0007
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 2588
+   },
+   {
+    "name": "egg_neon__Base",
+    "group": "Base",
+    "kind": "tex",
+    "size": [
+     3.1781,
+     0.74,
+     3.1781
+    ],
+    "center": [
+     -0.0,
+     0.37,
+     0.0
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 330
+   },
+   {
+    "name": "egg_neon__Bottom_n1",
+    "group": "Bottom",
+    "kind": "glow",
+    "size": [
+     2.8346,
+     0.3619,
+     2.8292
+    ],
+    "center": [
+     -0.0,
+     1.3264,
+     0.0
+    ],
+    "color": [
+     47,
+     230,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 900
+   },
+   {
+    "name": "egg_neon__Bottom_n2",
+    "group": "Bottom",
+    "kind": "glow",
+    "size": [
+     2.9046,
+     0.2327,
+     2.8485
+    ],
+    "center": [
+     -0.0,
+     1.6754,
+     -0.0376
+    ],
+    "color": [
+     255,
+     225,
+     77
+    ],
+    "alpha": 0.6,
+    "tris": 168
+   },
+   {
+    "name": "egg_neon__Bottom_n3",
+    "group": "Bottom",
+    "kind": "glow",
+    "size": [
+     2.4062,
+     1.6294,
+     2.736
+    ],
+    "center": [
+     -0.0,
+     1.797,
+     -0.1649
+    ],
+    "color": [
+     255,
+     60,
+     166
+    ],
+    "alpha": 0.6,
+    "tris": 512
+   },
+   {
+    "name": "egg_neon__Top_n1",
+    "group": "Top",
+    "kind": "glow",
+    "size": [
+     2.7281,
+     1.5096,
+     0.75
+    ],
+    "center": [
+     0.4545,
+     3.6152,
+     0.0
+    ],
+    "color": [
+     47,
+     230,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 488
+   },
+   {
+    "name": "egg_neon__Top_n2",
+    "group": "Top",
+    "kind": "glow",
+    "size": [
+     3.3907,
+     0.3425,
+     0.38
+    ],
+    "center": [
+     -0.0,
+     3.1911,
+     0.0
+    ],
+    "color": [
+     255,
+     225,
+     77
+    ],
+    "alpha": 0.6,
+    "tris": 112
+   },
+   {
+    "name": "egg_neon__Top_n3",
+    "group": "Top",
+    "kind": "glow",
+    "size": [
+     0.3689,
+     0.6856,
+     0.75
+    ],
+    "center": [
+     -1.6341,
+     3.2032,
+     0.0
+    ],
+    "color": [
+     255,
+     60,
+     166
+    ],
+    "alpha": 0.6,
+    "tris": 288
+   },
+   {
+    "name": "egg_neon__Base_n1",
+    "group": "Base",
+    "kind": "glow",
+    "size": [
+     3.132,
+     0.0666,
+     3.132
+    ],
+    "center": [
+     -0.0,
+     0.25,
+     0.0
+    ],
+    "color": [
+     47,
+     230,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 80
+   },
+   {
+    "name": "egg_neon__Base_n2",
+    "group": "Base",
+    "kind": "glow",
+    "size": [
+     2.707,
+     0.0666,
+     2.707
+    ],
+    "center": [
+     -0.0,
+     0.47,
+     0.0
+    ],
+    "color": [
+     255,
+     60,
+     166
+    ],
+    "alpha": 0.6,
+    "tris": 80
+   },
+   {
+    "name": "egg_neon__SpinA_n1",
+    "group": "SpinA",
+    "kind": "glow",
+    "size": [
+     4.34,
+     0.6286,
+     4.34
+    ],
+    "center": [
+     -0.0,
+     2.5143,
+     0.0
+    ],
+    "color": [
+     47,
+     230,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 48
+   },
+   {
+    "name": "egg_neon__SpinA_n2",
+    "group": "SpinA",
+    "kind": "glow",
+    "size": [
+     3.8769,
+     1.0256,
+     3.8769
+    ],
+    "center": [
+     -0.0,
+     2.2224,
+     0.0
+    ],
+    "color": [
+     255,
+     60,
+     166
+    ],
+    "alpha": 0.6,
+    "tris": 48
+   },
+   {
+    "name": "egg_neon__SpinA_n3",
+    "group": "SpinA",
+    "kind": "glow",
+    "size": [
+     3.9452,
+     0.8381,
+     3.9452
+    ],
+    "center": [
+     -0.0,
+     2.0225,
+     0.0
+    ],
+    "color": [
+     255,
+     225,
+     77
+    ],
+    "alpha": 0.6,
+    "tris": 48
+   },
+   {
+    "name": "egg_neon__Crack1_n1",
+    "group": "Crack1",
+    "kind": "glow",
+    "size": [
+     1.5459,
+     1.6028,
+     0.3483
+    ],
+    "center": [
+     -0.0213,
+     2.4744,
+     -1.2623
+    ],
+    "color": [
+     244,
+     255,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 138
+   },
+   {
+    "name": "egg_neon__Crack2_n1",
+    "group": "Crack2",
+    "kind": "glow",
+    "size": [
+     2.8482,
+     1.3295,
+     1.2316
+    ],
+    "center": [
+     -0.015,
+     2.5527,
+     -0.5899
+    ],
+    "color": [
+     244,
+     255,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 220
+   },
+   {
+    "name": "egg_neon__Crack3_n1",
+    "group": "Crack3",
+    "kind": "glow",
+    "size": [
+     2.8553,
+     1.5232,
+     1.4686
+    ],
+    "center": [
+     0.0189,
+     2.582,
+     0.7095
+    ],
+    "color": [
+     244,
+     255,
+     255
+    ],
+    "alpha": 0.6,
+    "tris": 274
+   }
+  ],
+  "joints": {
+   "Bottom": [
+    -0.0,
+    2.25,
+    0.0
+   ],
+   "Top": [
+    -0.0,
+    2.25,
+    0.0
+   ],
+   "Base": [
+    -0.0,
+    0.0,
+    0.0
+   ],
+   "SpinA": [
+    -0.0,
+    2.25,
+    0.0
+   ],
+   "Crack1": [
+    -0.0,
+    2.25,
+    0.0
+   ],
+   "Crack2": [
+    -0.0,
+    2.25,
+    0.0
+   ],
+   "Crack3": [
+    -0.0,
+    2.25,
+    0.0
+   ]
+  }
+ },
+ "egg_galaxie": {
+  "parts": [
+   {
+    "name": "egg_galaxie__Bottom",
+    "group": "Bottom",
+    "kind": "tex",
+    "size": [
+     2.8579,
+     2.2647,
+     2.858
+    ],
+    "center": [
+     0.0007,
+     1.5824,
+     -0.0007
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 2096
+   },
+   {
+    "name": "egg_galaxie__Top",
+    "group": "Top",
+    "kind": "tex",
+    "size": [
+     2.7899,
+     2.8162,
+     2.7941
+    ],
+    "center": [
+     0.0042,
+     3.5747,
+     -0.0007
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 2256
+   },
+   {
+    "name": "egg_galaxie__Base",
+    "group": "Base",
+    "kind": "tex",
+    "size": [
+     3.6205,
+     1.2659,
+     3.6311
+    ],
+    "center": [
+     0.0369,
+     0.5337,
+     0.0805
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 2950
+   },
+   {
+    "name": "egg_galaxie__SpinA",
+    "group": "SpinA",
+    "kind": "tex",
+    "size": [
+     4.2728,
+     1.1894,
+     4.2688
+    ],
+    "center": [
+     -0.0,
+     2.1053,
+     -0.0125
+    ],
+    "color": [
+     255,
+     255,
+     255
+    ],
+    "alpha": 1.0,
+    "tris": 1256
+   },
+   {
+    "name": "egg_galaxie__Top_n1",
+    "group": "Top",
+    "kind": "glow",
+    "size": [
+     2.0677,
+     1.729,
+     2.0519
+    ],
+    "center": [
+     0.0027,
+     4.1255,
+     0.0103
+    ],
+    "color": [
+     255,
+     243,
+     200
+    ],
+    "alpha": 0.6,
+    "tris": 1032
+   },
+   {
+    "name": "egg_galaxie__SpinA_n1",
+    "group": "SpinA",
+    "kind": "glow",
+    "size": [
+     4.3747,
+     1.1846,
+     4.3456
+    ],
+    "center": [
+     -0.0,
+     2.13,
+     0.0
+    ],
+    "color": [
+     255,
+     243,
+     200
+    ],
+    "alpha": 0.6,
+    "tris": 448
+   },
+   {
+    "name": "egg_galaxie__Crack1_n1",
+    "group": "Crack1",
+    "kind": "glow",
+    "size": [
+     1.5459,
+     1.6028,
+     0.3483
+    ],
+    "center": [
+     -0.0213,
+     2.4744,
+     -1.2623
+    ],
+    "color": [
+     255,
+     243,
+     216
+    ],
+    "alpha": 0.6,
+    "tris": 138
+   },
+   {
+    "name": "egg_galaxie__Crack2_n1",
+    "group": "Crack2",
+    "kind": "glow",
+    "size": [
+     2.8482,
+     1.3295,
+     1.2316
+    ],
+    "center": [
+     -0.015,
+     2.5527,
+     -0.5899
+    ],
+    "color": [
+     255,
+     243,
+     216
+    ],
+    "alpha": 0.6,
+    "tris": 220
+   },
+   {
+    "name": "egg_galaxie__Crack3_n1",
+    "group": "Crack3",
+    "kind": "glow",
+    "size": [
+     2.8553,
+     1.5232,
+     1.4686
+    ],
+    "center": [
+     0.0189,
+     2.582,
+     0.7095
+    ],
+    "color": [
+     255,
+     243,
+     216
+    ],
+    "alpha": 0.6,
+    "tris": 274
+   }
+  ],
+  "joints": {
+   "Bottom": [
+    -0.0,
+    2.25,
+    0.0
+   ],
+   "Top": [
+    -0.0,
+    2.25,
+    0.0
+   ],
+   "Base": [
+    -0.0,
+    0.0,
+    0.0
+   ],
+   "SpinA": [
+    -0.0,
+    2.25,
+    0.0
+   ],
+   "Crack1": [
+    -0.0,
+    2.25,
+    0.0
+   ],
+   "Crack2": [
+    -0.0,
+    2.25,
+    0.0
+   ],
+   "Crack3": [
+    -0.0,
+    2.25,
+    0.0
+   ]
+  }
+ }
+}

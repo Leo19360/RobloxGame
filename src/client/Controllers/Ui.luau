@@ -1,6 +1,8 @@
 --!strict
 -- Petits outils pour créer une interface cohérente (panneaux sombres, coins arrondis, contours colorés).
 
+local TweenService = game:GetService("TweenService")
+
 local Ui = {}
 
 Ui.FONT = Enum.Font.FredokaOne
@@ -185,6 +187,38 @@ function Ui.brick(root: GuiObject, color: Color3, lip: number?, corner: number?)
 		Ui.new("Frame", { Position = UDim2.fromScale(h[1], -0.5), Size = UDim2.new(0, h[2], 2, 0), Rotation = 18, BackgroundColor3 = Ui.WHITE, BackgroundTransparency = h[3], BorderSizePixel = 0, ZIndex = root.ZIndex, Parent = hl })
 	end
 	return bg
+end
+
+-- Change la couleur d'une brique déjà posée
+function Ui.repaint(root: GuiObject, color: Color3)
+	root.BackgroundColor3 = Ui.tint(color, 0.55)
+	local bg = root:FindFirstChild("ButtonBackground") :: ImageLabel?
+	local inner = bg and bg:FindFirstChild("InnerStroke")
+	if bg and inner then
+		(bg:FindFirstChildOfClass("UIGradient") :: UIGradient).Color = ColorSequence.new(Ui.tint(color, 1.4), color);
+		(inner:FindFirstChildOfClass("UIGradient") :: UIGradient).Color = ColorSequence.new(Ui.tint(color, 1.15), Ui.WHITE)
+	end
+end
+
+-- Bouton en brique avec son texte, qui s'enfonce au clic. Rend le bouton et set(texte, couleur?).
+function Ui.brickButton(props: { [string]: any }, color: Color3, onClick: () -> ()): (TextButton, (string, Color3?) -> ())
+	local own = table.clone(props)
+	own.Text, own.AutoButtonColor = "", false
+	local button: TextButton = Ui.new("TextButton", own)
+	Ui.brick(button, color, 5, 8)
+	local label = Ui.heavy({ Name = "Label", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.new(1, -18, 0.6, 0), Text = props.Text or "", ZIndex = button.ZIndex + 1, Parent = button }, 2.5)
+	local scale: UIScale = Ui.new("UIScale", { Parent = button })
+	button.Activated:Connect(function()
+		scale.Scale = 0.93
+		TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		onClick()
+	end)
+	return button, function(text: string, newColor: Color3?)
+		label.Text = text
+		if newColor then
+			Ui.repaint(button, newColor)
+		end
+	end
 end
 
 ------------------------------------------------------------------ style « plaques de course » (HUD)
