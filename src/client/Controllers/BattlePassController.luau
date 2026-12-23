@@ -405,7 +405,7 @@ local overNote = Ui.heavy({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.ne
 local overToken = 0
 local function closeOver()
 	overToken += 1
-	over.Visible = false
+	Ui.hide(over)
 end
 
 -- Fait défiler les paliers jusqu'à celui du joueur. CanvasPosition se compte en pixels de l'écran : elle dépend de la
@@ -496,7 +496,7 @@ local function showClaimed(list: { any })
 		end
 	end
 	overNote.Text = if looks then "Peintures, roues et ailerons se posent à l'atelier, sur la colline." elseif doubles then "Ce que tu avais déjà est devenu de la Force." else "Touche l'écran pour continuer"
-	over.Visible = true
+	Ui.show(over, 0.92)
 	for i, reward in shown do
 		local cell: Frame = Ui.new("Frame", { LayoutOrder = i, BackgroundTransparency = 1, ZIndex = 61, Parent = overGrid })
 		local f: Frame = Ui.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundColor3 = C(52, 62, 92), BorderSizePixel = 0, ZIndex = 62, Parent = cell }, { Ui.corner(10), Ui.stroke(GOLD, 3) })

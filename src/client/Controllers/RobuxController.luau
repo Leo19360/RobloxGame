@@ -370,13 +370,13 @@ for _, step in { -1, 1 } do
 end
 local _, setBack = Ui.brickButton({ Name = "Back", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 8), Size = UDim2.fromOffset(170, 48), ZIndex = 52, Parent = over }, C(230, 40, 60), function()
 	Sfx.play("click")
-	over.Visible = false
+	Ui.hide(over)
 end)
 setBack("RETOUR")
 openChances = function(item: Item)
 	overItem = item
 	overZone = ZoneConfig.unlockedFor((State.data and State.data.force) or 0)
-	over.Visible = true
+	Ui.show(over, 0.92)
 	renderChances()
 end
 

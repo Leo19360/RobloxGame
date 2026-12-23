@@ -309,4 +309,63 @@ function Ui.formatNumber(n: number): string
 	return Format.number(n)
 end
 
+------------------------------------------------------------------ mouvements (23/12)
+-- Règle du jeu : une entrée décélère (Out), une sortie accélère (In), l'interface arrive en ressort avec un léger
+-- dépassement (Back Out), rien n'est linéaire.
+Ui.ENTER = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+Ui.EXIT = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+Ui.SPRING = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+Ui.SPRING_OUT = TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+
+local function motionScale(target: GuiObject): UIScale
+	local s = target:FindFirstChild("Motion")
+	if s and s:IsA("UIScale") then
+		return s
+	end
+	return Ui.new("UIScale", { Name = "Motion", Parent = target })
+end
+
+-- Vrai si l'élément est affiché et pas en train de sortir
+function Ui.shown(target: GuiObject): boolean
+	return target.Visible and target:GetAttribute("MotionOut") ~= true
+end
+
+-- Fait apparaître un élément d'interface : ressort depuis `from` (0,82 par défaut)
+function Ui.show(target: GuiObject, from: number?)
+	local s = motionScale(target)
+	target:SetAttribute("MotionOut", nil)
+	if not target.Visible then
+		s.Scale = from or 0.82
+		target.Visible = true
+	end
+	TweenService:Create(s, Ui.SPRING, { Scale = 1 }):Play()
+end
+
+-- Fait sortir un élément : il se rétracte en accélérant, puis disparaît
+function Ui.hide(target: GuiObject)
+	if not Ui.shown(target) then
+		return
+	end
+	target:SetAttribute("MotionOut", true)
+	local s = motionScale(target)
+	local tween = TweenService:Create(s, Ui.SPRING_OUT, { Scale = 0.82 })
+	tween.Completed:Once(function()
+		if target:GetAttribute("MotionOut") == true then
+			target.Visible = false
+			target:SetAttribute("MotionOut", nil)
+			s.Scale = 1
+		end
+	end)
+	tween:Play()
+end
+
+-- Bascule
+function Ui.setShown(target: GuiObject, on: boolean, from: number?)
+	if on then
+		Ui.show(target, from)
+	else
+		Ui.hide(target)
+	end
+end
+
 return Ui

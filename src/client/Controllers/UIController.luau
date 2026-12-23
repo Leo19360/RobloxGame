@@ -212,10 +212,13 @@ function UI.notify(text: string, color: Color3?)
 	if #items > 4 then
 		items[1]:Destroy()
 	end
+	-- entrée : le message arrive en ressort
+	local ts: UIScale = Ui.new("UIScale", { Scale = 0.6, Parent = t })
+	TweenService:Create(ts, Ui.SPRING, { Scale = 1 }):Play()
 	task.delay(3.5, function()
 		if t.Parent then
-			TweenService:Create(t, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
-			task.wait(0.4)
+			TweenService:Create(t, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1 }):Play()
+			task.wait(0.3)
 			t:Destroy()
 		end
 	end)
@@ -574,15 +577,14 @@ function UI.showCard(result: any, tokenCount: number)
 	sellButton.Text = "VENDRE " .. (Ui.formatMoney(result.value):gsub(" ", "\u{00A0}")) -- espaces insécables : le « $ » ne passe pas seul à la ligne
 	rerollButton.Text = string.format("RELANCER x%d (%d)", GameConfig.REROLL_LUCK, tokenCount)
 	rerollButton.BackgroundColor3 = if tokenCount > 0 then Color3.fromRGB(150, 90, 255) else Color3.fromRGB(80, 80, 96)
-	card.Visible = true
-	pop(card)
+	Ui.show(card, 0.6)
 	UI.flash(rarity.color, 0.15 + rarity.index * 0.08, 0.4 + rarity.index * 0.2)
 	lastLabel.Text = string.format("Dernière : %s (%s, %s)", result.name, rarity.name, Odds.oneIn(result.chance))
 	lastLabel.TextColor3 = rarity.color
 end
 
 function UI.hideCard()
-	card.Visible = false
+	Ui.hide(card)
 end
 
 ------------------------------------------------------------------ déplacements rapides (haut centre)
@@ -678,7 +680,7 @@ do
 	end)
 	settingsGear.Activated:Connect(function()
 		Sfx.play("click")
-		menu.Visible = not menu.Visible
+		Ui.setShown(menu, not Ui.shown(menu), 0.8)
 		refresh()
 		-- l'engrenage tourne d'un cran à chaque clic
 		gearIcon.Rotation = 0

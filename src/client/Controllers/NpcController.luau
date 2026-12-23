@@ -146,7 +146,7 @@ local function say(text: string)
 	local n = utf8.len(text) or #text
 	local time = n / 55
 	talkUntil = os.clock() + time
-	local tween = TweenService:Create(speech, TweenInfo.new(time, Enum.EasingStyle.Linear), { MaxVisibleGraphemes = n })
+	local tween = TweenService:Create(speech, TweenInfo.new(time, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), { MaxVisibleGraphemes = n })
 	typing = tween
 	tween:Play()
 end

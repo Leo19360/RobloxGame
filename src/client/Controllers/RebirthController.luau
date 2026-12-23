@@ -275,13 +275,13 @@ local function playLocal(n: number, multiplier: number)
 			return
 		end
 		for _, l in { bannerTitle, bannerMult } do
-			TweenService:Create(l, TweenInfo.new(0.6), { TextTransparency = 1 }):Play()
+			TweenService:Create(l, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1 }):Play()
 			local stroke = l:FindFirstChildOfClass("UIStroke")
 			if stroke then
-				TweenService:Create(stroke, TweenInfo.new(0.6), { Transparency = 1 }):Play()
+				TweenService:Create(stroke, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1 }):Play()
 			end
 		end
-		TweenService:Create(bannerScale, TweenInfo.new(0.6), { Scale = 1.15 }):Play()
+		TweenService:Create(bannerScale, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 1.15 }):Play()
 		task.wait(0.65)
 		if bannerToken == token then
 			banner.Visible = false

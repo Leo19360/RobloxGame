@@ -171,7 +171,7 @@ function AmbienceController.hideBanner(instant: boolean?)
 		holder.Visible = false
 		return
 	end
-	local tween = TweenService:Create(holder, TweenInfo.new(0.8, Enum.EasingStyle.Quad), { GroupTransparency = 1 })
+	local tween = TweenService:Create(holder, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { GroupTransparency = 1 })
 	tween.Completed:Connect(function()
 		if token == bannerToken then
 			holder.Visible = false

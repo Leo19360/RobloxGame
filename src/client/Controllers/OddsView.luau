@@ -91,12 +91,12 @@ ProximityPromptService.PromptShown:Connect(function(prompt: ProximityPrompt)
 		line.percent.Text = if row then PilotView.percent(row.percent) else ""
 		line.name.TextColor3 = if row then row.rarity.color else Ui.WHITE
 	end
-	card.Visible = true
+	Ui.show(card)
 end)
 ProximityPromptService.PromptHidden:Connect(function(prompt: ProximityPrompt)
 	if prompt == shown then
 		shown = nil
-		card.Visible = false
+		Ui.hide(card)
 	end
 end)
 

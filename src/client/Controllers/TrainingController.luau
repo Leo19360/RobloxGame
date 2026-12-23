@@ -876,20 +876,13 @@ for _, attr in { "Force", "TrainLevel", "Money", "ForceMult" } do
 end
 player:GetAttributeChangedSignal("TrainStart"):Connect(function()
 	local on = player:GetAttribute("TrainStart") ~= nil
-	if on and not panel.Visible then
+	if on and not Ui.shown(panel) then
 		-- écran tactile : au-dessus de l'argent et de la Force
 		panel.Position = UDim2.new(0.5, 0, 1, if UserInputService.TouchEnabled then -92 else -16)
-		panel.Visible = true
+		Ui.show(panel, 0.7)
 		refreshPanel()
-		local s = Instance.new("UIScale")
-		s.Scale = 0.7
-		s.Parent = panel
-		TweenService:Create(s, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-		task.delay(0.35, function()
-			s:Destroy()
-		end)
 	elseif not on then
-		panel.Visible = false
+		Ui.hide(panel)
 	end
 end)
 refreshPanel()

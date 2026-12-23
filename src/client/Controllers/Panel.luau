@@ -56,6 +56,7 @@ local function refreshOpen()
 	changed:Fire(now)
 end
 Shop.panel:GetPropertyChangedSignal("Visible"):Connect(refreshOpen)
+Shop.panel:GetAttributeChangedSignal("MotionOut"):Connect(refreshOpen)
 
 -- La boutique du Mécano et ces panneaux ne s'ouvrent jamais l'un sur l'autre
 Shop.opened:Connect(function()
@@ -84,13 +85,15 @@ function Panel.window(panel: Frame, size: Vector2, maxHeight: number?, phoneScal
 	end)
 	refit()
 
+	local opened = panel.Visible
 	local window: Window
 	window = {
 		panel = panel,
 		setOpen = function(open: boolean)
-			if open == panel.Visible then
+			if open == opened then
 				return
 			end
+			opened = open
 			if open then
 				Shop.setOpen(false)
 				for _, other in all do
@@ -99,18 +102,32 @@ function Panel.window(panel: Frame, size: Vector2, maxHeight: number?, phoneScal
 					end
 				end
 			end
-			panel.Visible = open
+			local full = fitScale()
 			if open then
+				-- entrée : ressort, léger dépassement
+				if not panel.Visible then
+					fit.Scale = full * 0.85
+					panel.Visible = true
+				end
 				if window.onOpen then
 					window.onOpen()
 				end
-				local full = fitScale()
-				fit.Scale = full * 0.85
-				TweenService:Create(fit, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = full }):Play()
+				TweenService:Create(fit, Ui.SPRING, { Scale = full }):Play()
+			else
+				-- sortie : la fenêtre se rétracte en accélérant, puis disparaît
+				local tween = TweenService:Create(fit, Ui.SPRING_OUT, { Scale = full * 0.85 })
+				tween.Completed:Once(function()
+					if not opened then
+						panel.Visible = false
+						fit.Scale = fitScale()
+					end
+				end)
+				tween:Play()
 			end
+			refreshOpen()
 		end,
 		isOpen = function()
-			return panel.Visible
+			return opened
 		end,
 		onOpen = nil,
 	}

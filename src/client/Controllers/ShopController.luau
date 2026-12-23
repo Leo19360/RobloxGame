@@ -150,10 +150,10 @@ end)
 
 ------------------------------------------------------------------ ouverture / fermeture
 function Shop.setOpen(open: boolean)
-	if open == panel.Visible then
+	if open == Ui.shown(panel) then
 		return
 	end
-	panel.Visible = open
+	Ui.setShown(panel, open, 0.85)
 	if open then
 		opened:Fire()
 		selected = HookConfig.byId[equipped] or selected
@@ -161,18 +161,11 @@ function Shop.setOpen(open: boolean)
 		if Shop.onSelect then
 			Shop.onSelect(selected)
 		end
-		local s = Instance.new("UIScale")
-		s.Scale = 0.85
-		s.Parent = panel
-		TweenService:Create(s, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-		task.delay(0.3, function()
-			s:Destroy()
-		end)
 	end
 end
 
 function Shop.isOpen(): boolean
-	return panel.Visible
+	return Ui.shown(panel)
 end
 
 -- Le mécano : sa bulle « Acheter des crochets » ouvre la boutique ; s'éloigner de lui la referme

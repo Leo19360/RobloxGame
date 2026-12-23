@@ -262,7 +262,7 @@ function StartLights.update(l: Lights, race: any, now: number): boolean
 		play("roar", 1)
 		-- tout s'éteint doucement après le départ
 		task.delay(2.2, function()
-			TweenService:Create(l.count, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
+			TweenService:Create(l.count, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1 }):Play()
 			TweenService:Create(l.hud, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Position = UDim2.new(0.5, 0, 0, -90) }):Play()
 		end)
 		task.delay(4, function()
