@@ -4,12 +4,15 @@
 -- chiffres ici et ne gardent que la présentation (noms, couleurs, modèles, effets).
 -- Pour équilibrer : changer une valeur ici, puis relancer le simulateur
 -- (ServerStorage.DevTools.EconomySim, voir Obsidian « Économie ») et comparer aux cibles :
---   zone 2 en ~5 min, zone 4 en ~30 min, zone 8 en plusieurs heures (joueur actif, sans renaissance).
--- Réglage du 22/12/2026 (soir : bonus de clic et paliers 6 à 8 du tir à la corde renforcés). Simulateur, joueur
--- qui passe la moitié de son temps à lancer et l'autre au tir à la corde, médiane de 9 parties :
---   sans cliquer : zone 2 5 min, zone 4 20 min, zone 5 33 min, zone 6 1 h, zone 7 2 h 30, zone 8 4 h 30 ;
---   70 % de clics justes : 4 min, 16 min, 26 min, 48 min, 2 h, 3 h 30 ;
---   (avant ce réglage) base niveau 2 4 min, 3 10 min, 4 16 min, 5 28 min, 6 45 min, 7 1 h 25, 8 4 h.
+--   zone 2 en ~5 min, zone 4 en ~20 min, zone 8 en ~3 h (joueur actif, avec renaissances).
+-- LA SUITE LOGIQUE (léo, 23/12/2026) : l'argent achète la corde, la corde donne la Force, la Force ouvre la zone,
+-- la zone donne de meilleures voitures, donc plus d'argent. La renaissance suit les zones (la 1re demande la
+-- Force de la zone 5). Tout gain qui n'est pas une voiture (course, quêtes, connexion) se compte en secondes du
+-- revenu du joueur, avec un minimum au niveau d'un débutant.
+-- Réglage du 23/12/2026. Simulateur, médiane de 9 parties, moitié du temps à lancer, 70 % de clics justes :
+--   zones 2 à 8 : 4 min, 8 min, 16 min, 26 min, 40 min, 1 h 19, 2 h 38 (sans cliquer : zone 8 à 3 h 18) ;
+--   renaissances 1 à 10 : 28 min, 43 min, 57 min, 1 h 19, 1 h 42, 2 h 04, 2 h 38, 3 h 20, 4 h 12, 5 h 14, puis une par
+--   heure environ. Pilotes, quêtes et boosts ne sont pas simulés.
 
 local Economy = {}
 
@@ -21,8 +24,8 @@ Economy.ZONES = {
 	{ force = 1300, odds = { Common = 35, Uncommon = 33, Rare = 21, Epic = 8.5, Legendary = 2.2, Mythic = 0.27, Secret = 0.03 } },
 	{ force = 5000, odds = { Common = 22, Uncommon = 30, Rare = 28, Epic = 15, Legendary = 4.3, Mythic = 0.63, Secret = 0.07 } },
 	{ force = 20000, odds = { Common = 12, Uncommon = 24, Rare = 30, Epic = 23, Legendary = 9, Mythic = 1.8, Secret = 0.2, Divine = 0.005 } },
-	{ force = 120000, odds = { Common = 6, Uncommon = 16, Rare = 28, Epic = 29, Legendary = 16, Mythic = 4.5, Secret = 0.5, Divine = 0.015 } },
-	{ force = 1500000, odds = { Common = 3, Uncommon = 10, Rare = 22, Epic = 32, Legendary = 23, Mythic = 8.8, Secret = 1.2, Divine = 0.05 } },
+	{ force = 100000, odds = { Common = 6, Uncommon = 16, Rare = 28, Epic = 29, Legendary = 16, Mythic = 4.5, Secret = 0.5, Divine = 0.015 } },
+	{ force = 800000, odds = { Common = 3, Uncommon = 10, Rare = 22, Epic = 32, Legendary = 23, Mythic = 8.8, Secret = 1.2, Divine = 0.05 } },
 	{ force = 5000000, odds = { Common = 1, Uncommon = 5, Rare = 15, Epic = 30, Legendary = 30, Mythic = 16, Secret = 3, Divine = 0.12 } },
 }
 
@@ -78,12 +81,23 @@ Economy.HOOKS = {
 	celestial = { price = 50000000000000, luck = 5 },
 }
 
--- Renaissance : coût de la n-ième = BASE × GROWTH^(n-1), bonus permanent de +BONUS par renaissance.
+-- Renaissance : STEPS[n] = ce que demande la n-ième. La Force suit les zones : 1re = zone 5, 2e = zone 6,
+-- 4e = zone 7, 7e = zone 8. L'argent représente quelques minutes du revenu qu'on a à ce moment-là.
+-- Après la dernière ligne, chaque renaissance demande LATE_GROWTH fois plus. BONUS : +50 % chacune, pour toujours.
 Economy.REBIRTH = {
-	BASE_MONEY = 5000000000,
-	MONEY_GROWTH = 3,
-	BASE_FORCE = 120000,
-	FORCE_GROWTH = 2.5,
+	STEPS = {
+		{ force = 20000, money = 250000000 },
+		{ force = 100000, money = 5000000000 },
+		{ force = 400000, money = 40000000000 },
+		{ force = 800000, money = 120000000000 },
+		{ force = 1500000, money = 800000000000 },
+		{ force = 3000000, money = 2500000000000 },
+		{ force = 5000000, money = 8000000000000 },
+		{ force = 7000000, money = 20000000000000 },
+		{ force = 10000000, money = 50000000000000 },
+		{ force = 13000000, money = 100000000000000 },
+	},
+	LATE_GROWTH = 1.07,
 	BONUS = 0.5,
 	MAX = 50,
 }
@@ -107,15 +121,16 @@ Economy.BASE = {
 	{ slots = 26, cost = 10000000000000 },
 }
 
--- Grand Prix de la ville (étape 5) : gros bonus pour le podium, petit bonus pour les autres.
--- Argent = max(MIN, SECONDS × revenu passif du joueur) : le bonus suit la progression.
+-- Grand Prix de la ville (étape 5) : la récompense dépend de la place ET du revenu du joueur.
+-- Argent = max(min, seconds × argent par seconde du joueur), calculé par Race.reward. Une course (toutes les
+-- 10 min) est un coup de pouce, jamais plus que ce que la base rapporte entre deux courses.
 Economy.GRAND_PRIX = {
 	PODIUM = {
-		{ seconds = 600, min = 25000, tokens = 3 }, -- 1er : 10 min de revenu
-		{ seconds = 400, min = 15000, tokens = 2 },
-		{ seconds = 250, min = 10000, tokens = 1 },
+		{ seconds = 90, min = 500, tokens = 3 }, -- 1er : 1 min 30 de revenu
+		{ seconds = 60, min = 300, tokens = 2 },
+		{ seconds = 40, min = 200, tokens = 1 },
 	},
-	OTHERS = { seconds = 60, min = 2500, tokens = 0 },
+	OTHERS = { seconds = 15, min = 100, tokens = 0 },
 }
 
 -- Gacha des pilotes (PilotConfig) : prix des œufs, chance de chaque rareté (en %, partagée entre les
@@ -132,6 +147,6 @@ Economy.GACHA = {
 }
 
 -- Récompenses ponctuelles
-Economy.SECRET_ISLET = 10000 -- coffre de l'îlot secret (une fois)
+Economy.SECRET_ISLET = 2500 -- coffre de l'îlot secret (une fois)
 
 return Economy

@@ -6,7 +6,7 @@
 --      des pilotes de la ville complètent la grille jusqu'à MIN_CARS, la position sur la grille est tirée
 --      au sort ; le serveur tire la vitesse de chaque voiture à chaque tour (Shared/Race), ce qui fixe
 --      le classement ; tous les clients reçoivent la course et la rejouent ;
---   3) à l'arrivée du dernier, les récompenses sont versées (EconomyConfig.GRAND_PRIX) et le podium est
+--   3) à l'arrivée du dernier, les récompenses sont versées (Race.reward : place et revenu du joueur) et le podium est
 --      envoyé à tous.
 -- Le client n'envoie rien : il n'y a rien à tricher.
 
@@ -20,7 +20,6 @@ local Race = require(Shared.Race)
 local RaceConfig = require(Shared.Config.RaceConfig)
 local CarConfig = require(Shared.Config.CarConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
-local EconomyConfig = require(Shared.Config.EconomyConfig)
 local RetentionConfig = require(Shared.Config.RetentionConfig)
 
 local TownData = require(script.Parent.TownData)
@@ -78,12 +77,6 @@ local function botCar(topRank: number, topZone: number): string
 		return CarConfig.list[1].id
 	end
 	return options[random:NextInteger(1, #options)]
-end
-
-local function reward(place: number?, profile: PlayerDataService.Profile): (number, number)
-	local rule = (place and EconomyConfig.GRAND_PRIX.PODIUM[place]) or EconomyConfig.GRAND_PRIX.OTHERS
-	local money = math.max(rule.min, math.floor(rule.seconds * incomeOf(profile)))
-	return money, rule.tokens
 end
 
 -- Lance un Grand Prix dont les feux s'allument à `lightsAt` (heure du serveur) : apparition du panneau,
@@ -170,7 +163,7 @@ function RaceService.start(lightsAt: number): boolean
 			local player = e.userId and Players:GetPlayerByUserId(e.userId)
 			local profile = player and PlayerDataService.get(player)
 			if player and profile then
-				local money, tokens = reward(if place <= 3 then place else nil, profile)
+				local money, tokens = Race.reward(place, incomeOf(profile))
 				profile.money += money
 				profile.tokens += tokens
 				profile.stats.earned += money

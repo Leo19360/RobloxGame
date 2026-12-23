@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.Remotes)
 local RebirthConfig = require(Shared.Config.RebirthConfig)
+local ZoneConfig = require(Shared.Config.ZoneConfig)
 
 local Ui = require(script.Parent.Ui)
 local Panel = require(script.Parent.Panel)
@@ -51,16 +52,16 @@ local nextLabel = Ui.label({ Size = UDim2.new(0.38, 0, 1, -16), Position = UDim2
 Ui.label({ Size = UDim2.new(1, -40, 0, 20), Position = UDim2.fromOffset(20, 160), Text = "sur l'argent de ta base, tes ventes et la Force gagnée", Font = Ui.BODY, TextColor3 = Color3.fromRGB(200, 205, 220), ZIndex = 41, Parent = panel })
 
 -- Conditions
-local function requirementRow(y: number, title: string, color: Color3): (TextLabel, Frame)
+local function requirementRow(y: number, title: string, color: Color3): (TextLabel, Frame, TextLabel)
 	local row = Ui.new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(20, y), Size = UDim2.new(1, -40, 0, 52), ZIndex = 41, Parent = panel })
-	Ui.label({ Size = UDim2.new(0.5, 0, 0, 22), Text = title, Font = Ui.BODY, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 42, Parent = row })
+	local name = Ui.label({ Size = UDim2.new(0.5, 0, 0, 22), Text = title, Font = Ui.BODY, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 42, Parent = row })
 	local value = Ui.label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.5, 0, 0, 22), Text = "", Font = Ui.BODY, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 42, Parent = row })
 	local track = Ui.new("Frame", { Position = UDim2.fromOffset(0, 28), Size = UDim2.new(1, 0, 0, 18), BackgroundColor3 = Color3.fromRGB(46, 50, 66), ZIndex = 42, Parent = row }, { Ui.corner(9) })
 	local fill = Ui.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = color, ZIndex = 43, Parent = track }, { Ui.corner(9) })
-	return value, fill
+	return value, fill, name
 end
 local moneyValue, moneyFill = requirementRow(192, "Argent", Color3.fromRGB(120, 240, 120))
-local forceValue, forceFill = requirementRow(250, "Force", Color3.fromRGB(140, 200, 255))
+local forceValue, forceFill, forceName = requirementRow(250, "Force", Color3.fromRGB(140, 200, 255))
 
 Ui.label({ Size = UDim2.new(1, -40, 0, 20), Position = UDim2.fromOffset(20, 314), Text = "Tu perds : ton argent, ta Force, ton palier de tir à la corde", Font = Ui.BODY, TextColor3 = Color3.fromRGB(255, 150, 130), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41, Parent = panel })
 Ui.label({ Size = UDim2.new(1, -40, 0, 20), Position = UDim2.fromOffset(20, 338), Text = "Tu gardes : tes voitures, ta base, ton index, tes crochets, tes jetons", Font = Ui.BODY, TextColor3 = Color3.fromRGB(150, 255, 170), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41, Parent = panel })
@@ -99,6 +100,7 @@ local function refresh()
 	moneyValue.TextColor3 = if money >= need.money then Color3.fromRGB(150, 255, 170) else Color3.fromRGB(255, 150, 130)
 	forceValue.Text = string.format("%s / %s", Ui.formatNumber(force), Ui.formatNumber(need.force))
 	forceValue.TextColor3 = if force >= need.force then Color3.fromRGB(150, 255, 170) else Color3.fromRGB(255, 150, 130)
+	forceName.Text = string.format("Force (zone %d)", ZoneConfig.unlockedFor(need.force)) -- la zone que cette Force ouvre
 	moneyFill.Size = UDim2.fromScale(math.clamp(money / need.money, 0, 1), 1)
 	forceFill.Size = UDim2.fromScale(math.clamp(force / need.force, 0, 1), 1)
 	if rebirths >= RebirthConfig.MAX then

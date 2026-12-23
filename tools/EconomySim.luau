@@ -4,7 +4,11 @@
 -- ou execute_luau). Il lit les chiffres de Shared/Config/EconomyConfig, ou un jeu de paramètres
 -- passé en argument (copie modifiée, pour essayer des réglages sans toucher au jeu).
 --
--- Joueur modélisé : actif, sans renaissance, vise la zone la plus lointaine ouverte.
+-- Joueur modélisé : actif, vise la zone la plus lointaine ouverte.
+--   * renaît dès qu'il peut (Sim.REBIRTH). Une fois la Force demandée atteinte, il met son argent de côté.
+--     Après une renaissance il s'entraîne d'abord, jusqu'à une zone sous la plus lointaine déjà ouverte.
+--   * court chaque Grand Prix (toutes les 10 min) avec la récompense moyenne d'une grille de 4 (Sim.RACES).
+--   * pas pris en compte : pilotes, quêtes, connexion, boosts du serveur.
 --   * un lancer dure : vol (distance / vitesse du crochet) + suspense + révélation de la rareté
 --     + DECISION secondes (lire la carte, cliquer, relancer). Mesuré en Play le 14/12 : 1,2 s de
 --     vol en zone 1, 2,7 s de révélation, 1 s de recharge.
@@ -31,6 +35,9 @@ Sim.DECISION = 2.0
 Sim.HOOK_BUDGET = 0.5
 Sim.TRAIN_SHARE = 0.5 -- part du temps passée au tir à la corde (le reste à lancer)
 Sim.TAP_HIT = 0.7 -- part des tractions où le joueur clique au bon moment (Economy.TAP_BONUS)
+Sim.REBIRTH = true
+Sim.RACES = true
+local RACE_EVERY = 600
 local LUCK_CURVE = 0.5 -- comme Shared/Odds.luau
 
 local function deepCopy(t: any): any
@@ -95,6 +102,18 @@ local function throwTime(zone: number, rarity: string): number
 end
 Sim.throwTime = throwTime
 
+-- Même calcul que RebirthConfig.requirement, avec les paramètres P (ancien format accepté pour comparer).
+local function rebirthNeed(P: any, done: number): (number, number)
+	local R = P.REBIRTH
+	if not R.STEPS then
+		return R.BASE_MONEY * R.MONEY_GROWTH ^ done, R.BASE_FORCE * R.FORCE_GROWTH ^ done
+	end
+	local step = R.STEPS[math.min(done + 1, #R.STEPS)]
+	local k = R.LATE_GROWTH ^ math.max(0, done + 1 - #R.STEPS)
+	return step.money * k, step.force * k
+end
+Sim.rebirthNeed = rebirthNeed
+
 local function unlocked(P: any, force: number): number
 	local best = 1
 	for i, z in P.ZONES do
@@ -105,8 +124,8 @@ local function unlocked(P: any, force: number): number
 	return best
 end
 
-export type Log = { t: number, zone: number, money: number, force: number, income: number, tier: number, hook: number, cars: number }
-export type Run = { zoneAt: { number }, tierAt: { number }, hookAt: { number }, log: { Log } }
+export type Log = { t: number, zone: number, money: number, force: number, income: number, tier: number, hook: number, cars: number, base: number, rebirths: number }
+export type Run = { zoneAt: { number }, tierAt: { number }, hookAt: { number }, baseAt: { number }, rebirthAt: { number }, rebirthInfo: { any }, raceWins: { any }, log: { Log } }
 
 function Sim.run(P: any, seed: number, horizon: number): Run
 	local rng = Random.new(seed)
@@ -121,31 +140,61 @@ function Sim.run(P: any, seed: number, horizon: number): Run
 	local cars: { number } = {}
 	local income = 0
 	local zoneAt, tierAt, hookAt = { 0 }, { 0 }, { 0 }
+	local baseAt, rebirthAt, rebirthInfo, raceWins = { 0 }, {} :: { number }, {} :: { any }, {} :: { any }
+	local rebirths, mult, topZone, nextRace = 0, 1, 1, RACE_EVERY
+	local G = P.GRAND_PRIX
 	local log: { Log } = {}
 	local nextLog = 0
 	local cycle = P.PULLS * P.PULL_TIME + P.RESET_TIME
 
 	while t < horizon do
 		while t >= nextLog do
-			table.insert(log, { t = nextLog, zone = unlocked(P, force), money = money, force = force, income = income, tier = tier, hook = hook, cars = #cars })
+			table.insert(log, { t = nextLog, zone = unlocked(P, force), money = money, force = force, income = income * mult, tier = tier, hook = hook, cars = #cars, base = base, rebirths = rebirths })
 			nextLog += 60
 		end
-		local nextTier = P.TRAINING[tier + 1]
+		if t >= nextRace then
+			nextRace += RACE_EVERY
+			if Sim.RACES and #cars > 0 then
+				local sum = 0
+				for _, rule in { G.PODIUM[1], G.PODIUM[2], G.PODIUM[3], G.OTHERS } do
+					sum += math.max(rule.min, rule.seconds * income * mult)
+				end
+				money += sum / 4
+				table.insert(raceWins, { t = t, first = math.max(G.PODIUM[1].min, G.PODIUM[1].seconds * income * mult), income = income * mult })
+			end
+		end
+		local saving = false
+		if Sim.REBIRTH and rebirths < P.REBIRTH.MAX then
+			local needMoney, needForce = rebirthNeed(P, rebirths)
+			if force >= needForce then
+				saving = true
+				if money >= needMoney then
+					money, force, tier = 0, 0, 1
+					rebirths += 1
+					mult = 1 + P.REBIRTH.BONUS * rebirths
+					rebirthAt[rebirths] = t
+					rebirthInfo[rebirths] = { income = income * mult, zone = topZone, base = base }
+					continue
+				end
+			end
+		end
+		local nextTier = if saving then nil else P.TRAINING[tier + 1]
 		if nextTier and money >= nextTier.cost then
 			money -= nextTier.cost
 			tier += 1
-			tierAt[tier] = t
+			tierAt[tier] = tierAt[tier] or t
 			continue
 		end
 		-- places de la base : achetées dès que possible, comme le palier
 		local nextBase = P.BASE[base + 1]
-		if nextBase and #cars >= P.BASE[base].slots and money >= nextBase.cost then
+		if not saving and nextBase and #cars >= P.BASE[base].slots and money >= nextBase.cost then
 			money -= nextBase.cost
 			base += 1
+			baseAt[base] = t
 			continue
 		end
 		local nextHook = hooks[hook + 1]
-		if nextHook and money >= nextHook.price and (not nextTier or nextHook.price <= Sim.HOOK_BUDGET * nextTier.cost) then
+		if not saving and nextHook and money >= nextHook.price and (not nextTier or nextHook.price <= Sim.HOOK_BUDGET * nextTier.cost) then
 			money -= nextHook.price
 			hook += 1
 			hookAt[hook] = t
@@ -153,12 +202,13 @@ function Sim.run(P: any, seed: number, horizon: number): Run
 		end
 		local z = unlocked(P, force)
 		local nextZone = P.ZONES[z + 1]
-		local train = nextZone ~= nil and #cars > 0 and trained < t * Sim.TRAIN_SHARE
+		local wantsForce = not saving and (nextZone ~= nil or Sim.REBIRTH)
+		local train = wantsForce and #cars > 0 and (trained < t * Sim.TRAIN_SHARE or z < topZone - 1)
 		if train then
 			t += cycle
-			money += income * cycle
+			money += income * mult * cycle
 			trained += cycle
-			force += P.TRAINING[tier].gain * P.PULLS * (1 + (P.TAP_BONUS - 1) * Sim.TAP_HIT)
+			force += P.TRAINING[tier].gain * P.PULLS * (1 + (P.TAP_BONUS - 1) * Sim.TAP_HIT) * mult
 		else
 			local key = z .. ":" .. hook
 			local list = cache[key]
@@ -177,27 +227,29 @@ function Sim.run(P: any, seed: number, horizon: number): Run
 			end
 			local dt = throwTime(z, car.rarity)
 			t += dt
-			money += income * dt
+			money += income * mult * dt
 			if #cars < P.BASE[base].slots then
 				table.insert(cars, car.income)
 				income += car.income
 				table.sort(cars)
 			elseif car.income > cars[1] then
 				income += car.income - cars[1]
+				money += cars[1] * 60 * mult -- l'ancienne est vendue
 				cars[1] = car.income
 				table.sort(cars)
 			else
-				money += car.value
+				money += car.value * mult
 			end
 		end
 		local nz = unlocked(P, force)
+		topZone = math.max(topZone, nz)
 		for i = 2, nz do
 			if not zoneAt[i] then
 				zoneAt[i] = t
 			end
 		end
 	end
-	return { zoneAt = zoneAt, tierAt = tierAt, hookAt = hookAt, log = log }
+	return { zoneAt = zoneAt, tierAt = tierAt, hookAt = hookAt, baseAt = baseAt, rebirthAt = rebirthAt, rebirthInfo = rebirthInfo, raceWins = raceWins, log = log }
 end
 
 local function median(values: { number }): number
@@ -235,7 +287,7 @@ function Sim.summary(P: any?, n: number?, horizon: number?)
 			best, bestGap = r, gap
 		end
 	end
-	return { zones = zones, tiers = col("tierAt", #params.TRAINING), hooks = col("hookAt", #HookConfig.list), run = best }
+	return { zones = zones, tiers = col("tierAt", #params.TRAINING), hooks = col("hookAt", #HookConfig.list), bases = col("baseAt", #params.BASE), rebirths = col("rebirthAt", math.min(params.REBIRTH.MAX, 20)), run = best }
 end
 
 function Sim.fmtTime(s: number): string
@@ -249,11 +301,18 @@ function Sim.fmtTime(s: number): string
 end
 
 -- Ligne courte pour comparer des réglages
-function Sim.brief(P: any?, n: number?): string
-	local s = Sim.summary(P, n)
+function Sim.brief(P: any?, n: number?, horizon: number?): string
+	local s = Sim.summary(P, n, horizon)
 	local t = {}
 	for i, v in s.zones do
 		table.insert(t, string.format("z%d %s", i, Sim.fmtTime(v)))
+	end
+	for name, list in { base = s.bases, corde = s.tiers, crochet = s.hooks, renaissance = s.rebirths } do
+		local row = {}
+		for i, v in list do
+			table.insert(row, string.format("%d: %s", i, Sim.fmtTime(v)))
+		end
+		table.insert(t, "\n" .. name .. "  " .. table.concat(row, "  "))
 	end
 	return table.concat(t, " | ")
 end

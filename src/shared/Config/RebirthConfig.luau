@@ -7,21 +7,27 @@
 local RebirthConfig = {}
 
 local E = require(script.Parent.EconomyConfig).REBIRTH
-RebirthConfig.BASE_MONEY = E.BASE_MONEY -- argent demandé pour la 1re renaissance
-RebirthConfig.MONEY_GROWTH = E.MONEY_GROWTH -- chaque renaissance coûte GROWTH fois plus
-RebirthConfig.BASE_FORCE = E.BASE_FORCE
-RebirthConfig.FORCE_GROWTH = E.FORCE_GROWTH
 RebirthConfig.BONUS = E.BONUS -- bonus par renaissance
 RebirthConfig.MAX = E.MAX -- garde-fou
 
 export type Requirement = { money: number, force: number }
 
+-- Trois chiffres significatifs, pour des objectifs faciles à lire
+local function round(x: number): number
+	local unit = 10 ^ (math.floor(math.log10(x)) - 2)
+	return math.floor(x / unit + 0.5) * unit
+end
+
+for i = 2, #E.STEPS do
+	assert(E.STEPS[i].force > E.STEPS[i - 1].force and E.STEPS[i].money > E.STEPS[i - 1].money, "EconomyConfig.REBIRTH : la renaissance " .. i .. " doit demander plus que la précédente")
+end
+
 -- Ce qu'il faut pour passer de `rebirths` à `rebirths + 1`
 function RebirthConfig.requirement(rebirths: number): Requirement
-	return {
-		money = RebirthConfig.BASE_MONEY * RebirthConfig.MONEY_GROWTH ^ rebirths,
-		force = RebirthConfig.BASE_FORCE * RebirthConfig.FORCE_GROWTH ^ rebirths,
-	}
+	local n = math.max(0, math.floor(rebirths)) + 1
+	local step = E.STEPS[math.min(n, #E.STEPS)]
+	local k = E.LATE_GROWTH ^ math.max(0, n - #E.STEPS)
+	return { money = round(step.money * k), force = round(step.force * k) }
 end
 
 -- Multiplicateur d'argent et de Force après `rebirths` renaissances

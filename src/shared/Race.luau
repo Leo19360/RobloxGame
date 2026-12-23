@@ -11,10 +11,18 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local RaceConfig = require(Shared.Config.RaceConfig)
 local CarSpeed = require(Shared.CarSpeed)
+local EconomyConfig = require(Shared.Config.EconomyConfig)
 
 local Race = {}
 
 Race.RAMP = 2.5 -- secondes pour atteindre la vitesse du premier tour
+
+-- Récompense d'une place (4e et au-delà : OTHERS) pour un joueur qui gagne `income` $/s : argent et jetons.
+-- Le serveur verse ce montant ; le client s'en sert seulement pour l'annoncer.
+function Race.reward(place: number, income: number): (number, number)
+	local rule = EconomyConfig.GRAND_PRIX.PODIUM[place] or EconomyConfig.GRAND_PRIX.OTHERS
+	return math.max(rule.min, math.floor(rule.seconds * income)), rule.tokens
+end
 
 export type Entry = {
 	id: string, -- "u<userId>" pour un joueur, "bot<n>" pour un pilote de la ville

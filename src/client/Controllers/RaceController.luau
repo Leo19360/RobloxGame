@@ -25,6 +25,7 @@ local Ui = require(script.Parent.Ui)
 local UI = require(script.Parent.UIController)
 local Panel = require(script.Parent.Panel)
 local Sfx = require(script.Parent.Sfx)
+local State = require(script.Parent.State)
 local StartLights = require(script.Parent.StartLights)
 local CameraController = require(script.Parent.CameraController)
 local RaceFx = require(script.Parent.RaceFx)
@@ -42,6 +43,11 @@ local SILVER = Color3.fromRGB(205, 215, 230)
 local BRONZE = Color3.fromRGB(225, 140, 80)
 local MEDALS = { GOLD, SILVER, BRONZE }
 local myId = "u" .. player.UserId
+
+local myIncome = 0 -- argent par seconde du joueur, pour annoncer ce que vaut la victoire
+State.observe(function(data)
+	myIncome = data.income or 0
+end)
 
 ------------------------------------------------------------------ interface
 local banner = Ui.plate(GOLD, 46, { Name = "GrandPrixBanner", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 68), Size = UDim2.fromOffset(304, 46), Visible = false, ZIndex = 30, Parent = gui })
@@ -231,7 +237,7 @@ local function onStart(race: any, points: { Vector3 })
 		mine = mine or c.entry.id == myId
 	end
 	watchButton.Text = "VOIR LA COURSE"
-	UI.notify(if mine then "GRAND PRIX : ta meilleure voiture est sur la grille !" else "GRAND PRIX : la course commence en ville !", GOLD)
+	UI.notify(if mine then string.format("GRAND PRIX : ta voiture est sur la grille ! 1re place : +%s", Ui.formatMoney((Race.reward(1, myIncome)))) else "GRAND PRIX : la course commence en ville !", GOLD)
 end
 
 local function onResults(results: { any })
