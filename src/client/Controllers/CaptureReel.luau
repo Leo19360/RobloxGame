@@ -37,6 +37,7 @@ local Ui = require(script.Parent.Ui)
 local FxSettings = require(script.Parent.FxSettings)
 local AmbienceController = require(script.Parent.AmbienceController)
 local Signature = require(script.Parent.Signature)
+local Sfx = require(script.Parent.Sfx)
 
 local CaptureReel = {}
 
@@ -1350,7 +1351,7 @@ local function onBurst(s: Session)
 	emit(s, sparks, 18 + level * 14)
 	floorRing(s, color, 10 + level * 3, 0.9)
 	sfx(({ "ding", "chime", "chimes", "powered", "prize", "triumph", "bighit", "angels" })[level] or "ding", ({ 0.35, 0.45, 1, 1, 0.85, 0.85, 0.75, 8 })[level] or 0.35, 1, ({ 1.2, 1.5, 2.6, 3.5, 4.8, 5.5, 2, 6 })[level])
-	sfx(if level >= 5 then "boom" elseif level >= 3 then "sub" else "low", 0.45 + level * 0.05, if level == 7 then 0.8 else 1, 2.5)
+	sfx(if level >= 5 then "boom" elseif level >= 3 then "sub" else "low", if level < 3 then 0.3 else 0.45 + level * 0.05, if level == 7 then 0.8 else 1, 2.5)
 	flashScreen(if level == 7 then C(255, 40, 60) else WHITE, math.min(0.9, 0.12 + level * 0.1), 0.25 + level * 0.08)
 
 	-- Reflet qui glisse sur la carrosserie
@@ -1983,7 +1984,8 @@ local function update(s: Session, dt: number)
 		if clock - s.lastTick > 0.045 then
 			s.lastTick = clock
 			local slow = 1 - speedK
-			sfx("tick", 0.22 + slow * 0.25, 0.9 + slow * 0.5, 0.3)
+			local car = CarConfig.byId[s.order[idx]]
+			Sfx.play("pass_" .. (if car then car.rarity else "Common"), 0.95 + slow * 0.15)
 			if level >= 5 and slow > 0.6 then
 				sfx("low", 0.25 + tension * 0.4, 1, 0.8) -- battement de cœur des grandes prises
 			end

@@ -19,9 +19,9 @@ local CUES: { [string]: Cue } = {
 	wrench = { id = 9118046636, volume = 1.4 },
 	spray = { id = 9119523840, volume = 1.3 },
 	-- Lancer
-	truck = { id = 9112736109, volume = 1.2, from = 12 },
-	brake = { id = 9125348863, volume = 0.4, from = 0.5, to = 2.3 },
-	grab = { id = 9113763639, volume = 0.3 },
+	truck = { id = 9112736109, volume = 0.3, from = 12 },
+	brake = { id = 9125348863, volume = 0.12, from = 0.5, to = 2.3 },
+	grab = { id = 9113763639, volume = 0.15 },
 	spin = { id = 15675012262, volume = 0.45 },
 	throw = { id = 9120728815, volume = 0.75 },
 	wind = { id = 9116385460, volume = 0.35 },
@@ -39,6 +39,15 @@ local CUES: { [string]: Cue } = {
 	egg_shake = { id = 9113959071, volume = 1.6, from = 0.15 },
 	egg_open = { id = 9113959343, volume = 1, from = 0.15 },
 	crowd = { id = 9120974911, volume = 0.75 },
+	-- Roulette de capture : le bruit de chaque voiture qui passe dit sa rareté
+	pass_Common = { id = 15675059323, volume = 0.3 },
+	pass_Uncommon = { id = 15675055424, volume = 0.4, to = 0.5 },
+	pass_Rare = { id = 16480570609, volume = 0.35 },
+	pass_Epic = { id = 16480580213, volume = 0.4 },
+	pass_Legendary = { id = 9116223893, volume = 0.6 },
+	pass_Mythic = { id = 9116421639, volume = 0.8 },
+	pass_Secret = { id = 9119879867, volume = 2.2 },
+	pass_Divine = { id = 9114058995, volume = 2.5 },
 	-- Raretés : plus c'est rare, plus c'est long et fort (mêmes sons que la capture, CaptureReel)
 	reveal_build = { id = 9126073001, volume = 0.4 },
 	reveal_Common = { id = 16480570609, volume = 0.35 },

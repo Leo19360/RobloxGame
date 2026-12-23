@@ -36,10 +36,10 @@ Catalogue sous licence de Roblox. Les tics et souffles de Cinematics et de Captu
 
 | Repère | Id | Créateur | Nom |
 |---|---|---|---|
-| click | 15675059323 | Roblox | Roblox_UI_Bright_Click |
+| click, pass_Common | 15675059323 | Roblox | Roblox_UI_Bright_Click |
 | buy | 10066947742 | Roblox | RBLX UI Purchase (SFX) |
 | fail | 15675062723 | Roblox | Roblox_UI_Whistle_Low |
-| pop | 15675055424 | Roblox | Roblox_UI_Cute_Pop |
+| pop, pass_Uncommon | 15675055424 | Roblox | Roblox_UI_Cute_Pop |
 | wrench | 9118046636 | ProSoundEffects | Ratchet Wrench Gear Winding 5 (SFX) |
 | spray | 9119523840 | ProSoundEffects | Spray Paint 3 (SFX) |
 | truck | 9112736109 | ProSoundEffects | 1995 Peterbilt Semi Truck 1 (SFX) |
@@ -51,13 +51,18 @@ Catalogue sous licence de Roblox. Les tics et souffles de Cinematics et de Captu
 | impact | 9120368953 | ProSoundEffects | Vehicle Crash 1 (SFX) |
 | release | 9117952181 | ProSoundEffects | Pulley Stretch And Pop Of Rope 2 (SFX) |
 | boost_miss | 15675075163 | Roblox | Roblox_UI_Delete |
-| boost_good, boost_excellent, boost_perfect, reveal_Common | 16480570609 | Roblox | Audio/Roblox_Pinball_Bumper_Low_Bells_04 |
+| boost_good, boost_excellent, boost_perfect, pass_Rare, reveal_Common | 16480570609 | Roblox | Audio/Roblox_Pinball_Bumper_Low_Bells_04 |
 | boost_perfect_ping | 9116422213 | ProSoundEffects | Magic Transformation 17 (SFX) |
 | boost_whoosh | 9120010568 | ProSoundEffects | Thruster Blast 23 (SFX) |
 | pull | 9118720383 | ProSoundEffects | Rope Stretch 2 (SFX) |
 | egg_shake | 9113959071 | ProSoundEffects | Crack Egg Crunchy 6 (SFX) |
 | egg_open | 9113959343 | ProSoundEffects | Crack Egg Crunchy 11 (SFX) |
 | crowd | 9120974911 | ProSoundEffects | Wrestling Crowd 1 (SFX) |
+| pass_Epic | 16480580213 | Roblox | Audio/Roblox_Pinball_8Bit_Blip_01 |
+| pass_Legendary | 9116223893 | ProSoundEffects | Large Metal Triangle Single Ringing Hits 6 (SFX) |
+| pass_Mythic | 9116421639 | ProSoundEffects | Magic Transformation 8 (SFX) |
+| pass_Secret | 9119879867 | ProSoundEffects | Synth Whomps 9 (SFX) |
+| pass_Divine | 9114058995 | ProSoundEffects | Desk Bell Rings 8 (SFX) |
 | reveal_build | 9126073001 | ProSoundEffects | Synth Sparkle Tone High Pitch Bell Tone Ding (SFX) |
 | reveal_Uncommon | 15675043410 | Roblox | Roblox_UI_Tonal_Stinger |
 | reveal_Rare | 9114302300 | ProSoundEffects | Elevator Bell Synth Chimes 6 (SFX) |
@@ -67,4 +72,6 @@ Catalogue sous licence de Roblox. Les tics et souffles de Cinematics et de Captu
 | reveal_Secret | 9043338036 | APMOfficial | BIG IMPACT HIT 11 |
 | thunder | 9120016037 | ProSoundEffects | Thunder Cracks Big Rumbling Blasts Booming 1 (SFX) |
 | angels | 1846115906 | APMOfficial | Angel Voices B |
-| moteur du Grand Prix (RaceFx) | 9112787430 | ProSoundEffects | Go Kart Engine Constant 1 (SFX) |
+| moteur, gaz ouverts (RaceFx) | 9112782186 | ProSoundEffects | Formula One Race Car 2 (SFX) |
+| moteur, pied levé (RaceFx) | 9113002150 | ProSoundEffects | 1992 Pontiac Grand Prix Race Car 2 (SFX) |
+| pneus (RaceFx) | 9126158447 | ProSoundEffects | Vehicle Peel Out Tire Screech Distant Traffi (SFX) |

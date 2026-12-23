@@ -7,6 +7,7 @@
 --   * survirage dans les virages serrés (le nez rentre dans la courbe), fumée des pneus et traces de
 --     gomme au sol ;
 --   * feux stop qui s'allument avant les virages, flammes d'échappement au départ ;
+--   * moteur et pneus qui s'entendent : accélération, frein moteur, rapports, dérapage ;
 -- Le coût est borné : quelques calculs par voiture et par image, particules allégées avec FxSettings.
 
 local Workspace = game:GetService("Workspace")
@@ -18,9 +19,13 @@ local RaceFx = {}
 
 local C = Color3.fromRGB
 
--- Moteur : une boucle par voiture, entendue près de la piste, plus aiguë et plus forte avec la vitesse
-local ENGINE = "rbxassetid://9112787430"
-local TOP_SPEED = 130 -- studs/s où le moteur est au plus aigu
+-- Son de chaque voiture : trois boucles mélangées à chaque image selon ce qu'elle fait (RaceFx.step)
+type Loop = { id: string, volume: number, region: NumberRange }
+local GAS: Loop = { id = "rbxassetid://9112782186", volume = 2, region = NumberRange.new(1, 25) } -- pied au plancher (Formule 1)
+local COAST: Loop = { id = "rbxassetid://9113002150", volume = 3, region = NumberRange.new(2, 8) } -- pied levé, frein moteur (voiture de circuit)
+local TIRES: Loop = { id = "rbxassetid://9126158447", volume = 2, region = NumberRange.new(6, 9.3) } -- pneus qui crissent
+local GEARS = { 25, 45, 68, 95, 130, 175 } -- vitesse au bout de chaque rapport (studs/s) : le régime retombe au suivant
+local SHIFT_TIME = 0.12 -- secondes sans gaz pendant un changement de rapport
 
 export type State = {
 	model: Model,
@@ -40,8 +45,15 @@ export type State = {
 	brakes: { Part },
 	braking: number,
 	host: Part,
-	engine: Sound,
+	gas: Sound,
+	coast: Sound,
+	tires: Sound,
 	tone: number, -- timbre propre à chaque voiture
+	started: boolean, -- feu vert passé
+	gear: number,
+	shift: number, -- temps restant du changement de rapport (s)
+	rpm: number, -- régime moteur, 0..1
+	throttle: number, -- gaz, 0..1
 }
 
 local function hostPart(parent: Instance): Part
@@ -56,6 +68,22 @@ local function hostPart(parent: Instance): Part
 	p.Size = Vector3.new(0.2, 0.2, 0.2)
 	p.Parent = parent
 	return p
+end
+
+local function loop(host: Part, cue: Loop): Sound
+	local s = Instance.new("Sound")
+	s.SoundId = cue.id
+	s.Looped = true
+	s.PlaybackRegionsEnabled = true
+	s.PlaybackRegion = cue.region
+	s.LoopRegion = cue.region
+	s.Volume = 0
+	s.RollOffMode = Enum.RollOffMode.InverseTapered
+	s.RollOffMinDistance = 16
+	s.RollOffMaxDistance = 220
+	s.Parent = host
+	s:Play()
+	return s
 end
 
 function RaceFx.attach(model: Model, parent: Instance): State
@@ -141,17 +169,6 @@ function RaceFx.attach(model: Model, parent: Instance): State
 		table.insert(brakes, b)
 	end
 
-	local engine = Instance.new("Sound")
-	engine.Name = "Engine"
-	engine.SoundId = ENGINE
-	engine.Looped = true
-	engine.Volume = 0.6
-	engine.RollOffMode = Enum.RollOffMode.InverseTapered
-	engine.RollOffMinDistance = 14
-	engine.RollOffMaxDistance = 170
-	engine.Parent = host
-	engine:Play()
-
 	return {
 		model = model,
 		length = length,
@@ -170,8 +187,15 @@ function RaceFx.attach(model: Model, parent: Instance): State
 		brakes = brakes,
 		braking = 0,
 		host = host,
-		engine = engine,
+		gas = loop(host, GAS),
+		coast = loop(host, COAST),
+		tires = loop(host, TIRES),
 		tone = 0.9 + 0.2 * math.random(),
+		started = false,
+		gear = 1,
+		shift = 0,
+		rpm = 0.25,
+		throttle = 0,
 	}
 end
 
@@ -190,6 +214,37 @@ local function spring(x: number, v: number, target: number, dt: number, k: numbe
 	v += a * dt
 	x += v * dt
 	return x, v
+end
+
+-- Moteur : gaz ouverts à l'accélération (son plein), coupés au freinage et entre deux rapports (frein moteur) ;
+-- le régime monte dans chaque rapport puis retombe. Pneus : au dérapage, et plus bas au gros freinage.
+local function engineSound(st: State, v: number, acc: number, drift: number, dt: number)
+	st.started = st.started or v > 1
+	st.shift -= dt
+	if v > GEARS[st.gear] and st.gear < #GEARS then
+		st.gear += 1
+		st.shift = SHIFT_TIME
+	elseif st.gear > 1 and v < GEARS[st.gear - 1] * 0.85 then
+		st.gear -= 1
+	end
+	local rpm, throttle
+	if not st.started then
+		-- sur la grille : coups d'accélérateur, chacun à son rythme
+		throttle = math.max(0, math.sin(os.clock() * 4.5 * st.tone + st.tone * 40)) ^ 2
+		rpm = 0.25 + 0.5 * throttle
+	else
+		rpm = math.clamp(v / GEARS[st.gear], 0.25, 1)
+		throttle = if st.shift > 0 or acc < -8 or v < 2 then 0 else math.clamp(0.65 + acc / 60, 0.65, 1)
+	end
+	st.rpm += (rpm - st.rpm) * math.min(1, dt * 12)
+	st.throttle += (throttle - st.throttle) * math.min(1, dt * 15)
+	local pitch = st.tone * (0.35 + 0.85 * st.rpm)
+	st.gas.PlaybackSpeed = pitch
+	st.gas.Volume = GAS.volume * st.throttle
+	st.coast.PlaybackSpeed = pitch * 1.2
+	st.coast.Volume = COAST.volume * (1 - st.throttle) * (0.4 + 0.6 * st.rpm)
+	st.tires.PlaybackSpeed = 0.8 + 0.25 * drift
+	st.tires.Volume = if v > 12 then TIRES.volume * math.max(drift, math.clamp((-acc - 25) / 100, 0, 0.5)) else 0
 end
 
 -- frameAt(s) : repère du tracé ; s, v, acc : distance, vitesse et accélération le long du tracé.
@@ -214,10 +269,6 @@ function RaceFx.step(st: State, frameAt: (number) -> CFrame, s: number, v: numbe
 	local braking = if racing and math.abs(angleDiff(farA, farB)) > 0.32 and v > 20 then 1 else 0
 	st.braking += (braking - st.braking) * math.min(1, dt * 10)
 
-	local rev = math.clamp(v / TOP_SPEED, 0, 1)
-	st.engine.PlaybackSpeed = st.tone * (0.7 + 1.1 * rev)
-	st.engine.Volume = 0.6 + 0.8 * rev
-
 	-- suspension
 	local rollTarget = math.clamp(-lat * 0.0009, -0.085, 0.085)
 	local pitchTarget = math.clamp(st.acc * 0.0016, -0.05, 0.07) - st.braking * 0.02
@@ -233,6 +284,8 @@ function RaceFx.step(st: State, frameAt: (number) -> CFrame, s: number, v: numbe
 	for _, tr in st.skids do
 		tr.Enabled = drift > 0.35
 	end
+
+	engineSound(st, v, acc, drift, dt)
 
 	-- la caisse tourne autour du centre des roues arrière pendant le survirage (l'arrière glisse)
 	local rearPivot = CFrame.new(0, 0, st.length * 0.35)
@@ -250,6 +303,8 @@ end
 
 -- Départ : la caisse se cabre, flammes d'échappement
 function RaceFx.launch(st: State)
+	st.started = true
+	st.rpm = 1
 	st.pitchV += 1.4
 	st.flames:Emit(if FxSettings.reduced() then 4 else 12)
 end
