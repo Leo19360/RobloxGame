@@ -1038,7 +1038,9 @@ def vine_wagon():
     y = b.y
     rng = random.Random(601)
     for sd in (1, -1):
-        pts = [(sd * 3.35, y(0.02) + k * 0.8, 1.4 + 0.5 * math.sin(k * 1.1) + 0.3 * k / 14) for k in range(15)]
+        # la liane suit le flanc quelle que soit la taille de la caisse
+        zv, dv = (P["ride"] + P["belt"]) / 2 + 0.2, (y(0.98) - y(0.02)) / 14
+        pts = [(sd * (P["W"] / 2 + 0.1), y(0.02) + k * dv, zv + 0.5 * math.sin(k * 1.1) + 0.3 * k / 14) for k in range(15)]
         c.tube(pts, 0.08, "vine", fillet=0.3)
         for p in pts[1::2]:
             c.box((p[0] + sd * 0.05, p[1], p[2] + 0.2), (0.08, 0.45, 0.28), "leaf", R=RX(rng.uniform(-40, 40)), bevel=0.04, seg=1)
