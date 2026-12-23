@@ -510,11 +510,12 @@ def render():
         bpy.ops.render.render(write_still=True)
 
 
-for ob in list(bpy.data.objects):
-    bpy.data.objects.remove(ob)
-build()
-T.meta_and_export()
-assemble()
-bpy.ops.wm.save_as_mainfile(filepath=T.BLEND)
-if "--render" in T.ARGS:
-    render()
+if __name__ == "__main__":  # shopkit.py reprend les outils de ce fichier sans refaire le kit
+    for ob in list(bpy.data.objects):
+        bpy.data.objects.remove(ob)
+    build()
+    T.meta_and_export()
+    assemble()
+    bpy.ops.wm.save_as_mainfile(filepath=T.BLEND)
+    if "--render" in T.ARGS:
+        render()

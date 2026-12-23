@@ -17,17 +17,19 @@ local gui = UI.gui :: ScreenGui
 
 local Panel = {}
 
-export type Handle = {
+export type Window = {
 	panel: Frame,
-	body: Frame,
-	button: TextButton,
-	subtitle: TextLabel,
 	setOpen: (boolean) -> (),
 	isOpen: () -> boolean,
 	onOpen: (() -> ())?,
 }
+export type Handle = Window & {
+	body: Frame,
+	button: TextButton, -- la tuile du menu (hors de l'écran si la fenêtre n'a pas de tuile)
+	subtitle: TextLabel,
+}
 
-local all: { Handle } = {}
+local all: { Window } = {}
 
 -- Un menu est ouvert ou refermé. La liste des joueurs de Roblox (en haut à droite) est masquée tant qu'un
 -- menu est ouvert : sur téléphone elle prenait le toucher à la place de la croix.
@@ -60,9 +62,65 @@ Shop.opened:Connect(function()
 	end
 end)
 
--- order : place de la tuile dans la colonne de menus (MenuDock) ; icon : emoji de la tuile
-function Panel.create(name: string, title: string, buttonText: string, color: Color3, size: Vector2, order: number, icon: string?): Handle
-	local button = MenuDock.tile(name .. "Button", buttonText, icon or "⭐", color, order)
+-- Range une fenêtre déjà dessinée parmi les menus : taille réduite sur petit écran, petite animation, une
+-- seule fenêtre ouverte à la fois. maxHeight : part de la hauteur de l'écran qu'elle peut prendre ;
+-- phoneScale : agrandissement sur téléphone, pour une petite fenêtre qui a la place.
+function Panel.window(panel: Frame, size: Vector2, maxHeight: number?, phoneScale: number?): Window
+	-- place disponible à l'échelle de l'interface ; 0,96 : un panneau est centré à 52 % de la hauteur
+	local fit: UIScale = Ui.new("UIScale", { Parent = panel })
+	local function fitScale(): number
+		local global = gui:FindFirstChildOfClass("UIScale")
+		local s = if global then global.Scale else 1
+		local screen = gui.AbsoluteSize / s
+		return math.min(if phoneScale and s < 0.7 then phoneScale else 1, (screen.X - 20) / size.X, (screen.Y * (maxHeight or 0.96) - 8) / size.Y)
+	end
+	local function refit()
+		fit.Scale = fitScale()
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		task.defer(refit) -- après l'échelle globale (UIController)
+	end)
+	refit()
+
+	local window: Window
+	window = {
+		panel = panel,
+		setOpen = function(open: boolean)
+			if open == panel.Visible then
+				return
+			end
+			if open then
+				Shop.setOpen(false)
+				for _, other in all do
+					if other ~= window then
+						other.setOpen(false)
+					end
+				end
+			end
+			panel.Visible = open
+			if open then
+				if window.onOpen then
+					window.onOpen()
+				end
+				local full = fitScale()
+				fit.Scale = full * 0.85
+				TweenService:Create(fit, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = full }):Play()
+			end
+		end,
+		isOpen = function()
+			return panel.Visible
+		end,
+		onOpen = nil,
+	}
+	table.insert(all, window)
+	panel:GetPropertyChangedSignal("Visible"):Connect(refreshOpen)
+	return window
+end
+
+-- order : place de la tuile dans la colonne de menus (MenuDock) ; sans order, pas de tuile (fenêtre ouverte par un
+-- personnage) ; icon : emoji de la tuile
+function Panel.create(name: string, title: string, buttonText: string, color: Color3, size: Vector2, order: number?, icon: string?): Handle
+	local button = if order then MenuDock.tile(name .. "Button", buttonText, icon or "⭐", color, order) else Instance.new("TextButton")
 	-- Fenêtre façon kit UIverse : bandeau coloré à picots (icône, titre ombré, X rouge), corps sombre à picots
 	local panel: Frame = Ui.new("Frame", { Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(size.X, size.Y), BackgroundColor3 = Color3.fromRGB(50, 50, 65), BorderSizePixel = 0, Active = true, Visible = false, ZIndex = 40, Parent = gui }, {
 		Ui.corner(12),
@@ -81,65 +139,18 @@ function Panel.create(name: string, title: string, buttonText: string, color: Co
 	Ui.heavy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -2), Size = UDim2.fromScale(0.6, 0.6), Text = "X", ZIndex = 46, Parent = close }, 2.5)
 	local body = Ui.new("Frame", { Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 64), Size = UDim2.new(1, -32, 1, -80), ZIndex = 41, Parent = panel }) :: Frame
 
-	-- place disponible à l'échelle de l'interface ; 0,96 : le panneau est centré à 52 % de la hauteur
-	local fit: UIScale = Ui.new("UIScale", { Parent = panel })
-	local function fitScale(): number
-		local global = gui:FindFirstChildOfClass("UIScale")
-		local screen = gui.AbsoluteSize / (if global then global.Scale else 1)
-		return math.min(1, (screen.X - 20) / size.X, (screen.Y * 0.96 - 8) / size.Y)
-	end
-	local function refit()
-		fit.Scale = fitScale()
-	end
-	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-		task.defer(refit) -- après l'échelle globale (UIController)
-	end)
-	refit()
-
-	local handle: Handle
-	local function setOpen(open: boolean)
-		if open == panel.Visible then
-			return
-		end
-		if open then
-			Shop.setOpen(false)
-			for _, other in all do
-				if other ~= handle then
-					other.setOpen(false)
-				end
-			end
-		end
-		panel.Visible = open
-		if open then
-			if handle.onOpen then
-				handle.onOpen()
-			end
-			local full = fitScale()
-			fit.Scale = full * 0.85
-			TweenService:Create(fit, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = full }):Play()
-		end
-	end
-	handle = {
-		panel = panel,
-		body = body,
-		button = button,
-		subtitle = subtitle,
-		setOpen = setOpen,
-		isOpen = function()
-			return panel.Visible
-		end,
-		onOpen = nil,
-	}
+	local handle = Panel.window(panel, size) :: Handle
+	handle.body = body
+	handle.button = button
+	handle.subtitle = subtitle
 	button.Activated:Connect(function()
 		Sfx.play("click")
-		setOpen(not panel.Visible)
+		handle.setOpen(not panel.Visible)
 	end)
 	close.Activated:Connect(function()
 		Sfx.play("click")
-		setOpen(false)
+		handle.setOpen(false)
 	end)
-	table.insert(all, handle)
-	panel:GetPropertyChangedSignal("Visible"):Connect(refreshOpen)
 	return handle
 end
 

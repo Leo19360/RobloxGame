@@ -1,17 +1,17 @@
 --!strict
 -- Station de tir à la corde d'une base (îlot central du circuit) : sol de salle de sport, podium du tireur
--- et son cale-pied, piste à rails, lampes de progression, portique, panneau du niveau, matériel.
+-- et son cale-pied, piste à rails, lampes de progression, portique, coach (améliorations), matériel.
 -- Les pièces viennent de Blender (blender/tugkit.py → ServerStorage.TugKit, une MeshPart par couleur) ; les
 -- collisions sont des blocs simples et invisibles. La voiture, la corde, les lampes et le personnage sont
--- animés par le client (TrainingController) ; l'invite d'amélioration est posée par TrainingService.
+-- animés par le client (TrainingController) ; les améliorations se demandent au coach (NpcController).
 
-local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local T = require(Shared.Config.TrainingConfig)
-local Meta = require(Shared.Config.TugKitMeta) :: { [string]: { size: Vector3, center: Vector3, tris: number } }
 local Env = require(script.Parent.Env)
+local Kit = require(script.Parent.Kit)
+local NpcService = require(script.Parent.NpcService)
 
 local TugStation = {}
 
@@ -21,28 +21,8 @@ local M = Enum.Material
 local STEEL, DARK, RUBBER, WHITE = C(92, 98, 120), C(40, 43, 56), C(26, 27, 33), C(240, 240, 245)
 local YELLOW, ROPE = C(255, 196, 50), C(196, 158, 98)
 
-local function piece(parent: Instance, name: string, cf: CFrame, color: Color3, material: Enum.Material?): MeshPart?
-	local kit = ServerStorage:FindFirstChild("TugKit")
-	local src = kit and kit:FindFirstChild(name, true)
-	local m = Meta[name]
-	if not src or not src:IsA("MeshPart") or not m then
-		return nil
-	end
-	local p = src:Clone()
-	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
-	p.TextureID = ""
-	p.Color = color
-	p.Material = material or M.SmoothPlastic
-	p.CastShadow = p.Material ~= M.Neon and math.max(m.size.X, m.size.Y, m.size.Z) > 2.5 and m.size.Y > 0.5
-	p.Size = m.size
-	p.CFrame = cf * CFrame.new(m.center)
-	p.Parent = parent
-	return p
-end
-
-local function block(parent: Instance, size: Vector3, cf: CFrame): Part
-	return Env.part(parent, size, cf, DARK, M.SmoothPlastic, { Transparency = 1, CanQuery = false, CastShadow = false })
-end
+local piece = Kit.loader("TugKit", require(Shared.Config.TugKitMeta) :: Kit.Meta)
+local block = Kit.block
 
 local function surface(part: BasePart, face: Enum.NormalId, canvas: Vector2, name: string): SurfaceGui
 	local g = Instance.new("SurfaceGui")
@@ -148,20 +128,8 @@ function TugStation.build(static: Instance, cf: CFrame, color: Color3)
 	line(back, "Force", "", 0.6, 0.34, C(140, 240, 150))
 	Env.nightLight(sign, "PointLight", C(255, 244, 225), 30, 1.6)
 
-	-- Panneau du niveau, lisible depuis le podium et depuis l'entrée de la base
-	local boardCf = ground * CFrame.new(14.6, 0, 33.5) * CFrame.Angles(0, math.rad(-35), 0)
-	piece(f, "Board_Frame", boardCf, STEEL)
-	piece(f, "Board_Top", boardCf, color)
-	local board = Env.part(f, V(12, 6.6, 0.6), boardCf * CFrame.new(0, 6.2, 0), C(26, 28, 38), M.SmoothPlastic)
-	board.Name = "TrainBoard"
-	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
-		local bg = surface(board, face, Vector2.new(720, 400), "TrainGui")
-		line(bg, "Title", "TIR À LA CORDE", 0.04, 0.2, color:Lerp(C(255, 255, 255), 0.45))
-		line(bg, "Level", "", 0.28, 0.16, C(255, 255, 255))
-		line(bg, "Gain", "", 0.47, 0.14, C(140, 240, 150), Enum.Font.GothamBold)
-		line(bg, "Next", "", 0.66, 0.12, C(255, 214, 110), Enum.Font.GothamBold)
-		line(bg, "Owner", "", 0.82, 0.11, C(190, 194, 210), Enum.Font.GothamBold)
-	end
+	-- Le coach, au bord de la salle, tourné vers l'entrée de la base : on lui demande une voiture plus lourde
+	NpcService.place(f, "coach", ground * CFrame.new(12.4, 0.3, 35.5) * CFrame.Angles(0, math.rad(24), 0), 11)
 
 	-- Matériel : râtelier à haltères, pneu de tracteur, kettlebells, bol de magnésie
 	local function put(name: string, x: number, z: number, yaw: number, c: Color3, material: Enum.Material?)

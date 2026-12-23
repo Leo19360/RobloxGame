@@ -123,13 +123,13 @@ Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale
 rescale()
 
 local holder = Ui.new("CanvasGroup", {
-	Name = "Banner", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.17, 0),
+	Name = "Banner", AnchorPoint = Vector2.new(0.5, 0),
 	Size = UDim2.fromOffset(760, 120), BackgroundTransparency = 1, GroupTransparency = 1, Visible = false, Parent = gui,
 })
 local title = Ui.new("TextLabel", {
 	Name = "Title", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 64), Font = Ui.FONT,
 	TextScaled = true, Text = "", TextColor3 = Color3.new(1, 1, 1), Parent = holder,
-}, { Ui.stroke(Color3.fromRGB(20, 18, 28), 3) })
+}, { Ui.new("UIStroke", { Color = Color3.fromRGB(20, 18, 28), Thickness = 3 }) }) -- contour du texte, pas du cadre
 local rule = Ui.new("Frame", {
 	Name = "Rule", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 70),
 	Size = UDim2.fromOffset(0, 4), BorderSizePixel = 0, Parent = holder,
@@ -137,8 +137,9 @@ local rule = Ui.new("Frame", {
 local subtitle = Ui.new("TextLabel", {
 	Name = "Subtitle", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 80), Size = UDim2.new(1, 0, 0, 30),
 	Font = Ui.BODY, TextScaled = true, Text = "", TextColor3 = Color3.fromRGB(235, 235, 245), Parent = holder,
-}, { Ui.stroke(Color3.fromRGB(20, 18, 28), 2) })
+}, { Ui.new("UIStroke", { Color = Color3.fromRGB(20, 18, 28), Thickness = 2 }) })
 
+local BANNER_Y = 0.33 -- sous les boutons de déplacement et le nom de la zone
 local bannerToken = 0
 function AmbienceController.showBanner(text: string, sub: string, color: Color3)
 	bannerToken += 1
@@ -148,10 +149,10 @@ function AmbienceController.showBanner(text: string, sub: string, color: Color3)
 	subtitle.Text = sub
 	rule.BackgroundColor3 = color
 	rule.Size = UDim2.fromOffset(0, 4)
-	holder.Position = UDim2.new(0.5, 0, 0.17, 12)
+	holder.Position = UDim2.new(0.5, 0, BANNER_Y, 12)
 	holder.Visible = true
 	local info = TweenInfo.new(0.6, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-	TweenService:Create(holder, info, { GroupTransparency = 0, Position = UDim2.new(0.5, 0, 0.17, 0) }):Play()
+	TweenService:Create(holder, info, { GroupTransparency = 0, Position = UDim2.new(0.5, 0, BANNER_Y, 0) }):Play()
 	TweenService:Create(rule, TweenInfo.new(0.9, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(420, 4) }):Play()
 	task.delay(3.2, function()
 		if token == bannerToken then

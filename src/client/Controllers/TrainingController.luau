@@ -24,9 +24,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TrainingConfig = require(Shared.Config.TrainingConfig)
 local ZoneConfig = require(Shared.Config.ZoneConfig)
 
+local TrainingController = {}
+
 -- Force réellement gagnée par traction : multiplicateur du joueur (renaissances, pilotes, passes : attribut ForceMult
 -- posé par PerksService) et boost de Force du serveur, comme TrainingService
-local function gainOf(owner: Player?, gain: number): number
+function TrainingController.gainOf(owner: Player?, gain: number): number
 	local boost = Workspace:GetAttribute("ServerForceBoost")
 	return gain * (if type(boost) == "number" and boost > 1 then boost else 1) * (owner and (owner:GetAttribute("ForceMult") :: number?) or 1)
 end
@@ -41,7 +43,6 @@ local Cinematics = require(script.Parent.Cinematics)
 local player = Players.LocalPlayer
 local T = TrainingConfig
 
-local TrainingController = {}
 
 ------------------------------------------------------------------ corde
 local ROPE_SEGMENTS = 50
@@ -691,7 +692,7 @@ local function updateStation(st: Station, now: number)
 		end
 		if owner == player and cycle.pulls > st.lastPull then
 			Sfx.play("pull", 0.8 + 0.1 * math.random())
-			popGain(gainOf(player, tier.gain) * (cycle.pulls - st.lastPull))
+			popGain(TrainingController.gainOf(player, tier.gain) * (cycle.pulls - st.lastPull))
 			st.lastPull = cycle.pulls
 		end
 	else
@@ -719,49 +720,16 @@ local function updateStation(st: Station, now: number)
 	end
 end
 
------------------------------------------------------------------- panneaux des stations
-local function boardOf(base: Model): BasePart?
-	local static = base:FindFirstChild("Static")
+------------------------------------------------------------------ enseigne des stations
+-- La Force du propriétaire, au dos du portique (vu depuis le podium)
+local function updateSign(st: Station)
+	local static = st.base:FindFirstChild("Static")
 	local station = static and static:FindFirstChild("TugStation")
-	local board = station and station:FindFirstChild("TrainBoard")
-	return if board and board:IsA("BasePart") then board else nil
-end
-
-local function setText(gui: Instance, name: string, text: string)
-	local l = gui:FindFirstChild(name)
-	if l and l:IsA("TextLabel") then
-		l.Text = text
-	end
-end
-
-local function updateBoard(st: Station)
-	local board = boardOf(st.base)
-	if not board then
-		return
-	end
-	local owner = st.owner
-	local tier = T.tier(levelOf(owner))
-	local nextTier = T.tiers[tier.level + 1]
-	local force = Ui.formatNumber(owner and (owner:GetAttribute("Force") :: number?) or 0)
-	for _, gui in board:GetChildren() do -- une face vers le podium, une vers l'entrée
-		if gui:IsA("SurfaceGui") then
-			setText(gui, "Level", string.format("Niveau %d · %s", tier.level, tier.name))
-			setText(gui, "Gain", string.format("+%s Force par traction", Ui.formatRate(gainOf(owner, tier.gain))))
-			setText(gui, "Next", if nextTier then string.format("Suivant : %s (%s)", nextTier.name, Ui.formatMoney(nextTier.cost)) else "Niveau maximum atteint")
-			setText(gui, "Owner", if owner then string.format("%s · Force %s", owner.DisplayName, force) else "Base libre")
-		end
-	end
-	local sign = (board.Parent :: Instance):FindFirstChild("ArchSign")
-	local arch = sign and sign:FindFirstChild("ArchBack")
-	if arch then
-		setText(arch, "Force", if owner then "Force " .. force else "")
-	end
-	local prompt = board:FindFirstChild("UpgradePrompt")
-	if prompt and prompt:IsA("ProximityPrompt") then
-		prompt.Enabled = owner == player and nextTier ~= nil
-		if nextTier then
-			prompt.ActionText = "Améliorer (" .. Ui.formatMoney(nextTier.cost) .. ")"
-		end
+	local sign = station and station:FindFirstChild("ArchSign")
+	local back = sign and sign:FindFirstChild("ArchBack")
+	local label = back and back:FindFirstChild("Force")
+	if label and label:IsA("TextLabel") then
+		label.Text = if st.owner then "Force " .. Ui.formatNumber((st.owner:GetAttribute("Force") :: number?) or 0) else ""
 	end
 end
 
@@ -840,7 +808,7 @@ local function tap()
 		streak += 1
 		tapText.Text = if streak > 1 then string.format("PARFAIT ! Force x%s · série de %d", TAP_TEXT, streak) else string.format("PARFAIT ! Force x%s", TAP_TEXT)
 		tapText.TextColor3 = GOLD
-		popGain(gainOf(player, T.tier(levelOf(player)).gain) * (T.TAP_BONUS - 1), true)
+		popGain(TrainingController.gainOf(player, T.tier(levelOf(player)).gain) * (T.TAP_BONUS - 1), true)
 		Sfx.play("click", 1.1 + math.min(streak, 10) * 0.05)
 	else
 		streak = 0
@@ -878,7 +846,7 @@ local function refreshPanel()
 	local tier = T.tier(levelOf(player))
 	local nextTier = T.tiers[tier.level + 1]
 	title.Text = string.format("TIR À LA CORDE · NIVEAU %d", tier.level)
-	gainText.Text = string.format("%s : +%s Force par traction", tier.name, Ui.formatRate(gainOf(player, tier.gain)))
+	gainText.Text = string.format("%s : +%s Force par traction", tier.name, Ui.formatRate(TrainingController.gainOf(player, tier.gain)))
 	if nextTier then
 		local money = (player:GetAttribute("Money") :: number?) or 0
 		upgrade.Text = string.format("AMÉLIORER : %s · %s", nextTier.name, Ui.formatMoney(nextTier.cost))
@@ -945,12 +913,12 @@ task.spawn(function()
 			updateStation(st, now)
 		end
 	end)
-	-- panneaux et murs : deux fois par seconde suffit (ils peuvent arriver tard avec le streaming)
+	-- enseignes et murs : deux fois par seconde suffit (ils peuvent arriver tard avec le streaming)
 	while true do
 		alley = alley or map:FindFirstChild("MainAlley")
 		updateGates(alley)
 		for _, st in stations do
-			updateBoard(st)
+			updateSign(st)
 		end
 		task.wait(0.5)
 	end

@@ -2,7 +2,7 @@
 #
 #   "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --python blender/pilotkit.py -- --set=bronze --make [--only=tom,lili] [--fast]
 #   puis --sheet=planche.png (rendu) ou --export (FBX, meta), à partir des figurines gardées dans assets/pilots/cache
-#   sets : bronze, silver, gold (13 pilotes chacun), eggs
+#   sets : bronze, silver, gold (13 pilotes chacun), eggs ; hors gacha normal (pilots_extra.py) : npc, neon, galaxie, pass, eggs2
 #
 # Une figurine = des groupes qui bougent séparément (Body, Head, ArmL, ArmR, WingL, Cape, Orbit...). Chaque groupe
 # devient UN maillage texturé « <id>__<groupe> » ; les pièces lumineuses (_n1...) et le verre (_v1...) sont à part.
@@ -23,6 +23,7 @@ ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 FAST = "--fast" in ARGS  # aperçu : textures plus petites
 CACHE = os.path.join(OUT, "cache")
 PI = math.pi
+EXTRA = ("npc", "neon", "galaxie", "pass")  # lots de pilots_extra.py : personnages et pilotes payants
 V = Vector
 
 
@@ -876,7 +877,7 @@ def write_luau():
              "local V = Vector3.new", "local C = Color3.fromRGB",
              "export type Part = { name: string, group: string, kind: string, size: Vector3, center: Vector3, color: Color3, alpha: number }",
              "local M: { [string]: { parts: { Part }, joints: { [string]: Vector3 } } } = {}"]
-    for name in ("bronze", "silver", "gold", "eggs"):
+    for name in ("bronze", "silver", "gold", "eggs", "eggs2") + EXTRA:
         fn = os.path.join(OUT, name + "_meta.json")
         if not os.path.exists(fn):
             continue
@@ -953,7 +954,7 @@ def main():
     """--set=NOM [--only=a,b] : fabrique ; --sheet=fichier.png : planche ; --export : FBX. (--set=all : les 39 pilotes)"""
     import importlib, time
     name = arg("set", "bronze")
-    lib = importlib.import_module("pilot_eggs" if name == "eggs" else "pilots")
+    lib = importlib.import_module("pilot_eggs" if name.startswith("eggs") else "pilots_extra" if name in EXTRA else "pilots")
     only = [x for x in arg("only").split(",") if x]
     items = [(k, i, id, fn) for k, l in lib.SETS.items() if name in (k, "all") for i, (id, fn) in enumerate(l) if not only or id in only]
     if "--make" in ARGS or "--dry" in ARGS:
@@ -961,7 +962,7 @@ def main():
             reset()
             t = time.time()
             f = fn()
-            f.res = 1024 if k == "eggs" or i >= 8 else 512  # épique et plus : texture plus fine
+            f.res = 1024 if k in EXTRA or k.startswith("eggs") or i >= 8 else 512  # épique et plus : texture plus fine
             if "--make" in ARGS:
                 store(f, f.build())
             print("FIG %-12s %6d triangles, %.1f s" % (f.id, f.tris(), time.time() - t), flush=True)

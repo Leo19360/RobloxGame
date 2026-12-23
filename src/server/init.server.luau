@@ -33,7 +33,6 @@ local DailyService = require(Services.DailyService)
 local LeaderboardService = require(Services.LeaderboardService)
 local AdminService = require(Services.AdminService)
 local GachaService = require(Services.GachaService)
-local MechanicService = require(Services.MechanicService)
 local BaseUpgradeService = require(Services.BaseUpgradeService)
 
 CarService.loadKit()
@@ -49,7 +48,7 @@ end
 BaseService.init(WorldBuilder.bases)
 HookService.init()
 SecretService.init(WorldBuilder.map)
-TrainingService.init(WorldBuilder.bases, WorldBuilder.alley)
+TrainingService.init(WorldBuilder.alley)
 HookShopService.init(HookService.isBusy, HookService.stopAuto)
 RebirthService.init(HookService.isIdle, HookService.stopAuto)
 RaceService.init(BaseService.incomeOf)
@@ -58,8 +57,7 @@ LeaderboardService.init()
 AdminService.init()
 GarageService.init()
 GachaService.init(WorldBuilder.bases)
-MechanicService.init(WorldBuilder.alley)
-BaseUpgradeService.init(WorldBuilder.bases)
+BaseUpgradeService.init()
 
 ------------------------------------------------------------------ état envoyé au client
 local dirty: { [Player]: boolean } = {}

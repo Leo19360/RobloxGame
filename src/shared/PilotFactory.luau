@@ -172,6 +172,21 @@ function PilotFactory.build(pilotId: string, plain: boolean?): Model
 	return m
 end
 
+-- Figurine hors du gacha (personnages de NpcConfig) : pivot aux pieds, l'avant vers -Z
+function PilotFactory.figure(id: string): Model
+	local m = Instance.new("Model")
+	m.Name = "Figure_" .. id
+	m:SetAttribute("PilotId", id)
+	local body = assemble(m, id, "Body")
+	if not body then
+		body = block(m, "Body", V(1.8, 3.4, 1.1), V(0, 1.7, 0), C(70, 110, 190))
+		block(m, "Head", V(1.9, 1.9, 1.9), V(0, 4.4, 0), C(234, 184, 146), Enum.PartType.Ball)
+	end
+	assert(body)
+	setPivot(m, body)
+	return m
+end
+
 -- Modèle d'un œuf, pivot en bas au centre, ~4,5 studs de haut. Les fissures (Crack1..3) sont cachées.
 function PilotFactory.egg(eggId: string): Model
 	local egg = PilotConfig.eggById[eggId]

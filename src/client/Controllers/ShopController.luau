@@ -1,6 +1,6 @@
 --!strict
--- Boutique des crochets (étape 2.9) : ouverte en parlant au mécano à l'entrée de la plateforme de lancer
--- (ProximityPrompt « HookShopPrompt », MechanicService), panneau avec
+-- Boutique des crochets (étape 2.9) : ouverte en parlant au mécano, dans le petit garage devant chaque base
+-- (ProximityPrompt « HookShopPrompt », ShopStation), panneau avec
 -- la liste des 8 crochets à gauche et la fiche du crochet choisi à droite (nom, description, chance,
 -- prix, bouton). L'achat et l'équipement sont décidés par le serveur (HookShopService) ; l'interface
 -- ne fait qu'afficher l'état reçu (State.hook, State.hooks).

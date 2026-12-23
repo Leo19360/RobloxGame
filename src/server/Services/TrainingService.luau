@@ -306,34 +306,9 @@ local function guardZones(player: Player, now: number)
 	end
 end
 
------------------------------------------------------------------- panneaux des stations
-local function hookBoards(bases: { Model })
-	for _, base in bases do
-		local board = base:FindFirstChild("TrainBoard", true)
-		if board and board:IsA("BasePart") then
-			local prompt = Instance.new("ProximityPrompt")
-			prompt.Name = "UpgradePrompt"
-			prompt.ActionText = "Améliorer"
-			prompt.ObjectText = "Tir à la corde"
-			prompt.HoldDuration = 0.3
-			prompt.MaxActivationDistance = 14
-			prompt.RequiresLineOfSight = false
-			prompt.Parent = board
-			prompt.Triggered:Connect(function(player)
-				if (base:GetAttribute("Owner") :: number?) == player.UserId then
-					TrainingService.upgrade(player)
-				else
-					Remotes.Notify:FireClient(player, "Ce n'est pas ta base : ta station est dans ta propre base.", Color3.fromRGB(255, 160, 120))
-				end
-			end)
-		end
-	end
-end
-
 ------------------------------------------------------------------ démarrage
-function TrainingService.init(bases: { Model }, alley: Instance)
+function TrainingService.init(alley: Instance)
 	buildGates(alley)
-	hookBoards(bases)
 	Remotes.Train.OnServerEvent:Connect(function(player, action, value)
 		if action == "upgrade" then
 			TrainingService.upgrade(player)

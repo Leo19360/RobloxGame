@@ -1,6 +1,6 @@
 --!strict
 -- Amélioration de la base : payer le niveau suivant (EconomyConfig.BASE) donne des places de voitures et un
--- nouveau circuit (BaseConfig, BaseTrack). Achat au panneau devant la base (invite « Améliorer ») ou dans le
+-- nouveau circuit (BaseConfig, BaseTrack). Achat auprès du chef de chantier devant la base (NpcController) ou dans le
 -- menu Voitures : Remotes.Base:FireServer("upgrade"). Le serveur décide de tout ; le niveau est gardé
 -- dans le profil (baseLevel) et après une renaissance.
 
@@ -22,32 +22,6 @@ local BaseUpgradeService = {}
 local GREEN = Color3.fromRGB(120, 230, 140)
 local ORANGE = Color3.fromRGB(255, 170, 90)
 local lastRequest: { [Player]: number } = {}
-
-local function setBoard(base: Model, level: number, owned: boolean)
-	local board = base:FindFirstChild("BaseBoard", true)
-	local gui = board and board:FindFirstChild("BaseGui")
-	if not board or not gui then
-		return
-	end
-	local def, nextDef = BaseConfig.get(level), BaseConfig.levels[level + 1]
-	local texts = {
-		Level = string.format("Niveau %d · %s", level, def.name),
-		Slots = string.format("%d voitures sur le circuit", def.slots),
-		Next = if nextDef then string.format("Suivant : %s, %d voitures", nextDef.name, nextDef.slots) else "Niveau maximum atteint",
-		Price = if nextDef then Format.money(nextDef.cost) else "",
-	}
-	for name, text in texts do
-		local l = gui:FindFirstChild(name)
-		if l and l:IsA("TextLabel") then
-			l.Text = text
-		end
-	end
-	local prompt = board:FindFirstChild("BasePrompt")
-	if prompt and prompt:IsA("ProximityPrompt") then
-		prompt.Enabled = owned and nextDef ~= nil
-		prompt.ActionText = if nextDef then string.format("Améliorer (%s)", Format.money(nextDef.cost)) else ""
-	end
-end
 
 -- Un personnage pris dans la nouvelle route est ramené devant la base ; ceux du podium et du tir à la
 -- corde, où la route ne passe jamais, ne bougent pas.
@@ -78,7 +52,6 @@ function BaseUpgradeService.apply(player: Player)
 		clearPeople(base)
 		WorldBuilder.setBaseLevel(base, profile.baseLevel)
 	end
-	setBoard(base, profile.baseLevel, true)
 	player:SetAttribute("BaseLevel", profile.baseLevel)
 	BaseService.refresh(player)
 end
@@ -133,21 +106,7 @@ local function request(player: Player)
 	BaseUpgradeService.upgrade(player)
 end
 
-function BaseUpgradeService.init(bases: { Model })
-	for _, base in bases do
-		setBoard(base, 1, false)
-		local board = base:FindFirstChild("BaseBoard", true)
-		local prompt = board and board:FindFirstChild("BasePrompt")
-		if prompt and prompt:IsA("ProximityPrompt") then
-			prompt.Triggered:Connect(function(player)
-				if BaseService.baseOf(player) == base then
-					request(player)
-				else
-					Remotes.Notify:FireClient(player, "Ce n'est pas ta base : ton panneau est devant ta propre base.", ORANGE)
-				end
-			end)
-		end
-	end
+function BaseUpgradeService.init()
 	Remotes.Base.OnServerEvent:Connect(function(player: Player, action: any)
 		if action == "upgrade" then
 			request(player)
@@ -165,7 +124,6 @@ function BaseUpgradeService.onLeave(player: Player)
 	if base:GetAttribute("Level") ~= 1 then
 		WorldBuilder.setBaseLevel(base, 1)
 	end
-	setBoard(base, 1, false)
 end
 
 return BaseUpgradeService

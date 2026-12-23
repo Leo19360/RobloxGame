@@ -82,6 +82,9 @@ for i = 1, 6 do
 	WorldLayout.BASE_POSITIONS[i] = Vector3.new((i - 3.5) * WorldLayout.BASE_W, 0, WorldLayout.PLAZA_BACK_Z + 6 + WorldLayout.BASE_D / 2)
 end
 WorldLayout.BASE_COUNT = #WorldLayout.BASE_POSITIONS
+-- Sur le trottoir devant chaque base (repère de la base), de part et d'autre du portail
+WorldLayout.HOOK_GARAGE = Vector3.new(-33, 1, -76.8) -- petit garage du mécano, 15 studs de large
+WorldLayout.CHIEF_CORNER = Vector3.new(28, 1, -78.6) -- table à plans du chef de chantier, 15 studs de large
 WorldLayout.BASE_ANGLES = WorldLayout.BASE_POSITIONS -- ancien nom (seul le nombre d'éléments compte)
 
 -- Repère d'une base : position au centre, -Z local = entrée tournée vers la place (-Z monde).

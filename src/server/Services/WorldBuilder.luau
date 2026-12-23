@@ -42,6 +42,7 @@ local TownData = require(script.Parent.TownData) -- généré par blender/town.p
 local TownKit = require(script.Parent.TownKit)
 local BaseTrack = require(script.Parent.BaseTrack) -- circuit et décor d'une base selon son niveau
 local TugStation = require(script.Parent.TugStation)
+local ShopStation = require(script.Parent.ShopStation)
 local TowTruck = require(script.Parent.TowTruck) -- pièces Blender de la ville (ServerStorage.TownKit)
 
 local WorldBuilder = {}
@@ -1055,6 +1056,16 @@ local function townPaved(x: number, z: number): boolean
 	return false
 end
 
+-- Arbre ou lampadaire de la rue juste devant le garage à crochets ou le chef de chantier d'une base : pas posé
+local function hidesShop(kind: string, x: number, z: number): boolean
+	if (kind ~= "tree" and kind ~= "lamp") or z < WorldLayout.PLAZA_BACK_Z - 12 then
+		return false
+	end
+	local bx = (x + WorldLayout.BASE_W * 3) % WorldLayout.BASE_W - WorldLayout.BASE_W / 2 -- x dans le repère de la base
+	local free = if kind == "tree" then 13 else 8.5
+	return math.abs(bx - WorldLayout.HOOK_GARAGE.X) < free or math.abs(bx - WorldLayout.CHIEF_CORNER.X) < free
+end
+
 local function buildTown(hub: Instance)
 	local town = folder(hub, "Town")
 	local pal = TownData.palette
@@ -1063,9 +1074,26 @@ local function buildTown(hub: Instance)
 	-- lui, ce sont les blocs marqués 32 (compléments des pièces du kit) qui ne le sont pas.
 	local withKit = TownKit.available()
 	local skip = if withKit then 16 else 32
+	-- le carré de terre et l'herbe d'un arbre qui n'est pas posé partent avec lui
+	local gone: { Vector3 } = {}
+	for _, pr in TownData.props do
+		if pr[1] == "tree" and hidesShop(pr[1], pr[2], pr[4]) then
+			table.insert(gone, V(pr[2], 0, pr[4]))
+		end
+	end
+	local function underGoneTree(x: number, y: number, z: number): boolean
+		if y < 3 then
+			for _, g in gone do
+				if math.abs(x - g.X) < 2.5 and math.abs(z - g.Z) < 2.5 then
+					return true
+				end
+			end
+		end
+		return false
+	end
 	for i, b in TownData.blocks do
 		local flags = b[8]
-		if bit32.band(flags, skip) ~= 0 then
+		if bit32.band(flags, skip) ~= 0 or (b[4] < 5 and underGoneTree(b[1], b[2], b[3])) then
 			continue
 		end
 		local glassy = bit32.band(flags, 2) ~= 0
@@ -1092,7 +1120,9 @@ local function buildTown(hub: Instance)
 		local batch = Instance.new("Folder")
 		batch.Name = "Batch"
 		for i, k in TownData.kits do
-			TownKit.place(batch, k[1], CFrame.new(k[2], k[3], k[4]) * CFrame.Angles(0, k[5], 0), V(k[6], k[7], k[8]), pal[k[9]], k[10])
+			if not underGoneTree(k[2], k[3], k[4]) then
+				TownKit.place(batch, k[1], CFrame.new(k[2], k[3], k[4]) * CFrame.Angles(0, k[5], 0), V(k[6], k[7], k[8]), pal[k[9]], k[10])
+			end
 			if i % 400 == 0 then
 				batch.Parent = kitF
 				batch = Instance.new("Folder")
@@ -1108,6 +1138,9 @@ local function buildTown(hub: Instance)
 	for i, pr in TownData.props do
 		local kind, x, y, z, rot, s, tint = pr[1], pr[2], pr[3], pr[4], pr[5], pr[6], pr[7]
 		local cf = CFrame.new(x, y, z) * CFrame.Angles(0, rot, 0)
+		if hidesShop(kind, x, z) then
+			continue
+		end
 		if withKit and kind == "tree" then
 			TownKit.tree(propsF, cf, s, tint)
 		elseif withKit and kind == "lamp" then
@@ -1352,37 +1385,6 @@ local function gachaPodium(static: Instance, cf: CFrame, color: Color3)
 	end
 end
 
--- Panneau d'amélioration de la base, dehors à droite du portail, tourné vers la place. Textes et achat :
--- BaseUpgradeService.
-local function baseBoard(static: Instance, cf: CFrame, color: Color3)
-	local at = cf * CFrame.new(25, 0, -74.6)
-	for _, x in { -6.4, 6.4 } do
-		Env.part(static, V(0.9, 10.4, 0.9), at * CFrame.new(x, 5.2, 0.2), C(70, 72, 86), Enum.Material.Metal)
-	end
-	local board = Env.part(static, V(14, 7.6, 0.6), at * CFrame.new(0, 6.4, 0), C(26, 28, 38), Enum.Material.SmoothPlastic)
-	board.Name = "BaseBoard"
-	Env.deco(static, V(14.8, 0.5, 0.9), at * CFrame.new(0, 10.4, 0), color, Enum.Material.Neon)
-	local g = gui(board, Enum.NormalId.Front, Vector2.new(840, 456))
-	g.Name = "BaseGui"
-	local function line(name: string, text: string, y: number, h: number, c: Color3, font: Enum.Font?)
-		label(g, text, UDim2.fromScale(0.92, h), UDim2.fromScale(0.04, y), c, font).Name = name
-	end
-	line("Title", "AMÉLIORE TA BASE", 0.04, 0.2, color:Lerp(C(255, 255, 255), 0.45))
-	line("Level", "", 0.27, 0.16, C(255, 255, 255))
-	line("Slots", "", 0.45, 0.13, C(140, 240, 150), Enum.Font.GothamBold)
-	line("Next", "", 0.61, 0.13, C(200, 205, 222), Enum.Font.GothamBold)
-	line("Price", "", 0.76, 0.19, C(255, 214, 110))
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "BasePrompt"
-	prompt.ActionText = "Améliorer"
-	prompt.ObjectText = "Ma base"
-	prompt.HoldDuration = 0.4
-	prompt.MaxActivationDistance = 14
-	prompt.RequiresLineOfSight = false
-	prompt.Enabled = false
-	prompt.Parent = board
-end
-
 -- Une case de base : entrée côté place (-Z), podium des pilotes et tir à la corde au centre ; le circuit et le
 -- décor autour dépendent du niveau de la base (BaseTrack, dossier « Circuit »).
 local function buildBase(parent: Instance, index: number): Model
@@ -1428,7 +1430,9 @@ local function buildBase(parent: Instance, index: number): Model
 	arrivalSign.Name = "ArrivalSign"
 
 	TugStation.build(static, cf, color)
-	baseBoard(static, cf, color)
+	-- Sur le trottoir, de chaque côté du portail : le chef de chantier (améliorations de la base) et le garage à crochets
+	ShopStation.chiefCorner(static, cf * CFrame.new(WorldLayout.CHIEF_CORNER))
+	ShopStation.hookGarage(static, cf * CFrame.new(WorldLayout.HOOK_GARAGE), color)
 	BaseTrack.build(base, 1)
 	-- Lampadaires au portail
 	for _, x in { -22, 22 } do

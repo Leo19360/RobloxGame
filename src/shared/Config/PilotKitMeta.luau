@@ -492,4 +492,40 @@ M.egg_gold = {
 		{ name = "egg_gold__Crack3_n1", group = "Crack3", kind = "glow", size = V(2.8553, 1.5232, 1.4686), center = V(0.0189, 2.582, 0.7095), color = C(255, 248, 216), alpha = 0.6 },
 	},
 }
+M.pnj_meca = {
+	joints = { Body = V(-0, 1.6, 0), ArmL = V(-0.9976, 3.06, 0), ArmR = V(0.9976, 3.06, 0), Head = V(-0, 3.5, 0) },
+	parts = {
+		{ name = "pnj_meca__Body", group = "Body", kind = "tex", size = V(2.03, 3.7645, 1.4388), center = V(-0, 1.8823, -0.0698), color = C(255, 255, 255), alpha = 1 },
+		{ name = "pnj_meca__ArmL", group = "ArmL", kind = "tex", size = V(1.7568, 2.861, 1.5733), center = V(-1.541, 4.1495, -0.3554), color = C(255, 255, 255), alpha = 1 },
+		{ name = "pnj_meca__ArmR", group = "ArmR", kind = "tex", size = V(1.267, 1.8541, 0.943), center = V(1.0287, 2.4739, -0.0475), color = C(255, 255, 255), alpha = 1 },
+		{ name = "pnj_meca__Head", group = "Head", kind = "tex", size = V(1.9683, 2.1626, 2.7155), center = V(-0.0162, 4.4705, 0.3114), color = C(255, 255, 255), alpha = 1 },
+	},
+}
+M.pnj_chef = {
+	joints = { Body = V(-0, 1.6, 0), ArmR = V(0.9632, 3.06, 0), ArmL = V(-0.9632, 3.06, 0), Head = V(-0, 3.5, 0) },
+	parts = {
+		{ name = "pnj_chef__Body", group = "Body", kind = "tex", size = V(2.0447, 3.7645, 1.4534), center = V(-0, 1.8823, -0.0791), color = C(255, 255, 255), alpha = 1 },
+		{ name = "pnj_chef__ArmR", group = "ArmR", kind = "tex", size = V(1.5738, 1.5762, 1.3825), center = V(1.415, 3.2787, -0.3723), color = C(255, 255, 255), alpha = 1 },
+		{ name = "pnj_chef__ArmL", group = "ArmL", kind = "tex", size = V(1.3244, 1.9044, 1.5687), center = V(-1.0917, 2.6714, -0.4653), color = C(255, 255, 255), alpha = 1 },
+		{ name = "pnj_chef__Head", group = "Head", kind = "tex", size = V(2.3394, 2.1335, 2.6575), center = V(0.0249, 4.608, -0.0948), color = C(255, 255, 255), alpha = 1 },
+	},
+}
+M.pnj_coach = {
+	joints = { Body = V(-0, 1.6, 0), ArmL = V(-1.0664, 3.06, 0), ArmR = V(1.0664, 3.06, 0), Head = V(-0, 3.5, 0) },
+	parts = {
+		{ name = "pnj_coach__Body", group = "Body", kind = "tex", size = V(2.1519, 3.7645, 1.4788), center = V(-0, 1.8823, -0.0995), color = C(255, 255, 255), alpha = 1 },
+		{ name = "pnj_coach__ArmL", group = "ArmL", kind = "tex", size = V(1.3758, 1.9628, 1.0192), center = V(-1.0762, 2.5386, -0.0078), color = C(255, 255, 255), alpha = 1 },
+		{ name = "pnj_coach__ArmR", group = "ArmR", kind = "tex", size = V(1.5082, 1.6847, 0.8983), center = V(1.399, 3.4734, -0.0478), color = C(255, 255, 255), alpha = 1 },
+		{ name = "pnj_coach__Head", group = "Head", kind = "tex", size = V(1.8543, 1.8983, 1.9467), center = V(-0.0051, 4.4701, -0.0155), color = C(255, 255, 255), alpha = 1 },
+	},
+}
+M.pnj_peintre = {
+	joints = { Body = V(-0, 1.6, 0), ArmL = V(-0.817, 3.06, 0), ArmR = V(0.817, 3.06, 0), Head = V(-0, 3.5, 0) },
+	parts = {
+		{ name = "pnj_peintre__Body", group = "Body", kind = "tex", size = V(1.7758, 3.7645, 1.4584), center = V(-0.0212, 1.8823, -0.1223), color = C(255, 255, 255), alpha = 1 },
+		{ name = "pnj_peintre__ArmL", group = "ArmL", kind = "tex", size = V(1.1551, 1.8842, 0.9475), center = V(-0.9951, 2.4589, -0.0478), color = C(255, 255, 255), alpha = 1 },
+		{ name = "pnj_peintre__ArmR", group = "ArmR", kind = "tex", size = V(1.2872, 2.0964, 1.7069), center = V(1.1255, 3.571, -0.5345), color = C(255, 255, 255), alpha = 1 },
+		{ name = "pnj_peintre__Head", group = "Head", kind = "tex", size = V(1.9098, 2.4797, 2.0874), center = V(0.0172, 4.7827, -0.0482), color = C(255, 255, 255), alpha = 1 },
+	},
+}
 return M
