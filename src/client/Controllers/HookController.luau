@@ -543,8 +543,8 @@ local function makeHook(): (Model, Attachment)
 	return model, att
 end
 
--- Le lanceur voit voler son vrai crochet (celui qu'il a équipé, modèle de HookArt) ; pour les autres
--- joueurs, dont on ne connaît pas le crochet, le grappin générique ci-dessus.
+-- On voit voler le vrai crochet du lanceur (celui qu'il a équipé, modèle de HookArt) ; le grappin générique
+-- ci-dessus ne sert que si le kit manque.
 local ART_SCALE = 1.8
 local ART_LENGTH = 3.49 -- de l'oeil à la pointe, à l'échelle 1
 local function makeArtHook(hookId: string): (Model?, Attachment?)
@@ -957,11 +957,9 @@ Remotes.HookFx.OnClientEvent:Connect(function(event)
 		local v = getVisual(owner)
 		local mine = owner == player.UserId
 		local hook: Model, a1: Attachment
-		local artHook, artCable = nil, nil
-		if mine then
-			local data = State.data
-			artHook, artCable = makeArtHook((data and data.hook) or HookConfig.DEFAULT)
-		end
+		local thrower = Players:GetPlayerByUserId(owner)
+		local hookId = if mine then State.data and State.data.hook else thrower and thrower:GetAttribute("Hook")
+		local artHook, artCable = makeArtHook(hookId or HookConfig.DEFAULT)
 		if artHook and artCable then
 			hook, a1 = artHook, artCable
 			v.art = true

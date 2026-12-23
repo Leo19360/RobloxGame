@@ -195,6 +195,11 @@ function CarService.loadTuneKit()
 	copyKit("TuneKit")
 end
 
+-- Crochets de la dépanneuse (blender/hookkit.py) : client/Controllers/HookArt
+function CarService.loadHookKit()
+	copyKit("HookKit")
+end
+
 function CarService.loadMeshKit()
 	local art = ReplicatedStorage:FindFirstChild("ArtKit") or Instance.new("Folder")
 	art.Name = "ArtKit"

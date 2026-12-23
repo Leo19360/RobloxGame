@@ -1,7 +1,7 @@
 --!strict
 -- Boutique des crochets (étape 2.9) : ouverte en parlant au mécano, dans le petit garage devant chaque base
 -- (ProximityPrompt « HookShopPrompt », ShopStation), panneau avec
--- la liste des 8 crochets à gauche et la fiche du crochet choisi à droite (nom, description, chance,
+-- la liste des crochets à gauche et la fiche du crochet choisi à droite (nom, description, chance,
 -- prix, bouton). L'achat et l'équipement sont décidés par le serveur (HookShopService) ; l'interface
 -- ne fait qu'afficher l'état reçu (State.hook, State.hooks).
 
@@ -67,7 +67,28 @@ local priceLabel = Ui.label({ AnchorPoint = Vector2.new(1, 0), Size = UDim2.new(
 local actionButton = Ui.button({ Name = "Action", Text = "", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(1, -24, 0, 52), ZIndex = 42, Parent = detail }, function() end)
 
 ------------------------------------------------------------------ cartes de la liste
-local cards: { [string]: { frame: TextButton, stroke: UIStroke, status: TextLabel } } = {}
+local AMBIENT, LIGHT, LIGHT_DIR = Color3.fromRGB(165, 165, 180), Color3.fromRGB(255, 245, 230), Vector3.new(-0.6, -1, -1)
+
+-- Fond teinté : les crochets sombres restent lisibles
+local function plate(hook: HookConfig.Hook): Color3
+	return hook.color:Lerp(Color3.fromRGB(70, 76, 100), 0.6)
+end
+
+-- Pose le crochet dans la vue, cadré en entier ; rend le modèle et son centre
+local function show(view: ViewportFrame, hookId: string): (Model, Vector3)
+	local model = HookArt.build(hookId)
+	local cf, size = model:GetBoundingBox()
+	local camera = view.CurrentCamera or Instance.new("Camera")
+	camera.FieldOfView = 30
+	local wide = math.max(size.X, size.Z) / math.max(0.1, math.min(1, view.AbsoluteSize.X / math.max(1, view.AbsoluteSize.Y)))
+	camera.CFrame = CFrame.new(0, 0, math.max(size.Y, wide) * 0.5 / math.tan(math.rad(15)) * 1.12)
+	camera.Parent = view
+	view.CurrentCamera = camera
+	model:PivotTo(CFrame.Angles(0, -0.5, 0) * CFrame.new(-cf.Position))
+	model.Parent = view
+	return model, cf.Position
+end
+local cards: { [string]: { frame: TextButton, stroke: UIStroke, status: TextLabel, view: ViewportFrame } } = {}
 
 local function money(): number
 	return (player:GetAttribute("Money") :: number?) or 0
@@ -83,10 +104,10 @@ for _, hook in HookConfig.list do
 	local card = Ui.new("TextButton", { Name = hook.id, Text = "", AutoButtonColor = true, BackgroundColor3 = Ui.PANEL, LayoutOrder = hook.index, ZIndex = 42, Parent = list }, { Ui.corner(10) })
 	local stroke = Ui.stroke(Color3.fromRGB(70, 75, 95), 2)
 	stroke.Parent = card
-	Ui.new("Frame", { Size = UDim2.fromOffset(10, 76), Position = UDim2.fromOffset(8, 10), BackgroundColor3 = hook.color, ZIndex = 43, Parent = card }, { Ui.corner(5), Ui.stroke(hook.accent, 2) })
-	Ui.label({ Size = UDim2.new(1, -30, 0, 40), Position = UDim2.fromOffset(24, 6), Text = hook.name, Font = Ui.BODY, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 43, Parent = card })
-	Ui.label({ Size = UDim2.new(1, -30, 0, 18), Position = UDim2.fromOffset(24, 48), Text = luckText(hook), Font = Ui.BODY, TextColor3 = Color3.fromRGB(150, 255, 170), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 43, Parent = card })
-	local status = Ui.label({ Size = UDim2.new(1, -30, 0, 18), Position = UDim2.fromOffset(24, 70), Text = "", Font = Ui.BODY, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 43, Parent = card })
+	local view = Ui.new("ViewportFrame", { Size = UDim2.fromOffset(56, 84), Position = UDim2.fromOffset(6, 6), BackgroundColor3 = plate(hook), Ambient = AMBIENT, LightColor = LIGHT, LightDirection = LIGHT_DIR, ZIndex = 43, Parent = card }, { Ui.corner(8) }) :: ViewportFrame
+	Ui.label({ Size = UDim2.new(1, -72, 0, 40), Position = UDim2.fromOffset(66, 6), Text = hook.name, Font = Ui.BODY, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 43, Parent = card })
+	Ui.label({ Size = UDim2.new(1, -72, 0, 18), Position = UDim2.fromOffset(66, 48), Text = luckText(hook), Font = Ui.BODY, TextColor3 = Color3.fromRGB(150, 255, 170), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 43, Parent = card })
+	local status = Ui.label({ Size = UDim2.new(1, -72, 0, 18), Position = UDim2.fromOffset(66, 70), Text = "", Font = Ui.BODY, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 43, Parent = card })
 	card.Activated:Connect(function()
 		Sfx.play("click")
 		selected = hook
@@ -95,7 +116,7 @@ for _, hook in HookConfig.list do
 			Shop.onSelect(hook)
 		end
 	end)
-	cards[hook.id] = { frame = card, stroke = stroke, status = status }
+	cards[hook.id] = { frame = card, stroke = stroke, status = status, view = view }
 end
 
 ------------------------------------------------------------------ mise à jour
@@ -161,6 +182,11 @@ function Shop.setOpen(open: boolean)
 		if Shop.onSelect then
 			Shop.onSelect(selected)
 		end
+		for id, c in cards do
+			if not c.view.CurrentCamera then
+				show(c.view, id)
+			end
+		end
 	end
 end
 
@@ -218,11 +244,7 @@ player:GetAttributeChangedSignal("Money"):Connect(refresh)
 refresh()
 
 ------------------------------------------------------------------ aperçu 3D (étape 2.10)
-local viewport = Ui.new("ViewportFrame", { Name = "View", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Ambient = Color3.fromRGB(150, 150, 165), LightColor = Color3.fromRGB(255, 245, 230), LightDirection = Vector3.new(-1, -1.2, -0.8), ZIndex = 43, Parent = preview }) :: ViewportFrame
-local viewCamera = Instance.new("Camera")
-viewCamera.FieldOfView = 30
-viewCamera.Parent = viewport
-viewport.CurrentCamera = viewCamera
+local viewport = Ui.new("ViewportFrame", { Name = "View", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Ambient = AMBIENT, LightColor = LIGHT, LightDirection = LIGHT_DIR, ZIndex = 43, Parent = preview }) :: ViewportFrame
 local shown: Model? = nil
 local spin = 0
 local pivotOffset = Vector3.zero
@@ -231,13 +253,8 @@ Shop.onSelect = function(hook: HookConfig.Hook)
 	if shown then
 		shown:Destroy()
 	end
-	local model = HookArt.build(hook.id)
-	local cf, size = model:GetBoundingBox()
-	pivotOffset = cf.Position
-	model.Parent = viewport
-	shown = model
-	local dist = (math.max(size.X, size.Y, size.Z) * 0.5) / math.tan(math.rad(viewCamera.FieldOfView / 2)) * 1.25
-	viewCamera.CFrame = CFrame.lookAt(Vector3.new(0, 0, dist), Vector3.zero)
+	preview.BackgroundColor3 = plate(hook)
+	shown, pivotOffset = show(viewport, hook.id)
 end
 
 RunService.RenderStepped:Connect(function(dt)

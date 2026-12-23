@@ -1,105 +1,85 @@
 --!strict
--- Modèle 3D d'un crochet pour l'aperçu de la boutique (et plus tard le crochet lancé).
--- Si le kit Blender est importé (ReplicatedStorage.ArtKit.Hooks.<Hook_X>, étape 2.8), on le clone.
--- Sinon on construit une forme de secours en Parts aux couleurs du crochet : oeil, collier, tige et
--- crochet en J (3 griffes pour le grappin, 2 bras pour l'ancre). Origine = point d'attache du câble,
--- le crochet pend vers -Y.
+-- Modèle 3D d'un crochet : aperçu de la boutique, crochet tenu, moulinet et vol. Les pièces viennent de
+-- blender/hookkit.py (ServerStorage.HookKit, copié dans ReplicatedStorage.ArtKit), une par finition :
+-- « <crochet>_<Finition> ». Origine = point d'attache du câble, en haut de l'oeil ; le crochet pend vers -Y.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local HookConfig = require(ReplicatedStorage:WaitForChild("Shared").Config.HookConfig)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local HookConfig = require(Shared.Config.HookConfig)
+local Meta = require(Shared.Config.HookKitMeta) :: any
+local CarFinish = require(Shared.CarFinish)
 
 local HookArt = {}
 
-local function seg(model: Model, a: Vector3, b: Vector3, thick: number, color: Color3, material: Enum.Material?)
-	local p = Instance.new("Part")
-	p.Shape = Enum.PartType.Cylinder
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.CastShadow = false
-	p.Material = material or Enum.Material.SmoothPlastic
-	p.Color = color
-	p.Size = Vector3.new((b - a).Magnitude + thick * 0.6, thick, thick)
-	p.CFrame = CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.rad(90), 0)
-	p.Parent = model
-	return p
-end
-
-local function ball(model: Model, at: Vector3, size: number, color: Color3, material: Enum.Material?)
-	local p = Instance.new("Part")
-	p.Shape = Enum.PartType.Ball
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.Material = material or Enum.Material.SmoothPlastic
-	p.Color = color
-	p.Size = Vector3.one * size
-	p.CFrame = CFrame.new(at)
-	p.Parent = model
-	return p
-end
-
--- Arc dans le plan XY, tourné de yaw autour de Y
-local function arcPoints(center: Vector2, radius: number, a0: number, a1: number, steps: number, yaw: number): { Vector3 }
-	local out = {}
-	local rot = CFrame.Angles(0, yaw, 0)
-	for i = 0, steps do
-		local a = math.rad(a0 + (a1 - a0) * i / steps)
-		local p = Vector3.new(center.X + radius * math.cos(a), center.Y + radius * math.sin(a), 0)
-		table.insert(out, rot * p)
-	end
-	return out
-end
-
-local function fallback(hook: HookConfig.Hook): Model
-	local model = Instance.new("Model")
-	model.Name = hook.model
-	local glow = hook.index >= 4
-	local main, accent = hook.color, hook.accent
-	-- Oeil
-	local eye = arcPoints(Vector2.new(0, -0.55), 0.45, 90, 450, 12, 0)
-	for i = 1, #eye - 1 do
-		seg(model, eye[i], eye[i + 1], 0.24, accent)
-	end
-	-- Collier et tige
-	seg(model, Vector3.new(0, -1.0, 0), Vector3.new(0, -1.35, 0), 0.62, accent)
-	if glow then
-		seg(model, Vector3.new(0, -1.15, 0), Vector3.new(0, -1.2, 0), 0.7, accent, Enum.Material.Neon)
-	end
-	seg(model, Vector3.new(0, -1.35, 0), Vector3.new(0, -2.5, 0), 0.44, main)
-	-- Griffes
-	local arms = if hook.id == "tow" then 3 elseif hook.id == "astral" then 2 else 1
-	for k = 0, arms - 1 do
-		local yaw = if arms == 2 then k * math.pi else k * 2 * math.pi / arms
-		local pts = arcPoints(Vector2.new(0.75, -2.5), 0.75, 180, 390, 10, yaw)
-		for i = 1, #pts - 1 do
-			local t = i / #pts
-			seg(model, pts[i], pts[i + 1], 0.44 - 0.2 * t, if i % 4 == 0 then accent else main)
-		end
-		ball(model, pts[#pts], 0.3, accent, if glow then Enum.Material.Neon else nil)
-	end
-	return model
-end
+local C = Color3.fromRGB
+local MATERIAL: { [string]: Enum.Material } = {
+	paint = Enum.Material.SmoothPlastic,
+	chrome = Enum.Material.Metal,
+	matte = Enum.Material.Plastic,
+	rust = Enum.Material.CorrodedMetal,
+	rock = Enum.Material.Basalt,
+	glow = Enum.Material.Neon,
+}
+-- Couleur et matière de chaque finition (lues aussi par blender/hookkit.py pour ses rendus)
+local FINISH: { [string]: { any } } = {
+	Rust = { C(168, 92, 50), "rust" },
+	Iron = { C(92, 96, 108), "chrome" },
+	Steel = { C(214, 220, 232), "chrome" },
+	Gold = { C(255, 190, 64), "chrome" },
+	Copper = { C(222, 122, 66), "chrome" },
+	Black = { C(30, 30, 38), "matte" },
+	Tape = { C(182, 186, 194), "matte" },
+	Leather = { C(120, 68, 38), "matte" },
+	Bone = { C(242, 230, 204), "matte" },
+	Dough = { C(236, 178, 108), "matte" },
+	Basalt = { C(52, 44, 48), "rock" },
+	Blue = { C(36, 92, 226), "paint" },
+	Yellow = { C(255, 190, 20), "paint" },
+	Shell = { C(230, 138, 40), "paint" },
+	Umber = { C(96, 48, 28), "paint" },
+	Red = { C(228, 34, 44), "paint" },
+	Violet = { C(126, 66, 240), "paint" },
+	White = { C(252, 250, 250), "paint" },
+	Pink = { C(255, 124, 188), "paint" },
+	Mint = { C(48, 200, 130), "paint" },
+	Ice = { C(96, 210, 255), "paint" },
+	Amethyst = { C(176, 84, 255), "paint" },
+	Emerald = { C(12, 112, 66), "paint" },
+	Jade = { C(44, 184, 104), "paint" },
+	Navy = { C(36, 40, 124), "paint" },
+	Void = { C(26, 18, 40), "paint" },
+	Ivory = { C(255, 246, 226), "paint" },
+	Beacon = { C(255, 120, 20), "glow" },
+	Venom = { C(140, 255, 60), "glow" },
+	Volt = { C(80, 220, 255), "glow" },
+	Pulse = { C(255, 80, 220), "glow" },
+	Lava = { C(255, 104, 20), "glow" },
+	Frost = { C(190, 250, 255), "glow" },
+	Ember = { C(255, 160, 40), "glow" },
+	Star = { C(255, 226, 120), "glow" },
+	Rift = { C(200, 60, 255), "glow" },
+}
 
 -- Renvoie un Model neuf (non parenté) dont le pivot est le point d'attache du câble.
 function HookArt.build(hookId: string): Model
-	local hook = HookConfig.byId[hookId] or HookConfig.byId[HookConfig.DEFAULT]
-	local kit = ReplicatedStorage:FindFirstChild("ArtKit")
-	local hooks = kit and kit:FindFirstChild("Hooks")
-	local source = hooks and hooks:FindFirstChild(hook.model)
-	local model: Model
-	if source and source:IsA("Model") then
-		model = source:Clone()
-	else
-		model = fallback(hook)
-	end
-	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.Anchored = true
-			d.CanCollide = false
+	local prefix = (if HookConfig.byId[hookId] then hookId else HookConfig.DEFAULT) .. "_"
+	local model = Instance.new("Model")
+	model.Name = prefix
+	local art = ReplicatedStorage:FindFirstChild("ArtKit")
+	local kit = art and art:FindFirstChild("HookKit")
+	for _, src in if kit then kit:GetChildren() else {} do
+		if src:IsA("MeshPart") and src.Name:sub(1, #prefix) == prefix then
+			local finish = FINISH[src.Name:sub(#prefix + 1)]
+			local p = src:Clone()
+			p.TextureID = ""
+			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+			p.Color = finish[1]
+			p.Material = MATERIAL[finish[2]]
+			CarFinish.apply(p, "")
+			p.Size = Meta[p.Name].size
+			p.CFrame = CFrame.new(Meta[p.Name].center)
+			p.Parent = model
 		end
 	end
 	model.WorldPivot = CFrame.new()

@@ -73,11 +73,17 @@ Economy.RESET_TIME = 1.8 -- secondes pour que la voiture revienne au départ
 Economy.HOOKS = {
 	rusty = { price = 0, luck = 1 },
 	steel = { price = 20000, luck = 1.25 },
+	pirate = { price = 90000, luck = 1.4 },
 	tow = { price = 400000, luck = 1.5 },
+	scorpion = { price = 2000000, luck = 1.75 },
 	magnet = { price = 10000000, luck = 2 },
+	claw = { price = 50000000, luck = 2.25 },
 	magma = { price = 250000000, luck = 2.5 },
+	candy = { price = 1600000000, luck = 2.75 },
 	crystal = { price = 10000000000, luck = 3 },
+	dragon = { price = 90000000000, luck = 3.5 },
 	astral = { price = 800000000000, luck = 4 },
+	void = { price = 6500000000000, luck = 4.5 },
 	celestial = { price = 50000000000000, luck = 5 },
 }
 
