@@ -29,6 +29,7 @@ local RarityConfig = require(Shared.Config.RarityConfig)
 local KitMeta = require(Shared.Config.KitMeta)
 local Ambience = require(Shared.Config.Ambience)
 local WorldLayout = require(Shared.WorldLayout)
+local CarConfig = require(Shared.Config.CarConfig)
 local CarFactory = require(Shared.CarFactory)
 local PilotConfig = require(Shared.Config.PilotConfig)
 local PilotFactory = require(Shared.PilotFactory)
@@ -840,7 +841,9 @@ local function garageBuilding(f: Instance, cf: CFrame)
 	end
 end
 
--- Garage d'exposition : bâtiment du kit, Inferno GT (collection, zone 3) sur une plaque tournante, pneus
+-- Garage d'exposition : bâtiment du kit et, en devanture, l'hypercar de la boutique Robux sur une plaque tournante.
+-- Tag « HyperShow » : RobuxController la fait tourner ; invite « RobuxShopPrompt » : il ouvre la boutique sur cette voiture.
+local HYPERCAR = "olympe_v16"
 local function showGarage(hub: Instance, x: number): Model
 	local f = Env.model(hub, "ShowGarage")
 	local cf = CFrame.lookAt(V(x, 0, ROW_Z + 14), V(x, 0, ROW_Z - 100))
@@ -851,14 +854,52 @@ local function showGarage(hub: Instance, x: number): Model
 	end
 	local disc = cf * CFrame.new(0, 0, -26)
 	Env.part(f, V(1, 22, 22), disc * CFrame.new(0, 0.5, 0) * CFrame.Angles(0, 0, math.rad(90)), C(70, 74, 88), Enum.Material.Metal, { Shape = Enum.PartType.Cylinder })
-	Env.deco(f, V(1.1, 23, 23), disc * CFrame.new(0, 0.45, 0) * CFrame.Angles(0, 0, math.rad(90)), C(255, 190, 40), Enum.Material.Neon, Enum.PartType.Cylinder).CastShadow = false
-	local ok, car = pcall(CarFactory.build, "inferno_gt", false, false)
+	Env.deco(f, V(0.8, 23, 23), disc * CFrame.new(0, 0.42, 0) * CFrame.Angles(0, 0, math.rad(90)), C(255, 190, 40), Enum.Material.Neon, Enum.PartType.Cylinder).CastShadow = false
+	local ok, car = pcall(CarFactory.build, HYPERCAR, false, false)
 	if ok and car then
 		car.Name = "ShowCar"
 		car:ScaleTo(1.3)
-		car:PivotTo(disc * CFrame.new(0, 1.1, 0) * CFrame.Angles(0, math.rad(35), 0))
+		local home = disc * CFrame.new(0, 1.05, 0) * CFrame.Angles(0, math.rad(35), 0)
+		car:PivotTo(home)
+		car:SetAttribute("Home", home)
+		CollectionService:AddTag(car, "HyperShow")
 		car.Parent = f
 	end
+	-- corps solide de la voiture (rond : elle tourne), son nom et l'invite
+	local info = CarConfig.byId[HYPERCAR]
+	local body = Env.part(f, V(4.6, 17, 17), disc * CFrame.new(0, 3.3, 0) * CFrame.Angles(0, 0, math.rad(90)), C(255, 255, 255), nil, { Shape = Enum.PartType.Cylinder, Transparency = 1, CastShadow = false })
+	body.Name = "HyperBody"
+	local tag = Instance.new("BillboardGui")
+	tag.Name = "HyperTag"
+	tag.Size = UDim2.fromScale(17, 4.6)
+	tag.StudsOffsetWorldSpace = body.CFrame:VectorToObjectSpace(V(0, 6.6, 0)) -- (le cylindre est couché)
+	tag.MaxDistance = 150
+	tag.LightInfluence = 0
+	tag.Adornee = body
+	for i, line in { { string.upper(info.name), C(120, 205, 255) }, { "Voiture exclusive · Boutique Robux", C(255, 214, 90) } } do
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Position = UDim2.fromScale(0, if i == 1 then 0 else 0.62)
+		l.Size = UDim2.fromScale(1, if i == 1 then 0.62 else 0.34)
+		l.Font = Enum.Font.FredokaOne
+		l.TextScaled = true
+		l.Text = line[1] :: string
+		l.TextColor3 = line[2] :: Color3
+		l.Parent = tag
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 3
+		stroke.Parent = l
+	end
+	tag.Parent = body
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "RobuxShopPrompt"
+	prompt.ActionText = "Voir l'hypercar"
+	prompt.ObjectText = info.name
+	prompt.MaxActivationDistance = 19
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt:SetAttribute("Focus", "hyper")
+	prompt.Parent = body
 	for _, dx in { -22, 22 } do
 		Env.tires(f, cf * CFrame.new(dx, 0.3, -14))
 		Env.tires(f, cf * CFrame.new(dx + 3, 0.3, -17))

@@ -5,6 +5,8 @@
 --    modèles en pièces studs dans Shared.CarModels.<id> (blender/carkit.py + carkit_models.py).
 --    Pour ajouter une voiture : une fonction dans carkit_models.py, puis relancer carkit.py.
 -- 2) L'ancienne série (ROWS ci-dessous) : retirée des tirages (zone 0), gardée pour les sauvegardes.
+-- 3) Les voitures à part (SPECIAL ci-dessous, zone 0) : hypercar de la boutique Robux et voitures du pass de combat,
+--    jamais dans un lancer ; leur revenu et leur vitesse suivent le joueur (CarStats). Modèles : carmesh_models3.py.
 -- model  : nom du maillage dans le kit (<model>_Body / <model>_Trim), aussi utilisé par la forme de secours
 -- zone   : zone d'origine (index dans ZoneConfig, 0 = plus obtenable) ; voir ZoneConfig.pools
 -- weight : probabilité relative parmi les voitures de même rareté dans la même zone
@@ -30,6 +32,7 @@ export type Car = {
 	kit: boolean?, -- modèle en pièces généré (Shared.CarModels.<id>)
 	height: number?,
 	special: { share: number, min: number, speed: number }?, -- voiture à part (CarStats) : revenu et vitesse suivent le joueur
+	source: string?, -- voiture à part : d'où elle vient (texte affiché)
 }
 
 local CarRoster = require(script.Parent.CarRoster)
@@ -134,6 +137,39 @@ for _, row in rows do
 	assert(byId[car.id] == nil, "Voiture en double : " .. car.id)
 	table.insert(list, car)
 	byId[car.id] = car
+end
+
+-- Voitures à part : { id, nom, réglages (EconomyConfig.SPECIAL_CARS), d'où elle vient }
+local SPECIAL = {
+	{ "olympe_v16", "Olympe V16", "hyper", "Boutique Robux" },
+	{ "traineau_turbo", "Traîneau Turbo", "pass", "Pass de combat" },
+}
+local SPECIAL_CARS: { [string]: any } = require(script.Parent.EconomyConfig).SPECIAL_CARS
+local specialKit: { [string]: any } = require(script.Parent.CarMeshKitSpecial)
+for _, row in SPECIAL do
+	local id = row[1]
+	local rule, kit = SPECIAL_CARS[row[3]], specialKit[id]
+	local size: Vector3 = kit.size
+	local car: Car = {
+		id = id,
+		name = row[2],
+		model = id,
+		rarity = "Divine",
+		zone = 0,
+		weight = 0,
+		class = "kit",
+		paint = kit.roles.paint.color,
+		length = size.Z,
+		width = size.X,
+		height = size.Y,
+		value = 0, -- invendable
+		income = rule.min, -- au moins ; le vrai revenu : CarStats.income
+		kit = true,
+		special = rule,
+		source = row[4],
+	}
+	table.insert(list, car)
+	byId[id] = car
 end
 
 -- Voitures d'une zone, et d'une rareté donnée dans cette zone.

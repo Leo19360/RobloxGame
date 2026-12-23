@@ -205,8 +205,8 @@ function CarVfx.attach(model: Model, root: BasePart, info: any): Fx?
 	local th = {
 		main = ov.main or base.main,
 		alt = ov.alt or base.alt,
-		dust = base.dust,
-		ambient = base.ambient,
+		dust = ov.dust or base.dust,
+		ambient = ov.ambient or base.ambient,
 	}
 	local T = CarFx.TIER
 	local scale = model:GetScale()
@@ -389,7 +389,7 @@ function CarVfx.attach(model: Model, root: BasePart, info: any): Fx?
 	local nextBurst, nextBolt, waveT = 0, 0, -10
 	local fx: Fx
 	fx = {
-		hover = if tier >= T.hover then (CarFx.HOVER[tier] or 0.5) * scale else 0,
+		hover = if tier >= T.hover then (ov.hover or CarFx.HOVER[tier] or 0.5) * scale else 0,
 		setActive = function(on: boolean)
 			active = on
 			for _, x in toggles do

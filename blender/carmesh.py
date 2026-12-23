@@ -17,6 +17,7 @@ Usage :
   ~/bvenv/bin/python blender/carmesh.py --only=a,b            # quelques voitures
   ~/bvenv/bin/python blender/carmesh.py --render              # + rendus (assets/renders/carmesh)
   ~/bvenv/bin/python blender/carmesh.py --sheets              # + planches par zone
+  ... --set=ext (carmesh_models2 : 80 voitures) ou --set=special (carmesh_models3 : hypercar, pass de combat)
 """
 import json
 import math
@@ -31,9 +32,10 @@ from mathutils.bvhtree import BVHTree
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, "assets", "carmesh")
-RENDER_DIR = os.path.join(ROOT, "assets", "renders", "carmesh")
+RENDER_DIR = os.environ.get("CAR_RENDERS") or os.path.join(ROOT, "assets", "renders", "carmesh")
 LUAU_OUT = os.path.join(ROOT, "src", "shared", "Config", "CarMeshKit.luau")
 LUAU_OUT_EXT = os.path.join(ROOT, "src", "shared", "Config", "CarMeshKitExt.luau")
+LUAU_OUT_SPECIAL = os.path.join(ROOT, "src", "shared", "Config", "CarMeshKitSpecial.luau")
 ROSTER_OUT_EXT = os.path.join(ROOT, "src", "shared", "Config", "CarRosterExt.luau")
 
 # Matériaux Roblox : P SmoothPlastic, N Neon, G Glass, M Metal, F Foil, S Slate, W Wood, C Concrete,
@@ -53,6 +55,8 @@ TAIL = (255, 36, 44)
 AMBER = (255, 158, 36)
 DETAIL = os.environ.get("CAR_DETAIL", "1") != "0"  # finitions réalistes (18/12) : écrous, flancs de pneu, détails de carrosserie
 SUBD = int(os.environ.get("CAR_SUBD", "1" if DETAIL else "0"))  # caisses lissées (subdivision, arêtes vives gardées)
+# plaques : EXACT pour les deux premiers lots, MANIFOLD (même rendu, bien plus rapide) pour les voitures à part
+SOLVER = os.environ.get("CAR_SOLVER", "MANIFOLD" if "--set=special" in sys.argv else "EXACT")
 CAB_SUBD = int(os.environ.get("CAR_CAB_SUBD", "0"))  # cabines : vitrage net (la subdivision déborde les vitres sur le toit)
 GOLD = (240, 190, 70)
 WHITE = (246, 246, 250)
@@ -731,28 +735,30 @@ class Body:
 
     def patch(self, poly, plane, a0, a1, role, lift=0.012, th=0.05, mirror=False, target=None):
         """Plaque fine posée sur la caisse : intersection de la peau (décalée de lift, épaisseur th)
-        avec le prisme du polygone 2D (même convention que Car.prism)."""
+        avec le prisme du polygone 2D (même convention que Car.prism). poly peut être une liste de polygones
+        séparés (même rôle, même relief) : une seule opération pour tous."""
+        polys = poly if isinstance(poly[0][0], (tuple, list)) else [poly]
         sh = (target or self).shell(lift, th) if target is None or isinstance(target, Body) else target
         out = []
         for sx in ((1, -1) if mirror else (1,)):
-            P = [(u * (sx if plane == "xy" or plane == "xz" else 1), v) for (u, v) in poly]
             if plane == "yz" and sx < 0:
                 aa0, aa1 = -a1, -a0
             else:
                 aa0, aa1 = a0, a1
             bm = bmesh.new()
-            P = ccw(P)
-            vs0, vs1 = [], []
-            for (u, v) in P:
-                for (lst, a) in ((vs0, aa0), (vs1, aa1)):
-                    p = (a, u, v) if plane == "yz" else ((u, a, v) if plane == "xz" else (u, v, a))
-                    lst.append(bm.verts.new(p))
-            n = len(P)
-            bm.faces.new(list(reversed(vs0)))
-            bm.faces.new(vs1)
-            for i in range(n):
-                j = (i + 1) % n
-                bm.faces.new([vs0[i], vs0[j], vs1[j], vs1[i]])
+            for one in polys:
+                P = ccw([(u * (sx if plane == "xy" or plane == "xz" else 1), v) for (u, v) in one])
+                vs0, vs1 = [], []
+                for (u, v) in P:
+                    for (lst, a) in ((vs0, aa0), (vs1, aa1)):
+                        p = (a, u, v) if plane == "yz" else ((u, a, v) if plane == "xz" else (u, v, a))
+                        lst.append(bm.verts.new(p))
+                n = len(P)
+                bm.faces.new(list(reversed(vs0)))
+                bm.faces.new(vs1)
+                for i in range(n):
+                    j = (i + 1) % n
+                    bm.faces.new([vs0[i], vs0[j], vs1[j], vs1[i]])
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
             me = bpy.data.meshes.new("patch")
             bm.to_mesh(me)
@@ -766,7 +772,7 @@ class Body:
             mod = ob.modifiers.new("i", "BOOLEAN")
             mod.object = cut
             mod.operation = "INTERSECT"
-            mod.solver = "EXACT"
+            mod.solver = SOLVER
             mod.use_self = True
             mod.use_hole_tolerant = True
             dg = bpy.context.evaluated_depsgraph_get()
@@ -1056,6 +1062,7 @@ def render(car, path, samples=48, res=(900, 700), angle=-38):
     dist = size * 1.45 + 3
     a = math.radians(angle)
     target = Vector((0, 0, H * 0.34))
+    a += math.radians(float(os.environ.get("CAR_ANGLE", "0")))  # 0 : trois quarts avant ; 180 : trois quarts arrière
     cam.location = Vector((dist * math.sin(-a), -dist * math.cos(a), dist * 0.36 + H * 0.3))
     cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
     cd.lens = 50 * float(os.environ.get("CAR_ZOOM", "1"))
@@ -1246,8 +1253,11 @@ def reset_scene():
 def main():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     ext = "--set=ext" in sys.argv   # les 80 voitures ajoutées (carmesh_models2) : FBX et Luau à part
+    special = "--set=special" in sys.argv   # voitures à part (carmesh_models3) : hypercar et pass de combat
     if ext:
         import carmesh_models2 as models
+    elif special:
+        import carmesh_models3 as models
     else:
         import carmesh_models as models
     only = None
@@ -1309,10 +1319,10 @@ def main():
         for ob in car.final.values():
             ob.hide_render = True
     if not only:
-        export_luau(rows, LUAU_OUT_EXT if ext else LUAU_OUT)
+        export_luau(rows, LUAU_OUT_EXT if ext else LUAU_OUT_SPECIAL if special else LUAU_OUT)
         if ext:
             export_roster(rows, ROSTER_OUT_EXT)
-    name = os.environ.get("CAR_FBX") or (("carmesh_ext" if ext else "carmesh") if not only else "carmesh_test")
+    name = os.environ.get("CAR_FBX") or (("carmesh_ext" if ext else "carmesh_special" if special else "carmesh") if not only else "carmesh_test")
     if "--split" in sys.argv:
         # un FBX par zone (Open Cloud : 20 Mo au plus par envoi)
         for z in sorted({f[2] for f in finals}):

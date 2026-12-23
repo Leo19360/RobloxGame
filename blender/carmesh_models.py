@@ -42,7 +42,7 @@ SPORT = dict(
     head="slit", tail_light="bar", grille=True, splitter=True, intake=True, vents=False, scoop=False,
     wing=None, wing_h=0.9, wing_role="paint", mirrors=True, exhaust="twin", diffuser=True, seams=True,
     rim_style="sport", spokes=5, stripes=None, stripe_role="accent", lower=None, roof_role=None,
-    hood_lines=False, side_strake=False,
+    hood_lines=False, side_strake=False, plates=(True, True),
 )
 
 
@@ -300,11 +300,11 @@ def finish_sport(c, b, cab, P, g):
         b.patch(ellipse(0, ride + 1.02, 0.24, 0.15, 14), "xz", yb(0) - 1, yb(0.06), metal, lift=0.02, th=0.03)
     # plaques avant et arrière
     loc = surf_y(b, 0, ride + 0.4)
-    if loc:
+    if loc and P["plates"][0]:
         plate(c, 0, loc.y, ride + 0.4, True)
     zr = (ride + 0.45 + ztl - 0.5) / 2
     loc = surf_y(b, 0, zr, False)
-    if loc:
+    if loc and P["plates"][1]:
         plate(c, 0, loc.y, zr, False)
     # troisième feu stop en haut de la lunette, feux de recul
     if "tail" in c.roles:

@@ -48,6 +48,9 @@ return {
 		rainbow_gobstopper = { rainbow = true },
 		prism_phantom = { rainbow = true },
 		omnipotence_prime = { rainbow = true },
+		-- voitures à part (zone 0) : leur thème est ici ; hover = 0, elles gardent les roues au sol
+		olympe_v16 = { main = C(60, 170, 255), alt = C(255, 200, 70), dust = C(190, 215, 255), ambient = "stars", lightning = C(120, 210, 255), pillar = C(120, 200, 255), hover = 0 },
+		traineau_turbo = { main = C(130, 220, 255), alt = C(255, 90, 90), dust = C(235, 245, 255), ambient = "snow", lightning = C(170, 235, 255), pillar = C(190, 235, 255), hover = 0 },
 	} :: { [string]: any },
 
 	FX_RADIUS = 150, -- effets allumés en deçà

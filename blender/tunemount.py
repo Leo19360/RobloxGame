@@ -15,7 +15,7 @@ def kits():
     """id -> bornes, groupes animés (roues, aileron d'origine) lus dans CarMeshKit*.luau."""
     out = {}
     V = r"Vector3\.new\(([-\d.]+), ([-\d.]+), ([-\d.]+)\)"
-    for name in ("CarMeshKit.luau", "CarMeshKitExt.luau"):
+    for name in ("CarMeshKit.luau", "CarMeshKitExt.luau", "CarMeshKitSpecial.luau"):
         cur = None
         for line in open(os.path.join(CFG, name), encoding="utf-8"):
             m = re.match(r"^\t(\w+) = \{", line)

@@ -75,16 +75,17 @@ end
 local IMPORT_FIX = CFrame.Angles(0, math.pi, 0)
 
 local function meshSource(): Instance?
-	local local_ = ServerStorage:FindFirstChild("CarMeshKit")
-	local ext = ServerStorage:FindFirstChild("CarMeshKitExt") -- les 80 voitures ajoutées (import séparé)
-	if local_ and ext then
-		local both = Instance.new("Folder")
-		local_:Clone().Parent = both
-		ext:Clone().Parent = both
-		return both
+	-- un import par lot : la collection d'origine, les 80 voitures ajoutées, les voitures à part
+	local found = {}
+	for _, name in { "CarMeshKit", "CarMeshKitExt", "CarMeshKitSpecial" } do
+		table.insert(found, ServerStorage:FindFirstChild(name)) -- (rien n'est ajouté s'il manque)
 	end
-	if local_ or ext then
-		return local_ or ext
+	if #found > 0 then
+		local all = Instance.new("Folder")
+		for _, kit in found do
+			kit:Clone().Parent = all
+		end
+		return all
 	end
 	if (Art :: any).CAR_MESH_KIT and (Art :: any).CAR_MESH_KIT ~= 0 then
 		local ok, model = pcall(function()
