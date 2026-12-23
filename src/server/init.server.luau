@@ -106,7 +106,11 @@ local function sendState(player: Player)
 	})
 end
 
-PlayerDataService.Changed:Connect(function(player: Player, profile: PlayerDataService.Profile)
+PlayerDataService.Changed:Connect(function(player: Player)
+	local profile = PlayerDataService.get(player)
+	if not profile then
+		return
+	end
 	player:SetAttribute("Money", profile.money)
 	player:SetAttribute("CarCount", #profile.cars)
 	PerksService.refresh(player, profile)

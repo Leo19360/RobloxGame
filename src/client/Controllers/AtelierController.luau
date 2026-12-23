@@ -5,7 +5,6 @@
 -- Toucher une pièce la montre tout de suite ; le bouton l'achète (Remotes.Tuning, le serveur vérifie tout).
 
 local CollectionService = game:GetService("CollectionService")
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -504,7 +503,6 @@ local function release()
 	end
 	mine = false
 	ProximityPromptService.Enabled = true
-	GuiService.TouchControlsEnabled = true
 	if controls then
 		controls:Enable()
 	end
@@ -553,7 +551,6 @@ local function enter(body_: BasePart)
 	spin = tab.yaw
 	hop, hopV = 1.6, 0
 	ProximityPromptService.Enabled = false
-	GuiService.TouchControlsEnabled = false
 	if controls then
 		controls:Disable()
 	end

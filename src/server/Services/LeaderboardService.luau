@@ -204,7 +204,12 @@ function LeaderboardService.onLeave(player: Player)
 end
 
 function LeaderboardService.init()
-	PlayerDataService.Changed:Connect(updateStats)
+	PlayerDataService.Changed:Connect(function(player: Player)
+		local profile = PlayerDataService.get(player)
+		if profile then
+			updateStats(player, profile)
+		end
+	end)
 	local last: { [Player]: number } = {}
 	Remotes.Leaderboard.OnServerEvent:Connect(function(player: Player)
 		local t = os.clock()

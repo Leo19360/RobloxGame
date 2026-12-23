@@ -82,7 +82,7 @@ local profiles: { [Player]: Profile } = {}
 local canSave: { [Player]: boolean } = {}
 local saving: { [Player]: number } = {}
 local changedSignal = Instance.new("BindableEvent")
-PlayerDataService.Changed = changedSignal.Event -- (player, profile)
+PlayerDataService.Changed = changedSignal.Event -- (player) ; profil à lire avec get : un événement n'enverrait qu'une copie
 local trackSignal = Instance.new("BindableEvent")
 PlayerDataService.Tracked = trackSignal.Event -- (player, stat, amount) : progrès des quêtes
 
@@ -457,9 +457,8 @@ function PlayerDataService.isSaving(player: Player): boolean
 end
 
 function PlayerDataService.changed(player: Player)
-	local profile = profiles[player]
-	if profile then
-		changedSignal:Fire(player, profile)
+	if profiles[player] then
+		changedSignal:Fire(player)
 	end
 end
 

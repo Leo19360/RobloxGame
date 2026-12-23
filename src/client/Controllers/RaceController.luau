@@ -94,7 +94,7 @@ for i = 1, 6 do
 end
 local myReward = Ui.label({ Size = UDim2.new(1, -40, 0, 30), Position = UDim2.fromOffset(20, 60), Text = "", TextColor3 = Ui.GREEN, ZIndex = 46, Parent = podium })
 local podiumClose = Ui.button({ Name = "Close", Text = "X", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = Ui.RED, ZIndex = 47, Parent = podium }, function() end)
-podiumClose.Activated:Connect(function()
+Ui.onClose(podiumClose, function()
 	podium.Visible = false
 	Sfx.play("click")
 end)

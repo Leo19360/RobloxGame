@@ -39,6 +39,7 @@ local anyOpen = false
 function Panel.anyOpen(): boolean
 	return anyOpen
 end
+
 local function refreshOpen()
 	local now = Shop.isOpen()
 	for _, handle in all do
@@ -48,6 +49,7 @@ local function refreshOpen()
 		return
 	end
 	anyOpen = now
+	UI.setWindowOpen(now)
 	pcall(function()
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, not now)
 	end)
@@ -147,7 +149,7 @@ function Panel.create(name: string, title: string, buttonText: string, color: Co
 		Sfx.play("click")
 		handle.setOpen(not panel.Visible)
 	end)
-	close.Activated:Connect(function()
+	Ui.onClose(close, function()
 		Sfx.play("click")
 		handle.setOpen(false)
 	end)

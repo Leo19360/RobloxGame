@@ -64,7 +64,7 @@ RobuxConfig.PASSES = {
 	{ key = "money2", kind = "pass", id = 0, price = 199, name = "Argent ×2", icon = HudIcons.shop.money2, color = C(60, 200, 90), lines = { "Revenu de ta base et vente des voitures doublés" } },
 	{ key = "force2", kind = "pass", id = 0, price = 149, name = "Force ×2", icon = HudIcons.shop.force2, color = C(255, 125, 45), lines = { "Chaque traction du tir à la corde compte double" } },
 	{ key = "luck2", kind = "pass", id = 0, price = 249, name = "Chance ×2", icon = HudIcons.shop.luck2, color = C(60, 210, 150), random = true, lines = { "Chance doublée à tous tes lancers" } },
-	{ key = "auto", kind = "pass", id = 0, price = 149, name = "Lancer auto", icon = HudIcons.shop.auto, color = C(150, 90, 255), lines = { "Le crochet repart tout seul, sans cliquer" } },
+	{ key = "auto", kind = "pass", id = 0, price = 149, name = "Lancer auto", icon = HudIcons.shop.auto, color = C(150, 90, 255), lines = { "Lance tout seul, garde les meilleures voitures" } },
 } :: { Item }
 
 ------------------------------------------------------------------ produits

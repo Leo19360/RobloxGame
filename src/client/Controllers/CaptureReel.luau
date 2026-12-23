@@ -802,7 +802,7 @@ end
 ------------------------------------------------------------------ interface du plateau
 local gui = Instance.new("ScreenGui")
 gui.Name = "ReelGui"
-gui.IgnoreGuiInset = true
+gui.ScreenInsets = Enum.ScreenInsets.None -- encoches comprises (voir Cinematics)
 gui.ResetOnSpawn = false
 gui.DisplayOrder = 56
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling

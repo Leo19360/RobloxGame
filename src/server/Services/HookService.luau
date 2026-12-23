@@ -251,7 +251,10 @@ local function decideLater(player: Player, state: State, result: Result, delay: 
 	state.autoDecide = task.delay(delay, function()
 		state.autoDecide = nil
 		if state.pending == result then
-			local keep = not state.auto or RarityConfig.byId[result.rarity].index >= GameConfig.AUTO_KEEP_FROM
+			local profile = PlayerDataService.get(player)
+			local keep = not state.auto
+				or RarityConfig.byId[result.rarity].index >= GameConfig.AUTO_KEEP_FROM
+				or (profile ~= nil and GarageService.improves(profile, result.carId))
 			finish(player, state, if keep then "keep" else "sell")
 		end
 	end)

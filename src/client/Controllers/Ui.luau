@@ -89,6 +89,14 @@ function Ui.button(props: { [string]: any }, onClick: () -> ()): TextButton
 	return b
 end
 
+-- Croix d'une fenêtre : trop petite pour un pouce sur téléphone, une zone invisible plus large (derrière les autres
+-- boutons de la fenêtre) ferme aussi.
+function Ui.onClose(button: TextButton, action: () -> ())
+	button.Activated:Connect(action)
+	local area: TextButton = Ui.new("TextButton", { Name = "Area", Text = "", BackgroundTransparency = 1, AutoButtonColor = false, Selectable = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(96, 92), Parent = button })
+	area.Activated:Connect(action)
+end
+
 -- Bouton qui demande un 2e clic avant d'agir (vente). set(texte, clé, actif) à chaque rendu : si la clé change
 -- entre les deux clics (autre voiture choisie, autre somme), il faut confirmer de nouveau.
 export type Confirm = { button: TextButton, set: (text: string, key: string, enabled: boolean?) -> () }

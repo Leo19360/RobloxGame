@@ -43,7 +43,7 @@ local GameConfig = {
 	-- La distance ne dépend plus que de la Force : le crochet part dans la dernière zone ouverte.
 	LUCK_GAUGE = { TIERS = 20, MAX = 3, CURVE = 1.8 },
 	AUTO_DECIDE_AFTER = 3.5, -- secondes d'affichage de la carte en lancer automatique
-	AUTO_KEEP_FROM = 3, -- en automatique : garde à partir de cette rareté (index), vend le reste
+	AUTO_KEEP_FROM = 3, -- en automatique : garde ce qui améliore la base et à partir de cette rareté (index), vend le reste
 	AUTO_MAX_TIME = 30 * 60, -- le lancer auto s'arrête après 30 min d'affilée (le joueur doit le relancer)
 	AUTO_TOGGLE_COOLDOWN = 0.5, -- secondes minimum entre deux bascules du mode auto
 

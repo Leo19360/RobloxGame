@@ -4,6 +4,7 @@
 -- carte de la voiture (GARDER / VENDRE / RELANCER), lancer automatique, déplacements et messages.
 -- Maquette pensée pour 1280 x 720, mise à l'échelle pour les téléphones et les grands écrans.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -693,6 +694,17 @@ local function showStats()
 end
 card:GetPropertyChangedSignal("Visible"):Connect(showStats)
 
+-- Sur téléphone et tablette, le joystick et le bouton de saut de Roblox passent par-dessus les fenêtres et prennent le
+-- toucher : ils sont cachés tant qu'une fenêtre est ouverte (Panel) et pendant une scène.
+local windowOpen = false
+local function refreshTouch()
+	GuiService.TouchControlsEnabled = not (cinematic or windowOpen)
+end
+function UI.setWindowOpen(on: boolean)
+	windowOpen = on
+	refreshTouch()
+end
+
 function UI.setCinematic(on: boolean)
 	local sprint = (player:FindFirstChild("PlayerGui") :: Instance):FindFirstChild("SprintHud") -- bouton « Courir » (SprintController)
 	if sprint and sprint:IsA("ScreenGui") then
@@ -702,6 +714,7 @@ function UI.setCinematic(on: boolean)
 	travelBar.Visible = not on
 	settingsGear.Visible = not on
 	cinematic = on
+	refreshTouch()
 	showStats()
 	chips.Visible = not on
 	lastLabel.Visible = not on

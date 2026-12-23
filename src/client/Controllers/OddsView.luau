@@ -62,11 +62,11 @@ for i = 1, 7 do
 end
 Ui.label({ Position = UDim2.fromOffset(12, 266), Size = UDim2.new(1, -24, 0, 22), Text = "Pilote par pilote : menu Pilotes", Font = Ui.BODY, TextColor3 = Color3.fromRGB(190, 195, 212), ZIndex = 21, Parent = card })
 
--- Pendant un Grand Prix, la carte se décale à gauche du classement
+-- Pendant un Grand Prix, la carte se décale à gauche du classement et sous les feux de départ
 task.spawn(function()
 	local board = UI.gui:WaitForChild("GrandPrixBoard") :: GuiObject
 	local function place()
-		card.Position = UDim2.new(1, if board.Visible then -28 - board.Size.X.Offset else -16, 0.4, 0)
+		card.Position = if board.Visible then UDim2.new(1, -28 - board.Size.X.Offset, 0.5, 0) else UDim2.new(1, -16, 0.4, 0)
 	end
 	board:GetPropertyChangedSignal("Visible"):Connect(place)
 	board:GetPropertyChangedSignal("Size"):Connect(place)

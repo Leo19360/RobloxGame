@@ -196,7 +196,7 @@ RunService.Heartbeat:Connect(function()
 		Shop.setOpen(false)
 	end
 end)
-closeButton.Activated:Connect(function()
+Ui.onClose(closeButton, function()
 	Sfx.play("click")
 	Shop.setOpen(false)
 end)

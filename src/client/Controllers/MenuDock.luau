@@ -1,6 +1,6 @@
 --!strict
 -- Menus du joueur : des tuiles à coins coupés à gauche de l'écran (icône du pack Simulator au-dessus,
--- nom sur la bande sombre), rangées sur 2 colonnes sous les pastilles voitures et jetons.
+-- nom sur la bande sombre), rangées sur 2 colonnes sous les pastilles voitures et jetons (4 sur téléphone).
 -- UIController fixe le parent (attach) ; chaque contrôleur ajoute sa tuile avec MenuDock.tile.
 
 local TweenService = game:GetService("TweenService")
@@ -12,26 +12,29 @@ local MenuDock = {}
 
 local TILE = 84
 local GAP = 9
-local COLUMNS = 2
 -- Haut de la colonne (unités de l'interface à l'échelle 1) : sous les pastilles et la ligne « Dernière : … ».
 -- Plus haut sur écran tactile, pour laisser le bas gauche au pouce. En bas : la place de l'argent et de la Force.
 local TOUCH = game:GetService("UserInputService").TouchEnabled
 local TOP = if TOUCH then 128 else 205
 local BOTTOM = if TOUCH then 10 else 172
 MenuDock.TOP = TOP
+local PHONE_SIDE = 500 -- petit côté de l'écran utile, en pixels : en dessous, un téléphone
 
-local dock: Frame = Ui.new("Frame", { Name = "MenuDock", BackgroundTransparency = 1, Position = UDim2.fromOffset(12, TOP), Size = UDim2.fromOffset(COLUMNS * TILE + (COLUMNS - 1) * GAP, 0) })
-Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(TILE, TILE), CellPadding = UDim2.fromOffset(GAP, GAP), SortOrder = Enum.SortOrder.LayoutOrder, FillDirectionMaxCells = COLUMNS, Parent = dock })
+local dock: Frame = Ui.new("Frame", { Name = "MenuDock", BackgroundTransparency = 1, Position = UDim2.fromOffset(12, TOP) })
+local grid: UIGridLayout = Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(TILE, TILE), CellPadding = UDim2.fromOffset(GAP, GAP), SortOrder = Enum.SortOrder.LayoutOrder, Parent = dock })
 local fit: UIScale = Ui.new("UIScale", { Parent = dock })
 local count = 0
 MenuDock.frame = dock
 
--- La colonne rétrécit si l'écran n'est pas assez haut pour toutes les tuiles
+-- Sur téléphone, 4 colonnes : les tuiles restent au-dessus du joystick, qui occupe le bas gauche.
+-- Ailleurs, la colonne rétrécit si l'écran n'est pas assez haut pour toutes les tuiles.
 local function refit()
-	local rows = math.ceil(count / COLUMNS)
-	local height = rows * TILE + math.max(rows - 1, 0) * GAP
-	dock.Size = UDim2.fromOffset(COLUMNS * TILE + (COLUMNS - 1) * GAP, height)
 	local gui = dock.Parent
+	local columns = if TOUCH and gui and gui:IsA("ScreenGui") and math.min(gui.AbsoluteSize.X, gui.AbsoluteSize.Y) <= PHONE_SIDE then 4 else 2
+	grid.FillDirectionMaxCells = columns
+	local rows = math.ceil(count / columns)
+	local height = rows * TILE + math.max(rows - 1, 0) * GAP
+	dock.Size = UDim2.fromOffset(columns * TILE + (columns - 1) * GAP, height)
 	local global = gui and gui:FindFirstChildOfClass("UIScale")
 	local s = if global then global.Scale else 1
 	-- hauteur réelle de l'interface (sans la barre du haut de Roblox ni les encoches)

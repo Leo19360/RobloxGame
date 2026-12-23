@@ -48,7 +48,7 @@ local LEFT = Enum.TextXAlignment.Left
 local TIERS = BattlePassConfig.TIERS
 local SILVER = C(206, 212, 226) -- carrosserie des vignettes d'aileron
 local WHAT = { paint = "Peinture", wheels = "Roues", spoiler = "Aileron" }
-local HOW = "Garde ou vends des voitures, tire à la corde, cours au Grand Prix, finis tes quêtes et reviens chaque jour."
+local HOW = "Attrape des voitures, tire à la corde, cours, finis tes quêtes, reviens chaque jour."
 
 local BattlePassController = {}
 
@@ -230,8 +230,8 @@ local function info(tile: Tile?)
 		elseif s == "premium" then "ligne premium"
 		elseif s == "ready" then "à prendre"
 		else "encore " .. Ui.formatNumber(BattlePassConfig.NEED[tile.tier] - (if p then p.xp else 0)) .. " points"
-	v.title.Text = string.format("Palier %d : %s", tile.tier, name)
-	v.detail.Text = detail .. "  ·  " .. where
+	v.title.Text = string.format("Palier %d : %s  ·  %s", tile.tier, name, where)
+	v.detail.Text = detail
 end
 
 local function touch(tile: Tile)
@@ -340,7 +340,7 @@ local function build()
 
 	view = { tier = tierLabel, points = points, fill = fill, all = all, tiles = tiles, badges = badges, track = track, scroll = scroll, title = title, detail = detail, showcase = showcase }
 	prize.Activated:Connect(function()
-		scroll.CanvasPosition = Vector2.new(TIERS * PITCH, 0)
+		scroll.CanvasPosition = Vector2.new(scroll.AbsoluteCanvasSize.X, 0) -- tout au bout
 		touch(last)
 	end)
 	info(nil)
@@ -408,18 +408,27 @@ local function closeOver()
 	over.Visible = false
 end
 
--- Fait défiler les paliers jusqu'à celui du joueur
+-- Fait défiler les paliers jusqu'à celui du joueur. CanvasPosition se compte en pixels de l'écran : elle dépend de la
+-- taille de la fenêtre (petite sur téléphone), qui grandit encore pendant l'ouverture.
 local function goToTier(smooth: boolean)
 	local v = view
 	if not v then
 		return
 	end
-	local at = Vector2.new(math.max(0, (reached() - 2) * PITCH), 0)
-	if smooth then
-		TweenService:Create(v.scroll, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CanvasPosition = at }):Play()
-	else
-		v.scroll.CanvasPosition = at
+	local function at(): Vector2
+		return Vector2.new(math.max(0, (reached() - 2) / TIERS * v.scroll.AbsoluteCanvasSize.X), 0)
 	end
+	if smooth then
+		TweenService:Create(v.scroll, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CanvasPosition = at() }):Play()
+		return
+	end
+	task.spawn(function()
+		local start = os.clock()
+		while os.clock() - start < 0.3 do
+			v.scroll.CanvasPosition = at()
+			RunService.PreRender:Wait()
+		end
+	end)
 end
 over.Activated:Connect(function()
 	closeOver()

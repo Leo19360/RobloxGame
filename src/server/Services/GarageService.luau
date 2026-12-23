@@ -49,15 +49,11 @@ function GarageService.placedCount(profile: PlayerDataService.Profile): number
 	return n
 end
 
--- Ajoute une voiture au profil (capture, cadeau, admin) et décide où elle va :
--- sur la base s'il reste une place ; sinon, en placement auto, elle remplace la moins chère
--- de la base si elle rapporte plus ; sinon au garage. Renvoie l'entrée et sa destination.
-function GarageService.add(profile: PlayerDataService.Profile, uid: number, carId: string): (PlayerDataService.OwnedCar, string)
-	local entry: PlayerDataService.OwnedCar = { uid = uid, carId = carId, t = os.time() }
-	table.insert(profile.cars, entry)
+-- Où irait cette voiture : sur la base s'il reste une place ; sinon, en placement auto, à la place de la moins chère de
+-- la base si elle rapporte plus (renvoyée en second) ; sinon au garage.
+local function placeFor(profile: PlayerDataService.Profile, entry: PlayerDataService.OwnedCar): (string, PlayerDataService.OwnedCar?)
 	if GarageService.placedCount(profile) < GarageService.slots(profile) then
-		entry.b = true
-		return entry, "base"
+		return "base", nil
 	end
 	if profile.autoPlace then
 		local weakest: PlayerDataService.OwnedCar? = nil
@@ -67,12 +63,30 @@ function GarageService.add(profile: PlayerDataService.Profile, uid: number, carI
 			end
 		end
 		if weakest and rankOf(profile, weakest) < rankOf(profile, entry) then
-			weakest.b = nil
-			entry.b = true
-			return entry, "swap"
+			return "swap", weakest
 		end
 	end
-	return entry, "garage"
+	return "garage", nil
+end
+
+-- Vrai si cette voiture irait tout de suite sur la base (le lancer auto la garde alors)
+function GarageService.improves(profile: PlayerDataService.Profile, carId: string): boolean
+	local where = placeFor(profile, { uid = 0, carId = carId, t = 0 })
+	return where ~= "garage"
+end
+
+-- Ajoute une voiture au profil (capture, cadeau, admin). Renvoie l'entrée et sa destination : base, swap ou garage.
+function GarageService.add(profile: PlayerDataService.Profile, uid: number, carId: string): (PlayerDataService.OwnedCar, string)
+	local entry: PlayerDataService.OwnedCar = { uid = uid, carId = carId, t = os.time() }
+	local where, replaced = placeFor(profile, entry)
+	table.insert(profile.cars, entry)
+	if replaced then
+		replaced.b = nil
+	end
+	if where ~= "garage" then
+		entry.b = true
+	end
+	return entry, where
 end
 
 -- Donne une voiture à part (hypercar, pass de combat), une seule fois : faux si le joueur l'a déjà.

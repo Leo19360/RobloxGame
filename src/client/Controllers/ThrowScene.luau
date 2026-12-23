@@ -105,7 +105,7 @@ end
 -- Bandes noires du mode cinéma
 local bars = Instance.new("ScreenGui")
 bars.Name = "CinemaBars"
-bars.IgnoreGuiInset = true
+bars.ScreenInsets = Enum.ScreenInsets.None -- encoches comprises (voir Cinematics)
 bars.DisplayOrder = 50
 bars.ResetOnSpawn = false
 bars.Parent = player:WaitForChild("PlayerGui")

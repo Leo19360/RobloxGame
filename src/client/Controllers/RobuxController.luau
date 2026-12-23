@@ -175,11 +175,11 @@ buyButton(hyperCard, hyper, 12, 384, 476, 62)
 local vipCard = card(star, "Vip", vip.color, { Position = UDim2.fromOffset(512, 0), Size = UDim2.fromOffset(424, 460) })
 cards.vip = vipCard
 table.insert(randomCards, vipCard)
-Ui.icon(vip.icon, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(170, 170), ZIndex = 44, Parent = vipCard })
-text(vipCard, 18, 172, 388, 44, vip.name, { TextXAlignment = CENTER })
-shade(vipCard, 12, 220, 400, 156)
+Ui.icon(vip.icon, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 2), Size = UDim2.fromOffset(130, 130), ZIndex = 44, Parent = vipCard })
+text(vipCard, 18, 130, 388, 44, vip.name, { TextXAlignment = CENTER })
+shade(vipCard, 12, 178, 400, 198)
 for i, line in vip.lines do
-	text(vipCard, 24, 178 + i * 48, 376, 44, line, { TextWrapped = true, TextScaled = false, TextSize = 21 })
+	text(vipCard, 24, 120 + i * 64, 376, 58, line, { TextWrapped = true, TextScaled = false, TextSize = 26 })
 end
 chancesButton(vipCard, vip, 12, 384, 150, 62)
 buyButton(vipCard, vip, 172, 384, 240, 62)
@@ -275,17 +275,17 @@ do
 			local c = card(f, "Pack_" .. item.key, item.color, { Position = UDim2.fromOffset((i - 1) * (w + 10), 28), Size = UDim2.fromOffset(w, 198) })
 			cards[item.key] = c
 			-- l'image grandit avec le lot
-			local px = small + (86 - small) * (i - 1) / (#items - 1)
-			Ui.icon(item.icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 44), Size = UDim2.fromOffset(px, px), ZIndex = 44, Parent = c })
-			local amount = text(c, 8, 84, w - 16, 34, "", { TextXAlignment = CENTER })
-			local note = text(c, 8, 117, w - 16, 21, "", { TextXAlignment = CENTER, TextColor3 = C(240, 244, 255) })
-			buyButton(c, item, 10, 141, w - 20, 46)
+			local px = small + (76 - small) * (i - 1) / (#items - 1)
+			Ui.icon(item.icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 38), Size = UDim2.fromOffset(px, px), ZIndex = 44, Parent = c })
+			local amount = text(c, 8, 72, w - 16, 36, "", { TextXAlignment = CENTER })
+			local note = text(c, 6, 107, w - 12, 27, "", { TextXAlignment = CENTER, TextColor3 = C(240, 244, 255) })
+			buyButton(c, item, 10, 139, w - 20, 48)
 			table.insert(packs, { item = item, amount = amount, note = note })
 		end
 		return f
 	end
-	moneyRow = row("money", "ARGENT : il se gagne aussi avec tes voitures, les quêtes et le Grand Prix", C(140, 255, 160), 1, 80)
-	forceRow = row("force", "FORCE : elle se gagne aussi au tir à la corde", C(255, 190, 110), 2, 56)
+	moneyRow = row("money", "ARGENT : il se gagne aussi avec tes voitures, les quêtes et le Grand Prix", C(140, 255, 160), 1, 70)
+	forceRow = row("force", "FORCE : elle se gagne aussi au tir à la corde", C(255, 190, 110), 2, 50)
 	table.insert(randomCards, moneyRow)
 end
 
@@ -406,7 +406,7 @@ local function refresh()
 		if item.kind == "money" then
 			pack.amount.Text = "+" .. Ui.formatMoney(amount)
 			local more = amount > (item.seconds or 0) * (data.income or 0) + 1
-			pack.note.Text = (if more then "plus de " else "") .. duration((item.seconds or 0) // 60) .. " de ton revenu"
+			pack.note.Text = (if more then "+ de " else "") .. duration((item.seconds or 0) // 60) .. " de revenu"
 		else
 			pack.amount.Text = "+" .. Ui.formatNumber(amount) .. " Force"
 			pack.note.Text = duration(item.minutes or 0) .. " de tir à la corde"

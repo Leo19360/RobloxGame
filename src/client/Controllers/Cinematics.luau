@@ -98,10 +98,6 @@ local function serverNow(): number
 	return Workspace:GetServerTimeNow()
 end
 
-local function viewport(): Vector2
-	return Workspace.CurrentCamera.ViewportSize
-end
-
 local function fmtLuck(x: number): string
 	return (string.format("×%.1f", x):gsub("%.", ","))
 end
@@ -125,11 +121,16 @@ Cinematics.rankOf = rankOf
 ------------------------------------------------------------------ calques à l'écran
 local gui = Instance.new("ScreenGui")
 gui.Name = "CinematicGui"
-gui.IgnoreGuiInset = true
+gui.ScreenInsets = Enum.ScreenInsets.None -- encoches comprises : les bandes noires vont jusqu'au bord sur téléphone
 gui.ResetOnSpawn = false
 gui.DisplayOrder = 55
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+-- Taille de l'écran entier (sur téléphone, l'image de la caméra s'arrête aux encoches)
+local function viewport(): Vector2
+	return gui.AbsoluteSize
+end
 
 local function layer(name: string, z: number): Frame
 	return Ui.new("Frame", { Name = name, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = z, Parent = gui })
@@ -689,7 +690,7 @@ function Cinematics.reveal(opts: { result: any, startedAt: number, suspense: num
 			local h = viewport().Y
 			local d = h * (0.95 - 0.7 * (1 - (1 - a) ^ 2))
 			reticle.Visible = onScreen
-			reticle.Position = UDim2.fromOffset(sp.X, sp.Y)
+			reticle.Position = UDim2.fromOffset(sp.X + (viewport().X - camera.ViewportSize.X) / 2, sp.Y)
 			reticle.Size = UDim2.fromOffset(d, d)
 			reticle.Rotation = t * 40
 		end
