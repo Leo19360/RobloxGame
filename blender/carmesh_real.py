@@ -249,6 +249,10 @@ MAP = {
     # zone 8
     "feather_flyer": "panamera", "zephyr_gt": "gt3rs", "halo_runner": "rs7", "seraph_streak": "m720", "pegasus_prime": "huayra",
     "celestial_oracle": "speedtail", "heavenly_throne": "ghost", "thunder_titan": "gclass",
+    # première série (zone 0, carmesh_models4) ; Galet et Brise restent des citadines
+    "dash": "wrx", "metro": "e63", "tribe": "cayenne", "hauler": "ram", "wagon": "rsq8", "swift": "m4", "rally": "r32",
+    "thunder": "mustang", "ridge": "bronco", "viper": "amggt", "blade": "huracan", "fang": "mc20", "monarch": "ghost",
+    "aurora": "dbs", "tempest": "m720", "phantom": "jesko", "nova": "speedtail", "seraph": "huayra", "quantum": "amgone",
 }
 
 # nom de la catégorie et du modèle d'inspiration, pour les notes (jamais affiché en jeu)

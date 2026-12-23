@@ -248,4 +248,5 @@ def traineau_turbo():
     return c
 
 
-ALL = [olympe_v16, traineau_turbo]
+import carmesh_models4  # la première série (21 voitures, zone 0)
+ALL = [olympe_v16, traineau_turbo] + carmesh_models4.ALL

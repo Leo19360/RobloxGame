@@ -4,7 +4,8 @@
 --    (10 par zone, zones 1 à 8, Config/CarRosterExt.luau), en maillages Blender (blender/carmesh*.py) ; avant :
 --    modèles en pièces studs dans Shared.CarModels.<id> (blender/carkit.py + carkit_models.py).
 --    Pour ajouter une voiture : une fonction dans carkit_models.py, puis relancer carkit.py.
--- 2) L'ancienne série (ROWS ci-dessous) : retirée des tirages (zone 0), gardée pour les sauvegardes.
+-- 2) L'ancienne série (ROWS ci-dessous) : retirée des tirages (zone 0), gardée pour les sauvegardes. Refaite le
+--    23/12/2026 en maillages (blender/carmesh_models4.py, dans le kit des voitures à part) : ses cotes viennent du kit.
 -- 3) Les voitures à part (SPECIAL ci-dessous, zone 0) : hypercar de la boutique Robux et voitures du pass de combat,
 --    jamais dans un lancer ; leur revenu et leur vitesse suivent le joueur (CarStats). Modèles : carmesh_models3.py.
 -- model  : nom du maillage dans le kit (<model>_Body / <model>_Trim), aussi utilisé par la forme de secours
@@ -85,6 +86,7 @@ end
 
 local list: { Car } = {}
 local byId: { [string]: Car } = {}
+local specialKit: { [string]: any } = require(script.Parent.CarMeshKitSpecial)
 
 for _, row in ROWS do
 	local rarity = RarityConfig.byId[row[3] :: string]
@@ -105,6 +107,11 @@ for _, row in ROWS do
 		income = math.floor(rarity.income * mult * zoneMult(row[4] :: number) * 10) / 10,
 		hover = row[6] == "hover" or nil,
 	}
+	local mesh = specialKit[car.id] -- maillage du 23/12 : les vraies cotes
+	if mesh then
+		local size: Vector3 = mesh.size
+		car.length, car.width, car.height = size.Z, size.X, size.Y
+	end
 	table.insert(list, car)
 	byId[car.id] = car
 end
@@ -145,7 +152,6 @@ local SPECIAL = {
 	{ "traineau_turbo", "Traîneau Turbo", "pass", "Pass de combat" },
 }
 local SPECIAL_CARS: { [string]: any } = require(script.Parent.EconomyConfig).SPECIAL_CARS
-local specialKit: { [string]: any } = require(script.Parent.CarMeshKitSpecial)
 for _, row in SPECIAL do
 	local id = row[1]
 	local rule, kit = SPECIAL_CARS[row[3]], specialKit[id]
