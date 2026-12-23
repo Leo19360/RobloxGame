@@ -89,12 +89,38 @@ for _, egg in PilotConfig.PAID_EGGS do
 end
 product({ key = "season", kind = "season", id = 0, price = 199, name = "Pass de combat premium", lines = { "Débloque la ligne premium de la saison en cours" }, icon = HudIcons.tiles.BattlePassButton, color = C(90, 190, 255) })
 
+------------------------------------------------------------------ numéros Roblox
+-- Passes et produits créés le 23/12/2026 (univers 10787541108). Un article créé ne se supprime pas : pour le retirer,
+-- on le met hors vente sur Roblox. Clé absente ou 0 = pas encore créé.
+local IDS: { [string]: number } = {
+	vip = 2129380010, -- VIP, 349 R$
+	hyper = 2130085561, -- Olympe V16, 499 R$
+	money2 = 2132725188, -- Argent ×2, 199 R$
+	force2 = 2132503710, -- Force ×2, 149 R$
+	luck2 = 2130829219, -- Chance ×2, 249 R$
+	auto = 2130649767, -- Lancer auto, 149 R$
+	money_1 = 3750598703, -- Liasse de billets, 49 R$
+	money_2 = 3750598714, -- Pile de billets, 99 R$
+	money_3 = 3750598725, -- Sac d'argent, 249 R$
+	money_4 = 3750598735, -- Coffre d'argent, 699 R$
+	force_1 = 3750598744, -- Coup de pouce de Force, 49 R$
+	force_2 = 3750598754, -- Boost de Force, 99 R$
+	force_3 = 3750598763, -- Méga boost de Force, 249 R$
+	neon_1 = 3750598774, -- Œuf Néon ×1, 79 R$
+	neon_3 = 3750598791, -- Œuf Néon ×3, 199 R$
+	neon_10 = 3750598804, -- Œuf Néon ×10, 599 R$
+	galaxie_1 = 3750598812, -- Œuf Galaxie ×1, 149 R$
+	galaxie_3 = 3750598827, -- Œuf Galaxie ×3, 399 R$
+	galaxie_10 = 3750598842, -- Œuf Galaxie ×10, 1199 R$
+	season = 3750598858, -- Pass de combat premium, 199 R$
+}
 ------------------------------------------------------------------ accès
 RobuxConfig.byKey = {} :: { [string]: Item }
 RobuxConfig.passById = {} :: { [number]: Item }
 RobuxConfig.productById = {} :: { [number]: Item }
 for _, list in { RobuxConfig.PASSES, RobuxConfig.PRODUCTS } do
 	for _, item in list do
+		item.id = IDS[item.key] or item.id
 		assert(not RobuxConfig.byKey[item.key], "RobuxConfig : clé en double " .. item.key)
 		RobuxConfig.byKey[item.key] = item
 		if item.id ~= 0 then
