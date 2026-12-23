@@ -30,6 +30,11 @@ function DailyService.today(): number
 	return now() // RetentionConfig.DAY_SECONDS
 end
 
+-- Heure (os.time) où commence un jour ; tient compte du décalage de test
+function DailyService.startOf(day: number): number
+	return day * RetentionConfig.DAY_SECONDS - offset
+end
+
 local function moneyFor(rule: { seconds: number, min: number }, profile: any): number
 	return math.floor(math.max(rule.min, rule.seconds * incomeOf(profile)))
 end
@@ -93,7 +98,7 @@ function DailyService.snapshot(player: Player, profile: PlayerDataService.Profil
 		days = days,
 		quests = quests,
 		bonus = { ready = allClaimed and not profile.quests.bonus, claimed = profile.quests.bonus, money = moneyFor(bonus, profile), tokens = bonus.tokens },
-		resetAt = (today + 1) * RetentionConfig.DAY_SECONDS - offset, -- heure (os.time) de la prochaine remise à zéro
+		resetAt = DailyService.startOf(today + 1), -- heure (os.time) de la prochaine remise à zéro
 	}
 end
 
@@ -129,6 +134,7 @@ function DailyService.claimLogin(player: Player): boolean
 	end
 	profile.daily = { day = today, streak = streak, best = math.max(d.best, streak) }
 	pay(player, profile, money, tokens)
+	PlayerDataService.track(player, "login", 1)
 	Remotes.Notify:FireClient(player, string.format("Jour %d de connexion : %s", streak, fmt(money, tokens)), Color3.fromRGB(255, 205, 60))
 	return true
 end
@@ -145,6 +151,7 @@ function DailyService.claimQuest(player: Player, id: any): boolean
 			local def = defs[q.id]
 			local money = moneyFor(def, profile)
 			pay(player, profile, money, def.tokens)
+			PlayerDataService.track(player, "quest", 1)
 			Remotes.Notify:FireClient(player, "Quête réussie : " .. fmt(money, def.tokens), Color3.fromRGB(120, 255, 160))
 			return true
 		end

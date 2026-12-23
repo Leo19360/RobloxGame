@@ -40,8 +40,9 @@ local MAX_RECEIPTS = 100 -- derniers achats en Robux gardés (un reçu rejoué p
 
 -- b : posée sur la base, l : verrouillée (invendable) ; réglages de l'atelier (TuningConfig) : e moteur, c peinture, w roues, s aileron
 export type OwnedCar = { uid: number, carId: string, t: number, b: boolean?, l: boolean?, e: number?, c: string?, w: string?, s: string? }
--- Pass de combat : saison en cours, points, palier payant débloqué, récompenses prises (numéro du palier en texte)
-export type Season = { id: number, xp: number, premium: boolean, free: { [string]: boolean }, paid: { [string]: boolean } }
+-- Pass de combat : saison en cours, points, ligne premium active, saisons premium payées d'avance, récompenses prises
+-- (numéro du palier en texte)
+export type Season = { id: number, xp: number, premium: boolean, credit: number, free: { [string]: boolean }, paid: { [string]: boolean } }
 export type Quest = { id: string, stat: string, goal: number, progress: number, claimed: boolean }
 
 export type Profile = {
@@ -125,7 +126,7 @@ local function defaultProfile(): Profile
 		looks = {},
 		superLuck = 0,
 		vipDay = 0,
-		season = { id = 0, xp = 0, premium = false, free = {}, paid = {} },
+		season = { id = 0, xp = 0, premium = false, credit = 0, free = {}, paid = {} },
 		receipts = {},
 	}
 end
@@ -286,6 +287,7 @@ local function reconcile(data: any): Profile
 	local season = data.season
 	season.id = math.floor(num(season.id, 0, 0, 1e5))
 	season.xp = math.floor(num(season.xp, 0, 0, 1e9))
+	season.credit = math.floor(num(season.credit, 0, 0, 100))
 	for _, side in { "free", "paid" } do
 		local taken = {}
 		for level, on in season[side] do
@@ -461,7 +463,7 @@ function PlayerDataService.changed(player: Player)
 	end
 end
 
--- Progrès d'une statistique du jour (quêtes) : capture, sell, rare, reroll, train, race, podium, earn
+-- Progrès du joueur (quêtes et pass de combat) : capture, sell, rare, reroll, train, race, podium, tune, quest, login, earn
 function PlayerDataService.track(player: Player, stat: string, amount: number?)
 	if profiles[player] then
 		trackSignal:Fire(player, stat, amount or 1)
@@ -469,7 +471,8 @@ function PlayerDataService.track(player: Player, stat: string, amount: number?)
 end
 
 -- Remise à zéro (panneau admin) : profil neuf à la place de l'ancien, sauvegardé normalement ensuite. Ce qui a été
--- acheté en Robux reste : reçus, pilotes des œufs spéciaux, voitures à part, lancers super chanceux, pass premium.
+-- acheté en Robux reste : reçus, pilotes des œufs spéciaux, voitures à part, lancers super chanceux, pass premium et ce
+-- qu'il a donné.
 function PlayerDataService.reset(player: Player): Profile?
 	local profile = profiles[player] :: any
 	if not profile then
@@ -479,7 +482,8 @@ function PlayerDataService.reset(player: Player): Profile?
 	fresh.serial = profile.serial
 	fresh.receipts = profile.receipts
 	fresh.superLuck, fresh.vipDay = profile.superLuck, profile.vipDay
-	fresh.season.id, fresh.season.premium = profile.season.id, profile.season.premium
+	fresh.looks = profile.looks
+	fresh.season.id, fresh.season.premium, fresh.season.credit = profile.season.id, profile.season.premium, profile.season.credit
 	for id, n in profile.pilots do
 		local pilot = PilotConfig.byId[id]
 		if pilot and PilotConfig.eggById[pilot.egg].paid then

@@ -75,6 +75,25 @@ function GarageService.add(profile: PlayerDataService.Profile, uid: number, carI
 	return entry, "garage"
 end
 
+-- Donne une voiture à part (hypercar, pass de combat), une seule fois : faux si le joueur l'a déjà.
+-- arrival : avec l'effet d'arrivée sur la base
+function GarageService.giveSpecial(player: Player, profile: PlayerDataService.Profile, carId: string, arrival: boolean): boolean
+	for _, owned in profile.cars do
+		if owned.carId == carId then
+			return false
+		end
+	end
+	profile.serial += 1
+	local _, where = GarageService.add(profile, profile.serial, carId)
+	PlayerDataService.changed(player)
+	if arrival and where ~= "garage" then
+		BaseService.playArrival(player, carId)
+	else
+		BaseService.refresh(player)
+	end
+	return true
+end
+
 local function find(profile: PlayerDataService.Profile, uid: any): (PlayerDataService.OwnedCar?, number?)
 	if type(uid) ~= "number" then
 		return nil, nil

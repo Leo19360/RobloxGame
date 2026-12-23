@@ -390,8 +390,8 @@ local function refresh()
 	local passes = data.passes or {}
 	for key, entry in entries do
 		local item = entry.item
-		if item.kind == "pass" and passes[key] then
-			entry.set("ACTIVÉ", GREY)
+		if (item.kind == "pass" and passes[key]) or (item.kind == "season" and data.pass and data.pass.premium) then
+			entry.set(entry.prefix .. "ACTIVÉ", GREY)
 		elseif not RobuxConfig.sellable(item) then
 			entry.set(entry.prefix .. "BIENTÔT", GREY)
 		else
@@ -451,11 +451,17 @@ local function loadPrices()
 	end
 end
 
+-- Bouton d'achat posé dans une autre fenêtre (pass de combat) : sync met à jour son prix et son état
+RobuxController.buyButton = buyButton
+function RobuxController.sync()
+	loadPrices()
+	refresh()
+end
+
 handle.onOpen = function()
 	over.Visible = false
-	loadPrices()
 	show(current)
-	refresh()
+	RobuxController.sync()
 	task.spawn(drawEggs)
 end
 local function live()

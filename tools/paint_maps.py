@@ -89,4 +89,63 @@ tone = (who * 7919 % 97) / 97
 e = np.clip((d2 - d1) / 9, 0, 1)
 img = ramp(np.clip(.55 * tone + .45 * noise(1.3, 4), 0, 1), [(0, (70, 160, 235)), (.5, (130, 205, 250)), (1, (215, 242, 255))])
 save("givre", img * e[..., None] + (1 - e[..., None]))
+# --- Pass de combat, saison 1 « Grand Froid » (tirages après les autres : les images du dessus ne changent pas)
+
+# Sucre d'orge : bandes rouges et blanches en biais, un liseré, brillance douce
+s = ((X + Y) % 128) / 128
+edge = lambda a, b: np.clip((s - a) * 40, 0, 1) * np.clip((b - s) * 40, 0, 1)
+red = np.maximum(edge(.02, .46), edge(.68, .77))[..., None]
+shine = (.90 + .10 * np.sin(np.pi * ((s * 2) % 1)))[..., None]
+save("sucre", (np.array([.97, .97, .98]) * (1 - red) + np.array([.84, .07, .14]) * red) * shine)
+
+# Pull de Noël : mailles en V, frises, losanges et flocons
+G = 16
+grid = np.zeros((32, 32), int)  # 0 rouge, 1 blanc, 2 vert
+flake = ["....#.#....", "..#..#..#..", "...#.#.#...", ".#..###..#.", "#.#.###.#.#", ".#########.", "#.#.###.#.#", ".#..###..#.", "...#.#.#...", "..#..#..#..", "....#.#...."]
+for y in range(11):
+    for x in range(11):
+        for off in (2, 18):
+            if flake[y][x] == "#":
+                grid[2 + y, (off + x) % 32] = 1
+grid[0, ::2] = 1
+grid[14, ::2] = 1
+grid[15] = 2
+grid[16, 1::2] = 1
+for x in range(32):
+    z = abs(x % 8 - 4)
+    grid[18 + z, x] = 1
+    grid[20 + z, x] = 2
+grid[26, ::2] = 1
+grid[27] = 2
+grid[28, 1::2] = 1
+for x in range(0, 32, 4):
+    grid[30, x] = 1
+pal = np.array([[.76, .09, .13], [.96, .95, .92], [.08, .42, .24]])
+cx, cy = (X % G) / G, (Y % G) / G
+stitch = np.abs(((cy + np.abs(cx - .5) * .9) % 1) - .5) * 2  # creux entre les mailles
+knit = .62 + .38 * np.clip(1.25 - stitch ** 3, 0, 1)
+knit = knit * np.where(np.abs(cx - .5) < .06, .78, 1)
+save("pull", pal[grid[Y // G, X // G]] * knit[..., None])
+
+# Nuit polaire : ciel bleu nuit, voiles d'aurore, étoiles
+base = ramp(noise(1.8, 1), [(0, (6, 10, 34)), (.6, (12, 26, 70)), (1, (26, 50, 112))])
+wave = noise(1.5, 2, 24)
+for y0, amp, col, k in ((150, 46, (40, 255, 170), 1), (330, 38, (90, 120, 255), 2), (440, 30, (200, 80, 235), 1)):
+    line = y0 + amp * np.sin(2 * np.pi * k * X / N + k) + .4 * amp * np.sin(4 * np.pi * X / N)
+    dy = (Y - line + N / 2) % N - N / 2
+    veil = np.where(dy < 0, np.exp(dy / 62), np.exp(-dy / 9)) * (.45 + .75 * wave)
+    base = base + veil[..., None] * np.array(col) / 255 * .85
+for k in range(170):
+    px, py, r = rng.random() * N, rng.random() * N, .6 + 1.4 * rng.random() ** 4
+    dx, dy = (X - px + N / 2) % N - N / 2, (Y - py + N / 2) % N - N / 2
+    base = base + np.exp(-(dx ** 2 + dy ** 2) / (2 * r * r))[..., None] * (.5 + .5 * rng.random())
+save("nuitpolaire", base)
+
+# Feu froid : la lave, en flammes de glace
+d1, d2, who = cells(30)
+w = (noise(1.6, 3) - .5) * 20
+e = np.clip((d2 - d1 + w) / 30, 0, 1)
+crust = .05 + .07 * noise(1.2, 6)
+img = ramp(e, [(0, (244, 255, 255)), (.14, (130, 240, 255)), (.36, (20, 130, 250)), (.64, (12, 30, 100)), (1, (0, 0, 0))])
+save("feufroid", img + np.dstack([crust * .8, crust * 1.1, crust * 2]) * np.clip(e * 1.6, 0, 1)[..., None])
 print("ok")

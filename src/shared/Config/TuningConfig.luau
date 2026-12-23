@@ -23,7 +23,8 @@ export type Item = {
 	finish: Finish?, -- peinture
 	image: string?, -- motif de la peinture (pastille du menu)
 	cycle: { Color3 }?, -- peinture animée : ces couleurs s'enchaînent en boucle
-	parts: { [string]: Finish | boolean }?, -- pièces du kit (W_<id>_<pièce>, S_<id>_<pièce>) ; true = peinture de la voiture
+	parts: { [string]: Finish | boolean }?, -- pièces du kit (W_<mesh>_<pièce>, S_<mesh>_<pièce>) ; true = peinture de la voiture
+	mesh: string?, -- pièces reprises d'un autre article, avec d'autres couleurs (sans mesh : son propre id)
 	post: number?, -- aileron posé sur les montants de l'aileron d'origine : hauteur du contact (repère du kit)
 	noLeg: boolean?, -- sur ces montants, son propre pied est inutile
 	moves: { [string]: Move }?,
@@ -88,6 +89,16 @@ pattern("epic", "lave", "Lave", "CarLave", 94220316537961)
 pattern("epic", "galaxie", "Galaxie", "CarGalaxie", 138779372827678)
 color("epic", "arcenciel", "Arc-en-ciel", C(255, 70, 110), nil, { cycle = { C(255, 60, 70), C(255, 170, 30), C(255, 236, 50), C(70, 225, 90), C(50, 170, 255), C(150, 80, 255), C(255, 80, 200) } })
 pattern("pass", "givre", "Givre", "CarGivre", 98556527982964)
+pattern("pass", "pull", "Pull de Noël", "CarPull", 97963222734008)
+pattern("pass", "sucre", "Sucre d'orge", "CarSucre", 104004695301946)
+pattern("pass", "feufroid", "Feu froid", "CarFeuFroid", 123339653169917)
+pattern("pass", "nuitpolaire", "Nuit polaire", "CarNuit", 94793542493039)
+color("pass", "rubis", "Rubis", C(214, 14, 58), M.Metal)
+color("pass", "emeraude", "Émeraude", C(8, 158, 88), M.Metal)
+color("pass", "saphir", "Saphir", C(22, 66, 226), M.Metal)
+color("pass", "platine", "Platine", C(204, 224, 244), M.Metal)
+color("pass", "neonrose", "Néon rose", C(255, 70, 190), M.Neon)
+color("pass", "neonvert", "Néon vert", C(90, 255, 110), M.Neon)
 color("pass", "aurore", "Aurore", C(60, 230, 180), nil, { cycle = { C(40, 235, 170), C(40, 190, 255), C(120, 90, 255), C(230, 90, 220), C(120, 90, 255), C(40, 190, 255) } })
 
 ------------------------------------------------------------------ roues (rayon 1, blender/tunekit.py)
@@ -107,10 +118,18 @@ local wheels: { Item } = {
 	{ id = "halo", name = "Halo néon", kind = "wheels", range = "rare", parts = { Tyre = TYRE, Rim = DARK, Glow = CYAN } },
 	{ id = "royale", name = "Royale", kind = "wheels", range = "epic", parts = { Tyre = TYRE, Rim = GOLD, Cap = { color = C(214, 20, 60), material = M.Metal } } },
 	{ id = "flocon", name = "Flocon", kind = "wheels", range = "pass", parts = { Tyre = TYRE, Rim = WHITE, Trim = { color = C(28, 60, 140) }, Glow = ICE } },
+	{ id = "halorose", mesh = "halo", name = "Halo rose", kind = "wheels", range = "pass", parts = { Tyre = TYRE, Rim = WHITE, Glow = { color = C(255, 70, 180), material = M.Neon } } },
+	{ id = "turbineglace", mesh = "turbine", name = "Turbine glacée", kind = "wheels", range = "pass", parts = { Tyre = TYRE, Rim = { color = C(208, 234, 255), material = M.Metal }, Trim = { color = C(50, 140, 255) }, Cap = WHITE } },
+	{ id = "flocondor", mesh = "flocon", name = "Flocon d'or", kind = "wheels", range = "pass", parts = { Tyre = TYRE, Rim = GOLD, Trim = { color = C(120, 18, 40) }, Glow = { color = C(255, 214, 90), material = M.Neon } } },
 }
 
 ------------------------------------------------------------------ ailerons (origine sur la carrosserie)
 local BACK = V(-1, 0, 0) -- même axe que l'aileron d'origine des voitures
+local WINGS = { -- les deux ailes du dragon battent
+	tune1 = { parts = { "MainL", "SideL" }, kind = "flap", pivot = V(-0.55, 0.05, -0.15), axis = V(0, 0, 1), amp = 6, speed = 1.7, dir = 1 },
+	tune2 = { parts = { "MainR", "SideR" }, kind = "flap", pivot = V(0.55, 0.05, -0.15), axis = V(0, 0, 1), amp = 6, speed = 1.7, dir = -1 },
+}
+local GLACE: Finish, DEEP = { color = C(150, 218, 255), material = M.Glass }, { color = C(28, 60, 140) }
 local spoiler: { Item } = {
 	{ id = "lame", name = "Lame", kind = "spoiler", range = "basic", post = 0.1, noLeg = true, parts = { Main = true, Leg = DARK, Glow = { color = C(255, 40, 46), material = M.Neon } } },
 	{
@@ -131,13 +150,10 @@ local spoiler: { Item } = {
 	},
 	{
 		id = "dragon", name = "Dragon", kind = "spoiler", range = "epic", post = 0.12,
-		parts = { MainL = true, MainR = true, SideL = BLACK, SideR = BLACK, Leg = BLACK },
-		moves = {
-			tune1 = { parts = { "MainL", "SideL" }, kind = "flap", pivot = V(-0.55, 0.05, -0.15), axis = V(0, 0, 1), amp = 6, speed = 1.7, dir = 1 },
-			tune2 = { parts = { "MainR", "SideR" }, kind = "flap", pivot = V(0.55, 0.05, -0.15), axis = V(0, 0, 1), amp = 6, speed = 1.7, dir = -1 },
-		},
+		parts = { MainL = true, MainR = true, SideL = BLACK, SideR = BLACK, Leg = BLACK }, moves = WINGS,
 	},
-	{ id = "glacier", name = "Glaçons", kind = "spoiler", range = "pass", post = -0.1, parts = { Main = { color = C(150, 218, 255), material = M.Glass }, Side = { color = C(236, 248, 255) }, Leg = { color = C(28, 60, 140) } } },
+	{ id = "glacier", name = "Glaçons", kind = "spoiler", range = "pass", post = -0.1, parts = { Main = GLACE, Side = { color = C(236, 248, 255) }, Leg = DEEP } },
+	{ id = "dragonglace", mesh = "dragon", name = "Dragon de glace", kind = "spoiler", range = "pass", post = 0.12, parts = { MainL = GLACE, MainR = GLACE, SideL = DEEP, SideR = DEEP, Leg = DEEP }, moves = WINGS },
 }
 
 Tuning.list = { paint = paint, wheels = wheels, spoiler = spoiler } :: { [string]: { Item } }

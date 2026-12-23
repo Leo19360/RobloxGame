@@ -29,6 +29,7 @@ local GarageService = require(script.Parent.GarageService)
 local GachaService = require(script.Parent.GachaService)
 local TrainingService = require(script.Parent.TrainingService)
 local DailyService = require(script.Parent.DailyService)
+local BattlePassService = require(script.Parent.BattlePassService)
 
 local RobuxService = {}
 
@@ -64,6 +65,8 @@ local function deliver(player: Player, profile: Profile, item: Item)
 		TrainingService.give(player, profile, amount)
 	elseif item.kind == "egg" then
 		GachaService.openPaid(player, profile, item.egg :: string, item.count or 1)
+	elseif item.kind == "season" then
+		BattlePassService.unlock(player, profile)
 	else
 		error("[Robux] article sans livraison : " .. item.key)
 	end
@@ -123,22 +126,6 @@ local function vipDaily(player: Player)
 	notify(player, string.format("VIP : tes %d lancers super chanceux du jour sont là !", n), GOLD)
 end
 
-local function giveHypercar(player: Player, profile: Profile, arrival: boolean)
-	for _, owned in profile.cars do
-		if owned.carId == RobuxConfig.HYPERCAR then
-			return
-		end
-	end
-	profile.serial += 1
-	local _, where = GarageService.add(profile, profile.serial, RobuxConfig.HYPERCAR)
-	PlayerDataService.changed(player)
-	if arrival and where ~= "garage" then
-		BaseService.playArrival(player, RobuxConfig.HYPERCAR)
-	else
-		BaseService.refresh(player)
-	end
-end
-
 local function setPass(player: Player, item: Item, bought: boolean)
 	local profile = PlayerDataService.get(player)
 	if not profile then
@@ -146,7 +133,7 @@ local function setPass(player: Player, item: Item, bought: boolean)
 	end
 	PerksService.set(player, item.key, true)
 	if item.key == "hyper" then
-		giveHypercar(player, profile, bought)
+		GarageService.giveSpecial(player, profile, RobuxConfig.HYPERCAR, bought)
 	elseif item.key == "vip" then
 		vipDaily(player)
 	end
@@ -217,6 +204,10 @@ local function buy(player: Player, item: Item)
 	end
 	if item.kind == "pass" and PerksService.has(player, item.key) then
 		notify(player, "Tu as déjà " .. item.name .. ", pour toujours.", GOLD)
+		return
+	end
+	if item.kind == "season" and BattlePassService.hasPremium(profile) then
+		notify(player, "La ligne premium est déjà active pour cette saison.", GOLD)
 		return
 	end
 	if item.id == 0 then

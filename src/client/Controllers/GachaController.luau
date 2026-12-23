@@ -7,6 +7,7 @@
 --    coquille s'envolent et le pilote bondit devant des rayons de la couleur de sa rareté, avec son nom,
 --    sa rareté, sa chance et son bonus. Œufs achetés par lot en Robux ({ egg, many }) : l'ouverture montre le meilleur
 --    pilote, puis une grille montre tous les autres. Un œuf payé n'est jamais coupé par le suivant : ils font la queue.
+--    Pilote gagné dans le pass de combat (egg = « pass ») : pas d'œuf, il bondit tout de suite.
 -- Le menu « Pilotes » est dans PilotsController.
 
 local CollectionService = game:GetService("CollectionService")
@@ -145,6 +146,7 @@ local function close()
 	overlay.Visible = false
 	grid.Visible = false
 	view:ClearAllChildren()
+	view.ImageTransparency = 0
 	paid = false
 	playNext()
 end
@@ -183,7 +185,8 @@ local function hatch(result: any)
 	glow.BackgroundColor3 = egg.color
 
 	-- 1) l'œuf tremble trois fois, de plus en plus fort, et se fissure à chaque coup
-	local eggModel = PilotFactory.egg(egg.id)
+	local gift = egg.id == "pass"
+	local eggModel = if gift then Instance.new("Model") else PilotFactory.egg(egg.id)
 	local model = PilotFactory.build(pilot.id, true)
 	local top = PilotFactory.height(pilot.id, true)
 	frame(view, eggModel, 2.5, 8.6)
@@ -195,7 +198,7 @@ local function hatch(result: any)
 		ContentProvider:PreloadAsync({ model })
 		ready = true
 	end)
-	local eggRig = PilotAnim.rig(eggModel, "egg_" .. egg.id)
+	local eggRig = if gift then nil else PilotAnim.rig(eggModel, "egg_" .. egg.id)
 	view.Size = UDim2.fromOffset(0, 0)
 	TweenService:Create(view, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = VIEW_SIZE }):Play()
 	-- joue l'œuf pendant len secondes ; tilt(a) : inclinaison, a de 0 à 1
@@ -206,15 +209,23 @@ local function hatch(result: any)
 				return false
 			end
 			local a = (os.clock() - t0) / len
-			PilotAnim.apply(eggRig, CFrame.Angles(0, 0, if tilt then tilt(a) else 0), os.clock(), nil, CFrame.identity)
+			if eggRig then
+				PilotAnim.apply(eggRig, CFrame.Angles(0, 0, if tilt then tilt(a) else 0), os.clock(), nil, CFrame.identity)
+			end
 			RunService.RenderStepped:Wait()
 		end
 		return playing == token
 	end
+	-- sans œuf devant lui, le pilote qui se charge se verrait : l'image reste presque transparente jusqu'à son entrée
+	view.ImageTransparency = if gift then 0.99 else 0
+	if gift then
+		Sfx.play("boost_whoosh")
+		TweenService:Create(glow, TweenInfo.new(0.45), { BackgroundTransparency = 0.3 }):Play()
+	end
 	if not eggFor(0.45) then
 		return
 	end
-	for shake = 1, 3 do
+	for shake = 1, if gift then 0 else 3 do
 		Sfx.play("pull", 0.9 + shake * 0.15)
 		for _, d in eggModel:GetChildren() do
 			if d:IsA("BasePart") and d.Name == "Crack" .. shake then
@@ -260,6 +271,7 @@ local function hatch(result: any)
 			d.Transparency = 1
 		end
 	end
+	view.ImageTransparency = 0
 	local camera = frame(view, model, top * 0.51, top * 1.8)
 	local rig = PilotAnim.rig(model, pilot.id)
 	glow.BackgroundColor3 = rarity.color
@@ -280,7 +292,7 @@ local function hatch(result: any)
 			local t = now - t0
 			rays.Rotation = t * (14 + index * 3)
 			-- la coquille s'ouvre : le haut part en arrière, le reste retombe
-			if eggModel.Parent then
+			if eggRig and eggModel.Parent then
 				if t > 0.9 then
 					eggModel:Destroy()
 				else
@@ -310,7 +322,7 @@ local function hatch(result: any)
 	rarityLabel.Text = Format.upper(rarity.name)
 	rarityLabel.TextColor3 = rarity.color
 	nameLabel.Text = pilot.name
-	infoLabel.Text = string.format("%s · %s · chance %s", egg.name, bonusText(pilot), chanceText(pilot))
+	infoLabel.Text = egg.name .. " · " .. bonusText(pilot) .. (if gift then "" else " · chance " .. chanceText(pilot))
 	if result.isNew then
 		newLabel.Text = "NOUVEAU PILOTE !"
 		newLabel.TextColor3 = C(120, 255, 140)
@@ -429,5 +441,10 @@ Remotes.Gacha.OnClientEvent:Connect(function(result)
 		playNext()
 	end
 end)
+
+-- Une ouverture est à l'écran
+function GachaController.isOpen(): boolean
+	return overlay.Visible
+end
 
 return GachaController

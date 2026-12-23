@@ -36,6 +36,7 @@ local GachaService = require(Services.GachaService)
 local BaseUpgradeService = require(Services.BaseUpgradeService)
 local TuningService = require(Services.TuningService)
 local RobuxService = require(Services.RobuxService)
+local BattlePassService = require(Services.BattlePassService)
 
 CarService.loadKit()
 CarService.loadMeshKit()
@@ -62,6 +63,7 @@ GarageService.init()
 GachaService.init(WorldBuilder.bases)
 BaseUpgradeService.init()
 TuningService.init()
+BattlePassService.init()
 RobuxService.init()
 
 ------------------------------------------------------------------ état envoyé au client
@@ -99,6 +101,7 @@ local function sendState(player: Player)
 		crew = profile.crew,
 		looks = profile.looks,
 		superLuck = profile.superLuck,
+		pass = BattlePassService.snapshot(profile),
 		luck = HookService.luckFor(player), -- chance du joueur, jauge de lancer au plus bas
 	})
 end
@@ -215,6 +218,7 @@ local function onPlayerAdded(player: Player)
 	player:SetAttribute("Loaded", true)
 	BaseUpgradeService.apply(player) -- circuit du bon niveau, puis les voitures
 	GachaService.showCrew(player)
+	BattlePassService.onLoaded(player)
 	sendState(player)
 	RobuxService.onLoaded(player)
 end
@@ -276,6 +280,7 @@ if RunService:IsStudio() then
 			profile.crew = grant.crew
 		end
 		profile.superLuck += grant.superLuck or 0
+		profile.season.xp += grant.passXp or 0
 		for pass, on in grant.passes or {} do
 			PerksService.set(player, pass, on)
 		end

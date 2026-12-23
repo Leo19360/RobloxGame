@@ -28,10 +28,11 @@ local UI = require(script.Parent.UIController)
 local Panel = require(script.Parent.Panel)
 local State = require(script.Parent.State)
 local Sfx = require(script.Parent.Sfx)
+local TuneView = require(script.Parent.TuneView)
 
 local player = Players.LocalPlayer
 local C = Color3.fromRGB
-local TEAL, GREY, DARK, LINE = C(20, 178, 200), C(110, 114, 134), C(30, 32, 44), C(12, 12, 18)
+local TEAL, GREY, DARK = C(20, 178, 200), C(110, 114, 134), C(30, 32, 44)
 
 local AtelierController = {}
 
@@ -264,47 +265,6 @@ local render: () -> ()
 local tiles: { [string]: { frame: TextButton, stroke: UIStroke, check: GuiObject, lock: GuiObject? } } = {}
 local builtFor = ""
 
--- Petite scène d'une pièce du kit
-local function thumb(parent: GuiObject, item: TuningConfig.Item, paint: Color3)
-	local view: ViewportFrame = Ui.new("ViewportFrame", { Position = UDim2.fromOffset(4, 3), Size = UDim2.new(1, -8, 1, -28), BackgroundTransparency = 1, Ambient = C(170, 170, 185), LightColor = C(255, 248, 235), LightDirection = Vector3.new(0.7, -1, -0.5), ZIndex = 44, Parent = parent })
-	local model = Instance.new("Model")
-	local prefix = if item.kind == "wheels" then "W_" else "S_"
-	for name, finish in item.parts :: any do
-		local p = CarTuning.piece(model, prefix .. item.id .. "_" .. name, CFrame.identity, Vector3.one)
-		if p then
-			p.Color = if finish == true then paint else finish.color
-			p.Material = if finish == true then Enum.Material.SmoothPlastic else (finish.material or Enum.Material.SmoothPlastic)
-		end
-	end
-	model.Parent = view
-	local camera: Camera = Ui.new("Camera", { FieldOfView = 30, Parent = view })
-	camera.CFrame = if item.kind == "wheels" then CFrame.lookAt(Vector3.new(-4, 0.9, -1.9), Vector3.new(-0.1, 0, 0)) else CFrame.lookAt(Vector3.new(-5.2, 5.2, 11.5), Vector3.new(0, 0.75, 0))
-	view.CurrentCamera = camera
-end
-
-local function swatch(parent: GuiObject, item: TuningConfig.Item)
-	local finish = item.finish :: TuningConfig.Finish
-	local s: ImageLabel = Ui.new("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(62, 62), BackgroundColor3 = if item.image or item.cycle then C(255, 255, 255) else finish.color, Image = item.image or "", ImageColor3 = finish.color, BorderSizePixel = 0, ZIndex = 44, Parent = parent }, { Ui.corner(31), Ui.stroke(LINE, 3) })
-	if item.cycle then
-		local keys = {}
-		for i, c in item.cycle do
-			table.insert(keys, ColorSequenceKeypoint.new((i - 1) / (#item.cycle - 1), c))
-		end
-		Ui.new("UIGradient", { Rotation = 60, Color = ColorSequence.new(keys), Parent = s })
-	elseif not item.image then -- vernis : reflet clair en haut ; métal : bandes de reflets
-		local metal = finish.material == Enum.Material.Metal
-		local lit = C(255, 255, 255)
-		s.BackgroundColor3 = lit
-		Ui.new("UIGradient", {
-			Rotation = 65,
-			Color = if metal
-				then ColorSequence.new({ ColorSequenceKeypoint.new(0, finish.color:Lerp(lit, 0.75)), ColorSequenceKeypoint.new(0.35, finish.color), ColorSequenceKeypoint.new(0.55, finish.color:Lerp(lit, 0.6)), ColorSequenceKeypoint.new(1, finish.color:Lerp(C(0, 0, 0), 0.45)) })
-				else ColorSequence.new(finish.color:Lerp(lit, if finish.material == Enum.Material.Plastic then 0.08 else 0.35), finish.color:Lerp(C(0, 0, 0), 0.12)),
-			Parent = s,
-		})
-	end
-end
-
 local function buildTiles(owned: any)
 	local info = CarConfig.byId[owned.carId]
 	local paint = TuningConfig.byId.paint[owned.c or ""]
@@ -340,9 +300,9 @@ local function buildTiles(owned: any)
 	for i, item in TuningConfig.list[tab.id] do
 		local frame = add(item.id, item.name, i, TuningConfig.RANGES[item.range].color)
 		if tab.id == "paint" then
-			swatch(frame, item)
+			TuneView.swatch(frame, item, 8, 62)
 		else
-			thumb(frame, item, color)
+			TuneView.thumb(frame, item, color, UDim2.fromOffset(4, 3), UDim2.new(1, -8, 1, -28))
 		end
 		if item.range == "pass" then
 			tiles[item.id].lock = Ui.icon(HudIcons.lock, { Name = "Lock", Position = UDim2.fromOffset(-2, -2), Size = UDim2.fromOffset(32, 32), ZIndex = 46, Parent = frame })

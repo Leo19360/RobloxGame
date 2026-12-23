@@ -9,7 +9,8 @@
 --                    Gacha ("open", eggId), Pilots ("equip" | "unequip", pilotId),
 --                    Tuning ("paint" | "wheels" | "spoiler" | "engine", uid, id : réglage d'une voiture à l'atelier ; même réponse quand c'est posé),
 --                    Robux ("buy", clé de RobuxConfig ; réponses serveur "open", clé | "granted", { key, amount? }),
---                    BattlePass ("claim", palier, "free" | "paid" | "all" ; réponse serveur "claimed", { ... })
+--                    BattlePass ("claim", palier, "free" | "paid" | "all" ; le serveur envoie "claimed", { ... }, "tier", palier
+--                    ou "season", numéro)
 -- Serveur -> client : State (profil), Race (Grand Prix : announce / start / results / clear), Hook (étapes du crochet du joueur), Rebirth (renaissance faite), Leaderboard (classements), Gacha (œuf ouvert : { egg, pilot, count }), HookFx (effets du crochet
 --                     de tous les joueurs), Notify (messages)
 

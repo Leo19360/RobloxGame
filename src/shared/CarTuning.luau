@@ -135,7 +135,7 @@ local function putWheels(model: Model, info: any, item: Tuning.Item)
 			cf *= CFrame.Angles(0, math.pi, 0) -- la face de la roue regarde dehors
 		end
 		for name, f in item.parts :: any do
-			local p = piece(model, "W_" .. item.id .. "_" .. name, cf, Vector3.new(t.w / WHEEL_W, a.r, a.r), group)
+			local p = piece(model, "W_" .. (item.mesh or item.id) .. "_" .. name, cf, Vector3.new(t.w / WHEEL_W, a.r, a.r), group)
 			if p then
 				coat(p, f, 1)
 			end
@@ -162,7 +162,7 @@ local function putSpoiler(model: Model, carId: string, info: any, item: Tuning.I
 		if name == "Leg" and onPosts and item.noLeg then
 			continue
 		end
-		local p = piece(model, "S_" .. item.id .. "_" .. name, cf, Vector3.one * scale, groups[name])
+		local p = piece(model, "S_" .. (item.mesh or item.id) .. "_" .. name, cf, Vector3.one * scale, groups[name])
 		if p and f == true then
 			paint(p)
 		elseif p then

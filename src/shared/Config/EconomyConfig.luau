@@ -194,6 +194,18 @@ Economy.ROBUX = {
 	DOUBLE = { Rare = 15, Epic = 30, Legendary = 60, Mythic = 180, Secret = 600 },
 }
 
+-- Pass de combat (BattlePassConfig). XP : points gagnés par action (statistiques de PlayerDataService.track ; train = une
+-- traction). Le palier 2 coûte FIRST points, chaque palier suivant STEP de plus : 22 040 points pour les 30. Les quêtes
+-- et la connexion en donnent 480 par jour ; avec une quarantaine de minutes de jeu, il faut environ trois semaines.
+-- Argent : en minutes de revenu, MIN $ par minute au moins. DOUBLE : ce que le joueur a déjà devient de la Force (minutes).
+Economy.PASS = {
+	XP = { capture = 8, sell = 4, reroll = 4, train = 0.2, race = 40, podium = 40, quest = 120, login = 120 },
+	FIRST = 200,
+	STEP = 40,
+	MIN = 350,
+	DOUBLE = { look = 15, car = 60 },
+}
+
 -- Récompenses ponctuelles
 Economy.SECRET_ISLET = 2500 -- coffre de l'îlot secret (une fois)
 
