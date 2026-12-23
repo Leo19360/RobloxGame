@@ -504,7 +504,7 @@ local function showClaimed(list: { any })
 		local scale: UIScale = Ui.new("UIScale", { Scale = 0.2, Parent = f })
 		TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 		if i <= 6 then
-			Sfx.play("pull", 1 + i * 0.08)
+			Sfx.play("pop", 1 + i * 0.08)
 		end
 		task.wait(0.05)
 		if overToken ~= token then

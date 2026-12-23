@@ -18,6 +18,10 @@ local RaceFx = {}
 
 local C = Color3.fromRGB
 
+-- Moteur : une boucle par voiture, entendue près de la piste, plus aiguë et plus forte avec la vitesse
+local ENGINE = "rbxassetid://9112787430"
+local TOP_SPEED = 130 -- studs/s où le moteur est au plus aigu
+
 export type State = {
 	model: Model,
 	length: number,
@@ -36,6 +40,8 @@ export type State = {
 	brakes: { Part },
 	braking: number,
 	host: Part,
+	engine: Sound,
+	tone: number, -- timbre propre à chaque voiture
 }
 
 local function hostPart(parent: Instance): Part
@@ -135,6 +141,17 @@ function RaceFx.attach(model: Model, parent: Instance): State
 		table.insert(brakes, b)
 	end
 
+	local engine = Instance.new("Sound")
+	engine.Name = "Engine"
+	engine.SoundId = ENGINE
+	engine.Looped = true
+	engine.Volume = 0.6
+	engine.RollOffMode = Enum.RollOffMode.InverseTapered
+	engine.RollOffMinDistance = 14
+	engine.RollOffMaxDistance = 170
+	engine.Parent = host
+	engine:Play()
+
 	return {
 		model = model,
 		length = length,
@@ -153,6 +170,8 @@ function RaceFx.attach(model: Model, parent: Instance): State
 		brakes = brakes,
 		braking = 0,
 		host = host,
+		engine = engine,
+		tone = 0.9 + 0.2 * math.random(),
 	}
 end
 
@@ -194,6 +213,10 @@ function RaceFx.step(st: State, frameAt: (number) -> CFrame, s: number, v: numbe
 	local farB = yawOf(frameAt(s + math.max(8, v * 0.8)))
 	local braking = if racing and math.abs(angleDiff(farA, farB)) > 0.32 and v > 20 then 1 else 0
 	st.braking += (braking - st.braking) * math.min(1, dt * 10)
+
+	local rev = math.clamp(v / TOP_SPEED, 0, 1)
+	st.engine.PlaybackSpeed = st.tone * (0.7 + 1.1 * rev)
+	st.engine.Volume = 0.6 + 0.8 * rev
 
 	-- suspension
 	local rollTarget = math.clamp(-lat * 0.0009, -0.085, 0.085)

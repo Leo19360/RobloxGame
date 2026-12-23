@@ -57,13 +57,13 @@ local SHOUT = { "PAS MAL", "SYMPA !", "BELLE PRISE !", "ÉPIQUE !", "LÉGENDAIRE
 
 -- Sons sous licence Roblox (Pro Sound Effects, APM Music) ou intégrés au moteur, voir assets/LICENSES.md
 local SND = {
-	tick = { id = "rbxasset://sounds/clickfast.wav", volume = 0.35 },
+	tick = { id = "rbxassetid://15675059323", volume = 0.35 },
 	ping = { id = "rbxassetid://9117060347", volume = 0.3, len = 0.5 }, -- bip radar
 	slam = { id = "rbxassetid://9116329674", volume = 0.55, len = 1.2 }, -- impact grave
 	zip = { id = "rbxassetid://9125648149", volume = 0.5, len = 1.2 }, -- sifflement qui accélère
 	hit = { id = "rbxassetid://9043338036", volume = 0.45, len = 1.5 }, -- gros impact (APM)
-	whoosh = { id = "rbxasset://sounds/swoosh.wav", volume = 0.45 },
-	letter = { id = "rbxassetid://9126073001", volume = 0.1, len = 0.6 }, -- tintement
+	whoosh = { id = "rbxassetid://15675012262", volume = 0.45 },
+	letter = { id = "rbxassetid://9126073001", volume = 0.4, len = 0.6 }, -- tintement
 }
 
 local function play(name: string, pitch: number?, volume: number?)

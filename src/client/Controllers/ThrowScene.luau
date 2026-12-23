@@ -463,6 +463,9 @@ end
 local function setStage(s: string)
 	stage = s
 	stageT = os.clock()
+	if s == "grabbing" then
+		Sfx.play("grab")
+	end
 end
 
 -- Pose quand le joueur tient le crochet (bras un peu levé)
@@ -537,8 +540,10 @@ RunService.RenderStepped:Connect(function(dt)
 		poseTruck(t, cf, curve(m.pitch, u) * 2.6, curve(m.roll, u) * 1.2)
 		if u >= 1 then
 			truckState = "parked"
+			Sfx.play("brake")
 		end
 	end
+	Sfx.sustain("truck", truckState == "driving")
 	if t and truckState ~= "hidden" then
 		tipAtt.Position = tipWorld(t)
 	end
@@ -651,6 +656,7 @@ local function startSwing(owner: number, startedAt: number, duration: number)
 	swings[owner] = s
 	local u = 0
 	local spin = 0
+	local turns = 0
 	poses[character] = function()
 		return windupPose(u, spin)
 	end
@@ -658,6 +664,11 @@ local function startSwing(owner: number, startedAt: number, duration: number)
 		u = math.clamp(testU((Workspace:GetServerTimeNow() - startedAt) / duration), 0, 1)
 		local w = Motion.windup
 		spin = curve(w.spin, u) * TAU
+		-- un souffle par tour, de plus en plus aigu
+		if mine and math.floor(spin / TAU) > turns then
+			turns = math.floor(spin / TAU)
+			Sfx.play("spin", 0.8 + u * 0.5)
+		end
 		local grip = gripOf(character)
 		local root = character:FindFirstChild("HumanoidRootPart")
 		if not grip or not root or not root:IsA("BasePart") then
@@ -706,6 +717,7 @@ end
 ------------------------------------------------------------------ API pour HookController
 -- Appelé à chaque image : le joueur peut-il viser (sur la plateforme, rien en cours) ?
 function ThrowScene.update(canAim: boolean, phase: string)
+	Sfx.sustain("wind", phase == "flying")
 	if canAim and phase == "idle" then
 		if stage == "away" or stage == "thrown" then
 			local first = truckState == "hidden" and os.clock() - lastCinematic > REPLAY_AFTER

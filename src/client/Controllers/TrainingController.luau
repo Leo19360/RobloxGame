@@ -691,7 +691,7 @@ local function updateStation(st: Station, now: number)
 			st.lastPull = 0
 		end
 		if owner == player and cycle.pulls > st.lastPull then
-			Sfx.play("pull", 0.8 + 0.1 * math.random())
+			Sfx.play("pull", 0.95 + 0.1 * math.random())
 			popGain(TrainingController.gainOf(player, tier.gain) * (cycle.pulls - st.lastPull))
 			st.lastPull = cycle.pulls
 		end
@@ -812,6 +812,7 @@ local function tap()
 		Sfx.play("click", 1.1 + math.min(streak, 10) * 0.05)
 	else
 		streak = 0
+		Sfx.play("boost_miss")
 		tapText.Text = "Raté : clique pendant que la voiture avance"
 		tapText.TextColor3 = Color3.fromRGB(255, 150, 130)
 	end

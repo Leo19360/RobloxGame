@@ -245,6 +245,9 @@ end
 local function onResults(results: { any })
 	podium.Size = UDim2.fromOffset(520, 120 + 32 * #results)
 	local mine = nil
+	if watching then
+		Sfx.play("crowd")
+	end
 	for i, row in podiumRows do
 		local r = results[i]
 		row.Visible = r ~= nil

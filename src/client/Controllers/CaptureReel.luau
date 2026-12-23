@@ -122,8 +122,8 @@ end
 
 -- Sons sous licence Roblox (Pro Sound Effects / APM) ou intégrés, voir assets/LICENSES.md
 local SND = {
-	tick = "rbxasset://sounds/clickfast.wav",
-	whoosh = "rbxasset://sounds/swoosh.wav",
+	tick = "rbxassetid://15675059323",
+	whoosh = "rbxassetid://15675012262",
 	clack = "rbxassetid://9117060347",
 	riser = "rbxassetid://9117297453",
 	riserLong = "rbxassetid://9125626779",
@@ -131,9 +131,9 @@ local SND = {
 	low = "rbxassetid://9116329674",
 	sub = "rbxassetid://9126009582",
 	boom = "rbxassetid://9125404320",
-	ding = "rbxassetid://9126073001",
-	chime = "rbxassetid://9116394545",
-	chimes = "rbxassetid://9116395085",
+	ding = "rbxassetid://16480570609",
+	chime = "rbxassetid://15675043410",
+	chimes = "rbxassetid://9114302300",
 	powered = "rbxassetid://1839901345",
 	prize = "rbxassetid://1845411858",
 	triumph = "rbxassetid://85130118995016",
@@ -1349,7 +1349,7 @@ local function onBurst(s: Session)
 	})
 	emit(s, sparks, 18 + level * 14)
 	floorRing(s, color, 10 + level * 3, 0.9)
-	sfx(({ "ding", "chime", "chimes", "powered", "prize", "triumph", "bighit", "angels" })[level] or "ding", 0.5 + level * 0.04, 1, ({ 1.2, 1.5, 2.6, 3.5, 4.8, 5.5, 2, 6 })[level])
+	sfx(({ "ding", "chime", "chimes", "powered", "prize", "triumph", "bighit", "angels" })[level] or "ding", ({ 0.35, 0.45, 1, 1, 0.85, 0.85, 0.75, 8 })[level] or 0.35, 1, ({ 1.2, 1.5, 2.6, 3.5, 4.8, 5.5, 2, 6 })[level])
 	sfx(if level >= 5 then "boom" elseif level >= 3 then "sub" else "low", 0.45 + level * 0.05, if level == 7 then 0.8 else 1, 2.5)
 	flashScreen(if level == 7 then C(255, 40, 60) else WHITE, math.min(0.9, 0.12 + level * 0.1), 0.25 + level * 0.08)
 

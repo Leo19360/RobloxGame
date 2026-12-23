@@ -226,7 +226,7 @@ local function hatch(result: any)
 		return
 	end
 	for shake = 1, if gift then 0 else 3 do
-		Sfx.play("pull", 0.9 + shake * 0.15)
+		Sfx.play("egg_shake", 0.9 + shake * 0.15)
 		for _, d in eggModel:GetChildren() do
 			if d:IsA("BasePart") and d.Name == "Crack" .. shake then
 				d.Transparency = 0
@@ -262,6 +262,9 @@ local function hatch(result: any)
 	flash.BackgroundColor3 = if index >= 7 then C(255, 40, 60) else C(255, 255, 255)
 	flash.BackgroundTransparency = 0.05
 	TweenService:Create(flash, TweenInfo.new(0.6 + index * 0.05, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 }):Play()
+	if not gift then
+		Sfx.play("egg_open")
+	end
 	Sfx.play("reveal_" .. pilot.rarity)
 	if index >= 4 then
 		CameraController.shake(0.4 + index * 0.15)
@@ -396,7 +399,7 @@ local function showMany(many: { any })
 		Ui.heavy({ Position = UDim2.fromOffset(8, 212), Size = UDim2.new(1, -16, 0, 28), Text = if given.isNew then "NOUVEAU !" else "+" .. Format.number(given.force or 0) .. " Force", TextColor3 = if given.isNew then C(120, 255, 140) else PilotView.FORCE, ZIndex = 90, Parent = f }, 2)
 		local s = Ui.new("UIScale", { Scale = 0.2, Parent = f }) :: UIScale
 		TweenService:Create(s, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-		Sfx.play("pull", 1 + i * 0.06)
+		Sfx.play("pop", 1 + i * 0.06)
 		task.wait(0.09)
 		if playing ~= token then
 			return

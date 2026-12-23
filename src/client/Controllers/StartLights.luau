@@ -24,10 +24,10 @@ local DARK = C(22, 22, 26)
 
 -- Sons sous licence Roblox (Pro Sound Effects), voir assets/LICENSES.md
 local SOUNDS = {
-	beep = { id = "rbxassetid://9117060347", volume = 0.55, region = NumberRange.new(0, 0.28) }, -- bip court
-	go = { id = "rbxassetid://9117060347", volume = 0.8, region = NumberRange.new(0, 0.6) }, -- bip long, plus aigu
-	roar = { id = "rbxassetid://9113003030", volume = 0.7 }, -- voiture de course qui passe
-	whoosh = { id = "rbxasset://sounds/swoosh.wav", volume = 0.45 },
+	beep = { id = "rbxassetid://9117060347", volume = 1, region = NumberRange.new(0, 0.28) }, -- bip court
+	go = { id = "rbxassetid://9117060347", volume = 1.5, region = NumberRange.new(0, 0.6) }, -- bip long, plus aigu
+	roar = { id = "rbxassetid://9113003030", volume = 1.2 }, -- voiture de course qui passe
+	whoosh = { id = "rbxassetid://15675012262", volume = 0.45 },
 }
 
 local function play(name: string, pitch: number?)

@@ -242,7 +242,7 @@ local function celebrate(kind: string, id: string)
 	end
 	local item = if TuningConfig.byId[kind] then TuningConfig.byId[kind][id] else nil
 	if kind == "paint" then
-		Sfx.play("boost_whoosh")
+		Sfx.play("spray")
 		local color = if item and item.cycle then nil else item and item.finish and item.finish.color or C(255, 255, 255)
 		for i, jet in f.jets do
 			local c = color or (item :: any).cycle[i]
@@ -253,7 +253,7 @@ local function celebrate(kind: string, id: string)
 			end)
 		end
 	else
-		Sfx.play("hook")
+		Sfx.play("wrench")
 		f.sparks.Color = ColorSequence.new(if kind == "engine" then C(255, 150, 50) else C(120, 220, 255))
 		f.sparks:Emit(46)
 	end
