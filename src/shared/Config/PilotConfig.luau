@@ -2,8 +2,8 @@
 -- Gacha des pilotes : 3 œufs (bronze, argent, or) achetés au podium de sa base, 13 pilotes
 -- différents par œuf (39 en tout, jamais deux fois le même design) : 3 communs, 3 peu communs,
 -- 2 rares, 2 épiques, 1 légendaire, 1 mythique, 1 secret.
--- Un pilote équipé (3 au plus) augmente le revenu des voitures de la base : bonus en % selon la
--- rareté, multiplié par le rang de l'œuf. Les pilotes équipés se tiennent sur les marches du podium.
+-- Un pilote équipé (3 au plus) augmente l'argent des voitures de la base ET la Force gagnée au tir à la corde :
+-- deux bonus en % selon la rareté, multipliés par le rang de l'œuf. L'équipe se tient sur les marches du podium.
 --
 -- Design : chaque pilote est une figurine sculptée dans Blender (blender/pilots.py : casque, tenue, pose,
 -- objet) assemblée par PilotFactory. suit et accent : couleurs de secours et des effets ; scale : taille.
@@ -17,7 +17,8 @@ export type Pilot = {
 	suit: Color3,
 	accent: Color3,
 	scale: number?,
-	bonus: number, -- % de revenu en plus quand il est équipé (rempli plus bas)
+	bonus: number, -- % d'argent en plus quand il est équipé (rempli plus bas)
+	force: number, -- % de Force en plus quand il est équipé (rempli plus bas)
 	value: number, -- prix de vente (rempli plus bas)
 }
 
@@ -101,6 +102,7 @@ for _, p in PilotConfig.list do
 	assert(PilotConfig.BONUS[p.rarity], "PilotConfig : rareté inconnue " .. p.rarity)
 	assert(not PilotConfig.byId[p.id], "PilotConfig : id en double " .. p.id)
 	p.bonus = PilotConfig.BONUS[p.rarity] * G.EGG_MULT[egg.id]
+	p.force = G.FORCE[p.rarity] * G.FORCE_EGG_MULT[egg.id]
 	p.value = math.floor(egg.price * G.SELL[p.rarity] + 0.5)
 	PilotConfig.byId[p.id] = p
 	table.insert(PilotConfig.byEgg[p.egg], p)
@@ -162,13 +164,24 @@ function PilotConfig.weakest(crew: { string }): string?
 	return out
 end
 
--- Multiplicateur de revenu des pilotes équipés (1 + somme des bonus)
+-- Multiplicateurs des pilotes équipés (1 + somme des bonus) : argent, puis Force
 function PilotConfig.multiplier(equipped: { string }): number
 	local sum = 0
 	for _, id in equipped do
 		local p = PilotConfig.byId[id]
 		if p then
 			sum += p.bonus
+		end
+	end
+	return 1 + sum / 100
+end
+
+function PilotConfig.forceMultiplier(equipped: { string }): number
+	local sum = 0
+	for _, id in equipped do
+		local p = PilotConfig.byId[id]
+		if p then
+			sum += p.force
 		end
 	end
 	return 1 + sum / 100

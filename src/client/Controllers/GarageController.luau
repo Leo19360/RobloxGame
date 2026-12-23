@@ -15,7 +15,7 @@ local RarityConfig = require(Shared.Config.RarityConfig)
 local ZoneConfig = require(Shared.Config.ZoneConfig)
 local BaseConfig = require(Shared.Config.BaseConfig)
 local CarFactory = require(Shared.CarFactory)
-local CarSpeed = require(Shared.CarSpeed)
+local CarStats = require(Shared.CarStats)
 local Remotes = require(Shared.Remotes)
 
 local CarShowcase = require(script.Parent.CarShowcase)
@@ -140,6 +140,16 @@ local function money(n: number): string
 	return Ui.formatMoney(n)
 end
 
+-- Ce que la voiture rapporte et vaut vraiment pour ce joueur (renaissances, pilotes, passes)
+local function incomeOf(owned: any): number
+	local data = State.data
+	return CarStats.income(owned, data and data.cars) * (data and data.moneyMult or 1)
+end
+
+local function saleOf(owned: any): number
+	return math.floor(CarStats.value(owned) * (State.data and State.data.saleMult or 1))
+end
+
 -- Vitrine animée de la voiture choisie (entrée, plaque tournante, reflet qui glisse : CarShowcase)
 local showcase = CarShowcase.new(view)
 local function showModel(carId: string?)
@@ -155,6 +165,7 @@ end)
 local lastSig = ""
 local function sortCars(list: { any })
 	local mode = SORTS[sortIndex].id
+	local all = State.data and State.data.cars or {}
 	table.sort(list, function(a, b)
 		local ca, cb = CarConfig.byId[a.carId], CarConfig.byId[b.carId]
 		if mode == "rarity" then
@@ -171,8 +182,9 @@ local function sortCars(list: { any })
 				return ca.name < cb.name
 			end
 		end
-		if ca.value ~= cb.value then
-			return ca.value > cb.value
+		local va, vb = CarStats.rank(a, all), CarStats.rank(b, all)
+		if va ~= vb then
+			return va > vb
 		end
 		return a.uid < b.uid
 	end)
@@ -193,15 +205,16 @@ local function renderDetail(owned: any?)
 	local zone = ZoneConfig.list[car.zone]
 	showModel(car.id)
 	dName.Text = car.name
-	dRarity.Text = rarity.name .. "  ·  " .. (if car.zone > 0 and zone then "zone " .. car.zone .. " " .. zone.name else "hors collection")
+	dRarity.Text = rarity.name .. "  ·  " .. (if car.special then "édition spéciale" elseif car.zone > 0 and zone then "zone " .. car.zone .. " " .. zone.name else "hors collection")
 	dRarity.TextColor3 = rarity.color
-	dInfo.Text = string.format("Revenu : +%s $/s\nVitesse : %d km/h\nVente : %s\nObtenue %s", Ui.formatRate(car.income), CarSpeed.kmh(car.id), money(car.value), ago(owned.t))
+	local fixed = car.special ~= nil -- voiture à part : invendable
+	dInfo.Text = string.format("Revenu : +%s $/s\nVitesse : %d km/h\n%s\nObtenue %s", Ui.formatRate(incomeOf(owned)), CarStats.kmh(owned, State.data and State.data.cars), if fixed then "Unique : ne se vend pas" else "Vente : " .. money(saleOf(owned)), ago(owned.t))
 	placeButton.Visible, lockButton.Visible, sell.button.Visible = true, true, true
 	placeButton.Text = if owned.b then "RANGER AU GARAGE" else "METTRE SUR LA BASE"
 	placeButton.BackgroundColor3 = if owned.b then DARKGREY else GREEN
 	lockButton.Text = if owned.l then "🔓 DÉVERROUILLER" else "🔒 VERROUILLER"
-	sell.set(if owned.l then "VERROUILLÉE" else "VENDRE " .. money(car.value), tostring(owned.uid), not owned.l)
-	sell.button.BackgroundColor3 = if owned.l then DARKGREY else ORANGE
+	sell.set(if fixed then "INVENDABLE" elseif owned.l then "VERROUILLÉE" else "VENDRE " .. money(saleOf(owned)), tostring(owned.uid), not owned.l and not fixed)
+	sell.button.BackgroundColor3 = if owned.l or fixed then DARKGREY else ORANGE
 end
 
 render = function()
@@ -214,9 +227,9 @@ render = function()
 			placed += 1
 		else
 			garage += 1
-			if not owned.l then
+			if not owned.l and not CarConfig.byId[owned.carId].special then
 				garageCount += 1
-				garageValue += CarConfig.byId[owned.carId].value
+				garageValue += saleOf(owned)
 			end
 		end
 	end
@@ -260,9 +273,9 @@ render = function()
 	renderDetail(selectedOwned)
 
 	-- la liste n'est refaite que si ce qu'elle montre a changé (garde la position de défilement)
-	local parts = { filter, tostring(rarityFilter), tostring(sortIndex), tostring(selected) }
+	local parts = { filter, tostring(rarityFilter), tostring(sortIndex), tostring(selected), tostring(data and data.moneyMult), tostring(data and data.saleMult) }
 	for _, owned in shown do
-		table.insert(parts, owned.uid .. (if owned.b then "b" else "") .. (if owned.l then "l" else ""))
+		table.insert(parts, owned.uid .. (if owned.b then "b" else "") .. (if owned.l then "l" else "") .. "e" .. tostring(owned.e))
 	end
 	local sig = table.concat(parts, ",")
 	if sig == lastSig then
@@ -286,8 +299,8 @@ render = function()
 		}) :: TextButton
 		Ui.new("Frame", { Position = UDim2.fromOffset(6, 8), Size = UDim2.new(0, 6, 1, -16), BackgroundColor3 = car.paint, BorderSizePixel = 0, ZIndex = 44, Parent = card }, { Ui.corner(3) })
 		Ui.label({ Position = UDim2.fromOffset(18, 6), Size = UDim2.new(1, -50, 0, 22), Text = car.name, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 44, Parent = card })
-		Ui.label({ Position = UDim2.fromOffset(18, 29), Size = UDim2.new(1, -24, 0, 15), Text = rarity.name .. "  ·  " .. (if car.zone > 0 then "zone " .. car.zone else "hors collection"), Font = Ui.BODY, TextColor3 = rarity.color, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 44, Parent = card })
-		Ui.label({ Position = UDim2.fromOffset(18, 46), Size = UDim2.new(1, -24, 0, 15), Text = string.format("+%s $/s  ·  %s", Ui.formatRate(car.income), money(car.value)), Font = Ui.BODY, TextColor3 = Color3.fromRGB(255, 220, 120), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 44, Parent = card })
+		Ui.label({ Position = UDim2.fromOffset(18, 29), Size = UDim2.new(1, -24, 0, 15), Text = rarity.name .. "  ·  " .. (if car.special then "édition spéciale" elseif car.zone > 0 then "zone " .. car.zone else "hors collection"), Font = Ui.BODY, TextColor3 = rarity.color, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 44, Parent = card })
+		Ui.label({ Position = UDim2.fromOffset(18, 46), Size = UDim2.new(1, -24, 0, 15), Text = string.format("+%s $/s  ·  %s", Ui.formatRate(incomeOf(owned)), if car.special then "unique" else money(saleOf(owned))), Font = Ui.BODY, TextColor3 = Color3.fromRGB(255, 220, 120), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 44, Parent = card })
 		if owned.l then
 			Ui.label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 5), Size = UDim2.fromOffset(22, 22), Text = "🔒", ZIndex = 45, Parent = card })
 		end

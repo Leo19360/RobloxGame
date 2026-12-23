@@ -23,12 +23,12 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TrainingConfig = require(Shared.Config.TrainingConfig)
 local ZoneConfig = require(Shared.Config.ZoneConfig)
-local RebirthConfig = require(Shared.Config.RebirthConfig)
 
--- Force réellement gagnée par traction : renaissances du joueur et boost de Force du serveur (comme TrainingService)
+-- Force réellement gagnée par traction : multiplicateur du joueur (renaissances, pilotes, passes : attribut ForceMult
+-- posé par PerksService) et boost de Force du serveur, comme TrainingService
 local function gainOf(owner: Player?, gain: number): number
 	local boost = Workspace:GetAttribute("ServerForceBoost")
-	return gain * (if type(boost) == "number" and boost > 1 then boost else 1) * RebirthConfig.multiplier(owner and (owner:GetAttribute("Rebirths") :: number?) or 0)
+	return gain * (if type(boost) == "number" and boost > 1 then boost else 1) * (owner and (owner:GetAttribute("ForceMult") :: number?) or 1)
 end
 local CarFactory = require(Shared.CarFactory)
 local Remotes = require(Shared.Remotes)
@@ -903,7 +903,7 @@ player:GetAttributeChangedSignal("Force"):Connect(function()
 	openZones = n
 end)
 Workspace:GetAttributeChangedSignal("ServerForceBoost"):Connect(refreshPanel)
-for _, attr in { "Force", "TrainLevel", "Money", "Rebirths" } do
+for _, attr in { "Force", "TrainLevel", "Money", "ForceMult" } do
 	player:GetAttributeChangedSignal(attr):Connect(refreshPanel)
 end
 player:GetAttributeChangedSignal("TrainStart"):Connect(function()

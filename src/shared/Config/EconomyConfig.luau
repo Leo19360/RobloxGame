@@ -134,7 +134,9 @@ Economy.GRAND_PRIX = {
 }
 
 -- Gacha des pilotes (PilotConfig) : prix des œufs, chance de chaque rareté (en %, partagée entre les
--- pilotes de cette rareté dans l'œuf), bonus de revenu (%) d'un pilote équipé × multiplicateur de l'œuf.
+-- pilotes de cette rareté dans l'œuf), bonus d'argent (%) d'un pilote équipé × multiplicateur de l'œuf.
+-- FORCE : bonus de Force (%) à chaque traction, × FORCE_EGG_MULT. Plus petit que le bonus d'argent : la Force ouvre
+-- les zones, un trop gros bonus ferait sauter des zones entières.
 -- SELL : prix de vente d'un pilote, en part du prix de son œuf. En moyenne un œuf revendu rend 27 % de son
 -- prix : ouvrir pour revendre fait toujours perdre de l'argent (vérifié au démarrage par PilotConfig).
 Economy.GACHA = {
@@ -142,8 +144,37 @@ Economy.GACHA = {
 	ODDS = { Common = 55, Uncommon = 28, Rare = 11, Epic = 4.5, Legendary = 1.2, Mythic = 0.25, Secret = 0.05 },
 	BONUS = { Common = 5, Uncommon = 10, Rare = 20, Epic = 40, Legendary = 80, Mythic = 150, Secret = 300 },
 	EGG_MULT = { bronze = 1, silver = 2.5, gold = 6 },
+	FORCE = { Common = 3, Uncommon = 5, Rare = 8, Epic = 15, Legendary = 30, Mythic = 60, Secret = 120 },
+	FORCE_EGG_MULT = { bronze = 1, silver = 2, gold = 3 },
 	SELL = { Common = 0.1, Uncommon = 0.2, Rare = 0.4, Epic = 0.8, Legendary = 3, Mythic = 10, Secret = 30 },
 	CREW = 3, -- pilotes équipés au maximum (un par marche du podium)
+}
+
+-- Avantages achetés en Robux (passes : RobuxConfig ; appliqués par server/Services/Perks). Ils multiplient ce que le
+-- joueur gagne déjà : la suite logique argent → corde → Force → zone reste la même, elle va juste plus vite.
+Economy.PERKS = {
+	MONEY = 2, -- passe « Argent x2 » : revenu de la base et vente des voitures
+	FORCE = 2, -- passe « Force x2 » : chaque traction
+	LUCK = 2, -- passe « Chance x2 » : chaque lancer
+	VIP = { money = 1.25, force = 1.25, luck = 1.25, lucky = 3 }, -- lucky : lancers super chanceux offerts chaque jour
+	SUPER_LUCK = 10, -- un lancer super chanceux : chance × 10 (en plus du crochet et de la jauge)
+}
+
+-- Atelier de la colline (TuningConfig) : tout se paie en secondes du revenu de la voiture elle-même, donc le prix suit
+-- la voiture. Moteur : COST[n] = prix du niveau n ; chaque niveau ajoute INCOME au revenu (et au prix de vente) et SPEED
+-- à la vitesse. Cinq niveaux = +20 % de revenu et +12,5 % de vitesse, moins que l'écart entre deux zones (x10 et +15 %) :
+-- une voiture d'une zone plus avancée reste meilleure.
+Economy.TUNING = {
+	ENGINE = { INCOME = 0.04, SPEED = 0.025, COST = { 30, 60, 120, 240, 480 } },
+	COSMETIC = { basic = 20, rare = 60, epic = 180 }, -- peinture, roues, aileron : prix selon la gamme
+	MIN = 50, -- jamais moins ($)
+}
+
+-- Voitures à part (CarStats) : revenu = share × la meilleure voiture normale du joueur (min $/s au moins), vitesse =
+-- celle de sa zone la plus avancée × (1 + speed). hyper : hypercar payante ; pass : voiture du pass de combat.
+Economy.SPECIAL_CARS = {
+	hyper = { share = 1.5, min = 25, speed = 0.12 },
+	pass = { share = 1.25, min = 15, speed = 0.1 },
 }
 
 -- Récompenses ponctuelles

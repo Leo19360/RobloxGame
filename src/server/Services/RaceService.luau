@@ -2,7 +2,7 @@
 -- Grand Prix de la ville (étape 5), côté serveur : course automatique.
 -- Toutes les RaceConfig.INTERVAL secondes (heure du serveur) :
 --   1) annonce ANNOUNCE secondes avant ;
---   2) au départ, la meilleure voiture de chaque joueur présent est choisie (la plus chère qu'il possède),
+--   2) au départ, la meilleure voiture de chaque joueur présent est choisie (la plus rapide qu'il possède),
 --      des pilotes de la ville complètent la grille jusqu'à MIN_CARS, la position sur la grille est tirée
 --      au sort ; le serveur tire la vitesse de chaque voiture à chaque tour (Shared/Race), ce qui fixe
 --      le classement ; tous les clients reçoivent la course et la rejouent ;
@@ -19,6 +19,8 @@ local Remotes = require(Shared.Remotes)
 local Race = require(Shared.Race)
 local RaceConfig = require(Shared.Config.RaceConfig)
 local CarConfig = require(Shared.Config.CarConfig)
+local CarSpeed = require(Shared.CarSpeed)
+local CarStats = require(Shared.CarStats)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local RetentionConfig = require(Shared.Config.RetentionConfig)
 
@@ -51,16 +53,17 @@ RaceService.path = path
 local running = false
 RaceService.last = nil :: any
 
--- Meilleure voiture d'un joueur (la plus chère), ou nil.
-function RaceService.bestCar(profile: PlayerDataService.Profile): string?
-	local best, bestValue = nil, -1
+-- Meilleure voiture d'un joueur : la plus rapide (à égalité, celle qui rapporte le plus), et son multiplicateur de
+-- vitesse. nil s'il n'a pas de voiture.
+function RaceService.bestCar(profile: PlayerDataService.Profile): (PlayerDataService.OwnedCar?, number)
+	local best: PlayerDataService.OwnedCar?, speed, rank = nil, 0, 0
 	for _, owned in profile.cars do
-		local car = CarConfig.byId[owned.carId]
-		if car and car.value > bestValue then
-			best, bestValue = car.id, car.value
+		local s, r = CarStats.speed(owned, profile.cars), CarStats.rank(owned, profile.cars)
+		if s > speed or (s == speed and r > rank) then
+			best, speed, rank = owned, s, r
 		end
 	end
-	return best
+	return best, speed
 end
 
 -- Voiture d'un pilote de la ville : même rareté que la meilleure voiture en course, ou une en dessous,
@@ -90,26 +93,31 @@ function RaceService.start(lightsAt: number): boolean
 	local hold = random:NextNumber(RaceConfig.HOLD_MIN, RaceConfig.HOLD_MAX)
 	local greenAt = lightsAt + RaceConfig.LIGHTS_APPEAR + (RaceConfig.LIGHTS - 1) * RaceConfig.LIGHT_STEP + hold
 	local entries: { Race.Entry } = {}
+	local mults: { [string]: number } = {} -- multiplicateur de vitesse de chaque voiture (id d'entrée)
+	local topRank, topZone = 1, 1
 	for _, player in Players:GetPlayers() do
 		local profile = PlayerDataService.get(player)
-		local carId = profile and RaceService.bestCar(profile)
-		if carId and #entries < RaceConfig.MAX_CARS then
-			table.insert(entries, { id = "u" .. player.UserId, userId = player.UserId, name = player.DisplayName, carId = carId, slot = 0, s0 = 0, delay = 0, speeds = {} })
+		if not profile or #entries >= RaceConfig.MAX_CARS then
+			continue
+		end
+		local owned, speed = RaceService.bestCar(profile)
+		if owned then
+			local id = "u" .. player.UserId
+			mults[id] = speed
+			table.insert(entries, { id = id, userId = player.UserId, name = player.DisplayName, carId = owned.carId, look = CarStats.look(owned), slot = 0, s0 = 0, delay = 0, speeds = {} })
+			topRank = math.max(topRank, RarityConfig.byId[CarConfig.byId[owned.carId].rarity].index)
+			topZone = math.max(topZone, CarStats.zone(owned, profile.cars))
 		end
 	end
 	if #entries == 0 then
 		return false
 	end
-	local topRank, topZone = 1, 1
-	for _, e in entries do
-		local car = CarConfig.byId[e.carId]
-		topRank = math.max(topRank, RarityConfig.byId[car.rarity].index)
-		topZone = math.max(topZone, car.zone)
-	end
 	local names = table.clone(RaceConfig.BOT_NAMES)
 	while #entries < RaceConfig.MIN_CARS and #names > 0 do
 		local name = table.remove(names, random:NextInteger(1, #names)) :: string
-		table.insert(entries, { id = "bot" .. #entries, name = name, carId = botCar(topRank, topZone), slot = 0, s0 = 0, delay = 0, speeds = {} })
+		local id, carId = "bot" .. #entries, botCar(topRank, topZone)
+		mults[id] = CarSpeed.mult(carId)
+		table.insert(entries, { id = id, name = name, carId = carId, slot = 0, s0 = 0, delay = 0, speeds = {} })
 	end
 	-- grille tirée au sort
 	local slots = {}
@@ -125,7 +133,7 @@ function RaceService.start(lightsAt: number): boolean
 		e.slot = slots[i]
 		e.s0 = GRID[e.slot].s0
 		e.delay = (e.slot - 1) * RaceConfig.START_STAGGER
-		e.speeds = Race.draw(random, e.carId)
+		e.speeds = Race.draw(random, mults[e.id])
 		finishes[e.id] = Race.finishTime(Race.timeline(e, path.length))
 	end
 	local ranking = table.clone(entries)

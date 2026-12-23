@@ -84,15 +84,16 @@ end
 local team = Ui.panel({ Name = "Team", Size = UDim2.new(1, 0, 0, 118), BackgroundColor3 = C(38, 42, 58), ZIndex = 42, Parent = body })
 Ui.label({ Position = UDim2.fromOffset(12, 6), Size = UDim2.fromOffset(300, 20), Text = "TON ÉQUIPE", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD, ZIndex = 43, Parent = team })
 
-type Slot = { frame: TextButton, portrait: Portrait, name: TextLabel, bonus: TextLabel, plus: TextLabel, remove: TextButton, stroke: UIStroke }
+type Slot = { frame: TextButton, portrait: Portrait, name: TextLabel, bonus: TextLabel, force: TextLabel, plus: TextLabel, remove: TextButton, stroke: UIStroke }
 local slots: { Slot } = {}
 for i = 1, MAX do
 	local f: TextButton = Ui.new("TextButton", { Name = "Slot" .. i, Text = "", AutoButtonColor = true, Position = UDim2.fromOffset(10 + (i - 1) * 198, 30), Size = UDim2.fromOffset(190, 80), BackgroundColor3 = Ui.PANEL, ZIndex = 43, Parent = team }, { Ui.corner(10) })
 	local stroke = Ui.stroke(DARKGREY, 2.5)
 	stroke.Parent = f
 	local portrait = newPortrait(f, UDim2.fromOffset(4, 4), UDim2.fromOffset(72, 72), 44)
-	local name = Ui.label({ Position = UDim2.fromOffset(82, 26), Size = UDim2.new(1, -88, 0, 20), Text = "", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 45, Parent = f })
-	local bonus = Ui.label({ Position = UDim2.fromOffset(82, 48), Size = UDim2.new(1, -88, 0, 16), Text = "", Font = Ui.BODY, TextColor3 = C(130, 255, 150), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 45, Parent = f })
+	local name = Ui.label({ Position = UDim2.fromOffset(82, 14), Size = UDim2.new(1, -106, 0, 20), Text = "", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 45, Parent = f })
+	local bonus = Ui.label({ Position = UDim2.fromOffset(82, 37), Size = UDim2.new(1, -88, 0, 16), Text = "", Font = Ui.BODY, TextColor3 = PilotView.MONEY, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 45, Parent = f })
+	local force = Ui.label({ Position = UDim2.fromOffset(82, 55), Size = UDim2.new(1, -88, 0, 16), Text = "", Font = Ui.BODY, TextColor3 = PilotView.FORCE, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 45, Parent = f })
 	local plus = Ui.label({ Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(72, 72), Text = "+", TextColor3 = GREY, ZIndex = 46, Parent = f }) :: TextLabel
 	local slot: Slot
 	local remove = Ui.button({ Name = "Remove", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 6, 0, -6), Size = UDim2.fromOffset(30, 30), Text = "X", BackgroundColor3 = RED, ZIndex = 48, Parent = f }, function()
@@ -100,7 +101,7 @@ for i = 1, MAX do
 			send("unequip", slot.portrait.id)
 		end
 	end)
-	slot = { frame = f, portrait = portrait, name = name, bonus = bonus, plus = plus, remove = remove, stroke = stroke }
+	slot = { frame = f, portrait = portrait, name = name, bonus = bonus, force = force, plus = plus, remove = remove, stroke = stroke }
 	f.Activated:Connect(function()
 		Sfx.play("click")
 		if slot.remove.Visible then
@@ -141,12 +142,12 @@ end
 
 ------------------------------------------------------------------ cartes
 local scroll = Ui.new("ScrollingFrame", { Name = "List", Position = UDim2.fromOffset(0, 174), Size = UDim2.new(0, LEFT, 1, -174 - 50), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ZIndex = 42, Parent = body }) :: ScrollingFrame
-Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(115, 130), CellPadding = UDim2.fromOffset(7, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = scroll })
+Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(115, 146), CellPadding = UDim2.fromOffset(7, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = scroll })
 Ui.new("UIPadding", { PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 3), PaddingLeft = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3), Parent = scroll })
 
 local empty = Ui.label({ Name = "Empty", Position = UDim2.fromOffset(40, 230), Size = UDim2.fromOffset(LEFT - 80, 54), Text = "Tu n'as pas encore de pilote : ouvre un œuf sur le podium de ta base !", Font = Ui.BODY, TextColor3 = GREY, TextWrapped = true, Visible = false, ZIndex = 43, Parent = body })
 
-type Card = { frame: TextButton, portrait: Portrait, name: TextLabel, info: TextLabel, count: TextLabel, badge: TextLabel, stroke: UIStroke }
+type Card = { frame: TextButton, portrait: Portrait, name: TextLabel, info: TextLabel, force: TextLabel, count: TextLabel, badge: TextLabel, stroke: UIStroke }
 local cards: { [string]: Card } = {}
 
 -- Une carte par pilote, créée quand elle est montrée pour la première fois
@@ -164,6 +165,7 @@ local function cardOf(p: PilotConfig.Pilot): Card
 		portrait = newPortrait(f, UDim2.fromOffset(4, 4), UDim2.new(1, -8, 0, 84), 44),
 		name = Ui.label({ Position = UDim2.fromOffset(5, 90), Size = UDim2.new(1, -10, 0, 18), Text = "", ZIndex = 46, Parent = f }),
 		info = Ui.label({ Position = UDim2.fromOffset(5, 109), Size = UDim2.new(1, -10, 0, 15), Text = "", Font = Ui.BODY, ZIndex = 46, Parent = f }),
+		force = Ui.label({ Position = UDim2.fromOffset(5, 125), Size = UDim2.new(1, -10, 0, 15), Text = "", Font = Ui.BODY, TextColor3 = PilotView.FORCE, ZIndex = 46, Parent = f }),
 		count = Ui.label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -7, 0, 6), Size = UDim2.fromOffset(50, 20), Text = "", TextColor3 = C(110, 230, 255), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 47, Parent = f }),
 		badge = Ui.label({ Position = UDim2.fromOffset(4, 71), Size = UDim2.new(1, -8, 0, 17), Text = "ÉQUIPÉ", BackgroundTransparency = 0, BackgroundColor3 = C(40, 150, 75), ZIndex = 47, Parent = f }),
 	}
@@ -222,11 +224,12 @@ local function renderTeam(owned: { [string]: number }, crew: { string })
 		slot.plus.Visible = p == nil
 		slot.name.Text = if p then p.name else "Place libre"
 		slot.name.TextColor3 = if p then WHITE else GREY
-		slot.bonus.Text = if p then PilotView.bonusText(p) else "choisis un pilote"
-		slot.bonus.TextColor3 = if p then C(130, 255, 150) else GREY
+		slot.bonus.Text = if p then PilotView.moneyText(p) else "choisis un pilote"
+		slot.bonus.TextColor3 = if p then PilotView.MONEY else GREY
+		slot.force.Text = if p then PilotView.forceText(p) else ""
 		slot.stroke.Color = if p then RarityConfig.byId[p.rarity].color else DARKGREY
 	end
-	total.Text = "REVENU DES VOITURES " .. PilotView.multiplierText(crew)
+	total.Text = PilotView.teamText(crew)
 
 	local ids = {}
 	for id, n in owned do
@@ -249,7 +252,7 @@ local function renderDetail(owned: { [string]: number }, locks: { [string]: bool
 	equipButton.Visible, lockButton.Visible, sell.button.Visible = n > 0, n > 0, n > 0
 	if not p then
 		dName.Text, dRarity.Text, dBonus.Text = "Choisis un pilote", "", ""
-		dInfo.Text = "Un pilote équipé augmente le revenu de toutes tes voitures."
+		dInfo.Text = "Un pilote équipé augmente l'argent de tes voitures et la Force du tir à la corde."
 		return
 	end
 	local rarity = RarityConfig.byId[p.rarity]
@@ -339,8 +342,9 @@ render = function()
 		card.stroke.Color = if on then WHITE else rarity.color
 		card.stroke.Thickness = if on then 3.5 else 2.5
 		card.name.Text = if known then p.name else "???"
-		card.info.Text = if n > 0 then PilotView.bonusText(p) elseif known then "vendu" else rarity.name
-		card.info.TextColor3 = if n > 0 then C(130, 255, 150) elseif known then GREY else rarity.color
+		card.info.Text = if n > 0 then PilotView.moneyText(p) elseif known then "vendu" else rarity.name
+		card.info.TextColor3 = if n > 0 then PilotView.MONEY elseif known then GREY else rarity.color
+		card.force.Text = if n > 0 then PilotView.forceText(p) else ""
 		card.count.Text = (if locks[id] then "🔒" else "") .. (if n > 1 then "×" .. n else "")
 		card.badge.Visible = table.find(crew, id) ~= nil
 	end

@@ -116,9 +116,21 @@ local function click()
 	Remotes.Launch:FireServer("click", Workspace:GetServerTimeNow())
 end
 
+-- Passe la cinématique d'une voiture déjà obtenue (nil quand il n'y a rien à passer)
+local skipReveal: (() -> ())? = nil
+UI.skipButton.Activated:Connect(function()
+	if skipReveal then
+		skipReveal()
+	end
+end)
+
 UI.launchButton.Activated:Connect(click)
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then
+		return
+	end
+	if skipReveal and (input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonB) then
+		skipReveal()
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.E or input.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -130,6 +142,7 @@ end)
 type Shot = { kind: string, from: Vector3?, to: Vector3?, duration: number?, startedAt: number?, at: Vector3?, angle: number, cine: boolean?, angle0: number?, zone: number?, prev: Vector3?, color: Color3?, boosted: boolean?, kickAt: number?, born: number? }
 local shot: Shot? = nil
 local stopReveal: (() -> ())? = nil
+local revealTicket = 0
 
 local function startShot(s: Shot)
 	shot = s
@@ -314,14 +327,30 @@ Remotes.Hook.OnClientEvent:Connect(function(event)
 		end
 		stopReveal = CaptureReel.play(result, event.startedAt, event.suspense, event.scene)
 		local wait = math.max(0, event.suspense + CaptureReel.presentTime(result, event.scene) - (Workspace:GetServerTimeNow() - event.startedAt))
-		task.delay(wait, function()
-			if phase == "reveal" then
+		revealTicket += 1
+		local ticket = revealTicket
+		local function showCard()
+			if phase == "reveal" and revealTicket == ticket then -- une relance a pu ouvrir une autre roulette
 				phase = "card"
+				skipReveal = nil
 				UI.showCard(result, event.tokens)
 			end
-		end)
+		end
+		task.delay(wait, showCard)
+		-- déjà obtenue : la cinématique peut être passée ; une nouvelle voiture garde toute sa mise en scène
+		skipReveal = if result.isNew
+			then nil
+			else function()
+				if CaptureReel.skip() then
+					skipReveal = nil
+					Sfx.play("click")
+					Remotes.Decide:FireServer("skip") -- lancer auto : le choix automatique avance d'autant
+					task.delay(CaptureReel.SKIP_TIME, showCard)
+				end
+			end
 	elseif event.phase == "closed" or event.phase == "cancel" then
 		phase = "idle"
+		skipReveal = nil
 		ThrowScene.closed()
 		Cinematics.setSpeed(0)
 		Cinematics.cancelThrow()
@@ -389,6 +418,7 @@ RunService.RenderStepped:Connect(function()
 	end
 	local scene = ThrowScene.isCinematic()
 	UI.autoButton.Visible = (inZone or auto) and not scene and not CaptureReel.active() and not UI.raceWatching
+	UI.skipButton.Visible = skipReveal ~= nil and phase == "reveal" and CaptureReel.ready()
 	local canRelease = f ~= nil and not f.released and phase == "flying"
 	UI.launchButton.Visible = (ready and not auto or canRelease) and UserInputService.TouchEnabled
 	UI.launchButton.Text = if canRelease then "DÉCROCHE !" else "LANCER"

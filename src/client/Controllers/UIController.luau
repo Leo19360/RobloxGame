@@ -352,6 +352,27 @@ gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeLaunchButtons)
 scale:GetPropertyChangedSignal("Scale"):Connect(placeLaunchButtons)
 placeLaunchButtons()
 
+------------------------------------------------------------------ passer la cinématique (voiture déjà obtenue)
+-- Écran à part : la roulette de capture (CaptureReel, DisplayOrder 56) couvre le HUD
+do
+	local skipGui = Ui.new("ScreenGui", { Name = "SkipHud", DisplayOrder = 57, ResetOnSpawn = false, ScreenInsets = gui.ScreenInsets, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = gui.Parent }) :: ScreenGui
+	local skipScale = Ui.new("UIScale", { Scale = scale.Scale, Parent = skipGui }) :: UIScale
+	local skipButton = Ui.button({ Name = "Skip", Text = "PASSER", AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(190, 58), BackgroundColor3 = Color3.fromRGB(70, 82, 130), Visible = false, Parent = skipGui }, function() end)
+	Ui.skinPlate(skipButton)
+	UI.skipButton = skipButton
+	local function place()
+		skipScale.Scale = scale.Scale
+		local touch = UserInputService.TouchEnabled
+		-- écran tactile : au-dessus du bouton de saut de Roblox
+		skipButton.Position = if touch then UDim2.new(1, -16, 1, -206) else UDim2.new(1, -24, 1, -24)
+		skipButton.Text = if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then "PASSER (E)" elseif UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then "PASSER (B)" else "PASSER"
+	end
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
+	UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(place)
+	scale:GetPropertyChangedSignal("Scale"):Connect(place)
+	place()
+end
+
 ------------------------------------------------------------------ vol du crochet : distance et zone traversée
 local flight = Ui.new("Frame", { Name = "Flight", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 64), Size = UDim2.fromOffset(520, 110), BackgroundTransparency = 1, Visible = false, Parent = gui })
 local flightDistance = Ui.label({ Size = UDim2.new(1, 0, 0, 64), Text = "0 m", Parent = flight })

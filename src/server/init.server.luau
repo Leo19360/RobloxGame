@@ -17,6 +17,7 @@ local GameConfig = require(Shared.Config.GameConfig)
 
 local Services = script:WaitForChild("Services")
 local PlayerDataService = require(Services.PlayerDataService)
+local PerksService = require(Services.PerksService)
 local WorldBuilder = require(Services.WorldBuilder)
 local CarService = require(Services.CarService)
 local ZoneService = require(Services.ZoneService)
@@ -74,6 +75,9 @@ local function sendState(player: Player)
 		index = profile.index,
 		stats = profile.stats,
 		income = BaseService.incomeOf(profile),
+		moneyMult = PerksService.moneyMult(profile), -- revenu d'une voiture × ce nombre
+		saleMult = PerksService.saleMult(profile), -- prix de vente d'une voiture × ce nombre
+		passes = PerksService.owned(profile),
 		base = player:GetAttribute("BaseIndex"),
 		saving = PlayerDataService.isSaving(player),
 		tokens = profile.tokens,
@@ -96,6 +100,7 @@ end
 PlayerDataService.Changed:Connect(function(player: Player, profile: PlayerDataService.Profile)
 	player:SetAttribute("Money", profile.money)
 	player:SetAttribute("CarCount", #profile.cars)
+	PerksService.refresh(player, profile)
 	if not dirty[player] then
 		dirty[player] = true
 		task.defer(function()
@@ -188,6 +193,7 @@ local function onPlayerAdded(player: Player)
 	end
 	player:SetAttribute("Money", profile.money)
 	player:SetAttribute("CarCount", #profile.cars)
+	PerksService.refresh(player, profile)
 	TrainingService.onLoaded(player, profile)
 	RebirthService.onLoaded(player, profile)
 	LeaderboardService.onLoaded(player, profile)
@@ -245,6 +251,15 @@ if RunService:IsStudio() then
 		if grant.hook then
 			profile.hooks[grant.hook] = true
 			profile.hook = grant.hook
+		end
+		for id, n in grant.pilots or {} do
+			profile.pilots[id] = n
+		end
+		if grant.crew then
+			profile.crew = grant.crew
+		end
+		for pass, on in grant.passes or {} do
+			PerksService.set(player, pass, on)
 		end
 		PlayerDataService.changed(player)
 		BaseService.refresh(player)

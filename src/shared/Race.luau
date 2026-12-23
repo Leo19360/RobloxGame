@@ -10,7 +10,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local RaceConfig = require(Shared.Config.RaceConfig)
-local CarSpeed = require(Shared.CarSpeed)
 local EconomyConfig = require(Shared.Config.EconomyConfig)
 
 local Race = {}
@@ -29,6 +28,7 @@ export type Entry = {
 	userId: number?,
 	name: string,
 	carId: string,
+	look: any?, -- peinture, roues et aileron choisis à l'atelier (CarStats.look)
 	slot: number, -- case de la grille (1 = pole position)
 	s0: number, -- distance de départ (négative : derrière la ligne)
 	delay: number, -- décalage de départ (secondes)
@@ -37,14 +37,15 @@ export type Entry = {
 
 export type Knot = { t: number, s: number, v: number }
 
--- Vitesse de base d'une voiture : selon sa zone et sa rareté (Shared.CarSpeed), adoucie par SPEED_POWER.
-function Race.baseSpeed(carId: string): number
-	return RaceConfig.BASE_SPEED * CarSpeed.mult(carId) ^ RaceConfig.SPEED_POWER
+-- Vitesse de base d'une voiture : mult selon sa zone, sa rareté et son moteur (CarStats.speed, CarSpeed.mult),
+-- adoucie par SPEED_POWER.
+function Race.baseSpeed(mult: number): number
+	return RaceConfig.BASE_SPEED * mult ^ RaceConfig.SPEED_POWER
 end
 
 -- Tire la vitesse de chaque tour (serveur).
-function Race.draw(random: Random, carId: string): { number }
-	local base = Race.baseSpeed(carId)
+function Race.draw(random: Random, mult: number): { number }
+	local base = Race.baseSpeed(mult)
 	local speeds = {}
 	for i = 1, RaceConfig.LAPS do
 		speeds[i] = base * (1 + random:NextNumber(-RaceConfig.VARIANCE, RaceConfig.VARIANCE))

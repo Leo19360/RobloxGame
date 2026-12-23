@@ -23,6 +23,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CarConfig = require(Shared.Config.CarConfig)
+local CarStats = require(Shared.CarStats)
 local HookConfig = require(Shared.Config.HookConfig)
 local GameConfig = require(Shared.Config.GameConfig)
 local BaseConfig = require(Shared.Config.BaseConfig)
@@ -177,14 +178,14 @@ local function reconcile(data: any): Profile
 	end
 	data.cars = kept
 	-- base et garage : les anciens profils posent leurs meilleures voitures ; jamais plus que les
-	-- places de la base (les moins chères vont au garage, aucune voiture n'est perdue)
+	-- places de la base (les moins bonnes vont au garage, aucune voiture n'est perdue)
 	local slots = BaseConfig.slots(data.baseLevel)
-	local byValue = table.clone(kept)
-	table.sort(byValue, function(a, b)
-		return CarConfig.byId[a.carId].value > CarConfig.byId[b.carId].value
+	local byRank = table.clone(kept)
+	table.sort(byRank, function(a, b)
+		return CarStats.rank(a, kept) > CarStats.rank(b, kept)
 	end)
 	local placed = 0
-	for _, car in byValue do
+	for _, car in byRank do
 		if not data.garageReady and placed < slots then
 			car.b = true
 		end

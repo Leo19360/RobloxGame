@@ -29,6 +29,7 @@ export type Car = {
 	hover: boolean?,
 	kit: boolean?, -- modèle en pièces généré (Shared.CarModels.<id>)
 	height: number?,
+	special: { share: number, min: number, speed: number }?, -- voiture à part (CarStats) : revenu et vitesse suivent le joueur
 }
 
 local CarRoster = require(script.Parent.CarRoster)

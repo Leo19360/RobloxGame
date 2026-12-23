@@ -116,6 +116,7 @@ local current: {
 }? = nil
 local announceAt: number? = nil
 local watching = false
+local resultsTicket = 0 -- numéro des derniers résultats reçus (le podium attend la fin d'un lancer)
 local throwing = false -- lancer en cours (jusqu'au choix garder / vendre) : la caméra est à lui, le tableau est caché
 
 local function serverNow(): number
@@ -194,6 +195,7 @@ end
 
 local function onStart(race: any, points: { Vector3 })
 	clear()
+	resultsTicket += 1
 	podium.Visible = false -- résultats de la course précédente
 	announceAt = nil
 	local path = Race.path(points)
@@ -266,7 +268,15 @@ local function onResults(results: { any })
 		myReward.Text = "Possède une voiture pour courir au prochain Grand Prix !"
 		myReward.TextColor3 = SILVER
 	end
-	podium.Visible = true
+	-- pendant un lancer (vol, roulette, carte de choix), le podium attend : il cachait la voiture gagnée
+	resultsTicket += 1
+	local ticket = resultsTicket
+	task.spawn(function()
+		while throwing and resultsTicket == ticket do
+			task.wait(0.2)
+		end
+		podium.Visible = resultsTicket == ticket
+	end)
 end
 
 ------------------------------------------------------------------ caméra « voir la course »

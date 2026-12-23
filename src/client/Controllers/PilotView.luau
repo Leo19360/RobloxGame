@@ -19,12 +19,32 @@ function PilotView.chanceText(p: PilotConfig.Pilot): string
 	return PilotView.percent(PilotConfig.chanceOf(p))
 end
 
+-- Les deux bonus d'un pilote équipé : argent (revenu des voitures) et Force (tir à la corde)
+PilotView.MONEY = Color3.fromRGB(130, 255, 150)
+PilotView.FORCE = Color3.fromRGB(255, 176, 92)
+
+function PilotView.moneyText(p: PilotConfig.Pilot): string
+	return "+" .. comma(tostring(p.bonus)) .. " % argent"
+end
+
+function PilotView.forceText(p: PilotConfig.Pilot): string
+	return "+" .. comma(tostring(p.force)) .. " % Force"
+end
+
 function PilotView.bonusText(p: PilotConfig.Pilot): string
-	return "+" .. comma(tostring(p.bonus)) .. " % revenu"
+	return PilotView.moneyText(p) .. " · " .. PilotView.forceText(p)
+end
+
+local function times(x: number): string
+	return "×" .. comma((string.format("%.2f", x):gsub("%.?0+$", "")))
 end
 
 function PilotView.multiplierText(crew: { string }): string
-	return "×" .. comma((string.format("%.2f", PilotConfig.multiplier(crew)):gsub("%.?0+$", "")))
+	return times(PilotConfig.multiplier(crew))
+end
+
+function PilotView.teamText(crew: { string }): string
+	return string.format("ARGENT %s  ·  FORCE %s", times(PilotConfig.multiplier(crew)), times(PilotConfig.forceMultiplier(crew)))
 end
 
 -- Met un modèle (face vers -Z) dans un ViewportFrame : centerY au milieu de l'image, spanY studs de haut visibles

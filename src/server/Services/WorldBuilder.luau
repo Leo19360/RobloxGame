@@ -1309,7 +1309,7 @@ local function gachaPodium(static: Instance, cf: CFrame, color: Color3)
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
 		local g = gui(banner, face, Vector2.new(780, 132))
 		label(g, "PILOTES", UDim2.fromScale(0.96, 0.62), UDim2.fromScale(0.02, 0.04), C(255, 225, 110))
-		label(g, "Ouvre un œuf, équipe 3 pilotes : + de revenu !", UDim2.fromScale(0.96, 0.3), UDim2.fromScale(0.02, 0.66), C(235, 235, 245), Enum.Font.GothamBold)
+		label(g, "3 pilotes équipés : + d'argent et + de Force !", UDim2.fromScale(0.96, 0.3), UDim2.fromScale(0.02, 0.66), C(235, 235, 245), Enum.Font.GothamBold)
 	end
 
 	-- Socles des œufs

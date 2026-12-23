@@ -11,11 +11,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CarConfig = require(Shared.Config.CarConfig)
 local BaseConfig = require(Shared.Config.BaseConfig)
+local CarStats = require(Shared.CarStats)
 local Format = require(Shared.Format)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local Remotes = require(Shared.Remotes)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local PerksService = require(script.Parent.PerksService)
 local BaseService = require(script.Parent.BaseService)
 
 local GarageService = {}
@@ -32,9 +34,9 @@ local function notify(player: Player, text: string, color: Color3?)
 	Remotes.Notify:FireClient(player, text, color)
 end
 
-local function valueOf(owned: PlayerDataService.OwnedCar): number
-	local car = CarConfig.byId[owned.carId]
-	return if car then car.value else 0
+-- Classement (meilleure voiture d'abord) : ce qu'elle rapporte
+local function rankOf(profile: PlayerDataService.Profile, owned: PlayerDataService.OwnedCar): number
+	return CarStats.rank(owned, profile.cars)
 end
 
 function GarageService.placedCount(profile: PlayerDataService.Profile): number
@@ -49,7 +51,7 @@ end
 
 -- Ajoute une voiture au profil (capture, cadeau, admin) et décide où elle va :
 -- sur la base s'il reste une place ; sinon, en placement auto, elle remplace la moins chère
--- de la base si elle vaut plus ; sinon au garage. Renvoie l'entrée et sa destination.
+-- de la base si elle rapporte plus ; sinon au garage. Renvoie l'entrée et sa destination.
 function GarageService.add(profile: PlayerDataService.Profile, uid: number, carId: string): (PlayerDataService.OwnedCar, string)
 	local entry: PlayerDataService.OwnedCar = { uid = uid, carId = carId, t = os.time() }
 	table.insert(profile.cars, entry)
@@ -60,11 +62,11 @@ function GarageService.add(profile: PlayerDataService.Profile, uid: number, carI
 	if profile.autoPlace then
 		local weakest: PlayerDataService.OwnedCar? = nil
 		for _, owned in profile.cars do
-			if owned.b and (not weakest or valueOf(owned) < valueOf(weakest)) then
+			if owned.b and (not weakest or rankOf(profile, owned) < rankOf(profile, weakest)) then
 				weakest = owned
 			end
 		end
-		if weakest and valueOf(weakest) < valueOf(entry) then
+		if weakest and rankOf(profile, weakest) < rankOf(profile, entry) then
 			weakest.b = nil
 			entry.b = true
 			return entry, "swap"
@@ -87,7 +89,7 @@ end
 
 local function sellAt(player: Player, profile: PlayerDataService.Profile, i: number): number
 	local owned = table.remove(profile.cars, i) :: PlayerDataService.OwnedCar
-	local value = valueOf(owned)
+	local value = math.floor(CarStats.value(owned) * PerksService.saleMult(profile))
 	profile.money += value
 	profile.stats.earned += value
 	profile.stats.sold += 1
@@ -96,21 +98,30 @@ local function sellAt(player: Player, profile: PlayerDataService.Profile, i: num
 	return value
 end
 
-local function byValue(profile: PlayerDataService.Profile): { PlayerDataService.OwnedCar }
+local function byRank(profile: PlayerDataService.Profile): { PlayerDataService.OwnedCar }
 	local sorted = table.clone(profile.cars)
+	local ranks: { [any]: number } = {}
+	for _, owned in sorted do
+		ranks[owned] = rankOf(profile, owned)
+	end
 	table.sort(sorted, function(a, b)
-		local va, vb = valueOf(a), valueOf(b)
-		if va ~= vb then
-			return va > vb
+		if ranks[a] ~= ranks[b] then
+			return ranks[a] > ranks[b]
 		end
 		return a.uid < b.uid
 	end)
 	return sorted
 end
 
+-- Une voiture à part (hypercar, pass de combat) ne se vend jamais
+local function sellable(owned: PlayerDataService.OwnedCar): boolean
+	local car = CarConfig.byId[owned.carId]
+	return not owned.l and car ~= nil and car.special == nil
+end
+
 local function placeBest(profile: PlayerDataService.Profile)
 	local slots = GarageService.slots(profile)
-	for i, owned in byValue(profile) do
+	for i, owned in byRank(profile) do
 		owned.b = if i <= slots then true else nil
 	end
 end
@@ -118,7 +129,7 @@ end
 -- Places libres : les meilleures voitures du garage montent sur la base (base améliorée)
 function GarageService.fill(profile: PlayerDataService.Profile)
 	local left = GarageService.slots(profile) - GarageService.placedCount(profile)
-	for _, owned in byValue(profile) do
+	for _, owned in byRank(profile) do
 		if left <= 0 then
 			break
 		end
@@ -132,7 +143,7 @@ end
 -- Trop de voitures pour la base : les moins chères retournent au garage (niveau baissé par l'admin)
 function GarageService.fit(profile: PlayerDataService.Profile)
 	local left = GarageService.slots(profile)
-	for _, owned in byValue(profile) do
+	for _, owned in byRank(profile) do
 		if owned.b then
 			if left <= 0 then
 				owned.b = nil
@@ -182,6 +193,10 @@ local actions: { [string]: (Player, PlayerDataService.Profile, any) -> boolean }
 			return false
 		end
 		local car = CarConfig.byId[owned.carId]
+		if not sellable(owned) then
+			notify(player, car.name .. " est unique : elle ne se vend pas", Color3.fromRGB(255, 200, 80))
+			return false
+		end
 		local value = sellAt(player, profile, i)
 		notify(player, string.format("%s vendue %s", car.name, Format.money(value)), RarityConfig.byId[car.rarity].color)
 		return true
@@ -195,7 +210,7 @@ local actions: { [string]: (Player, PlayerDataService.Profile, any) -> boolean }
 		local total, n = 0, 0
 		for i = #profile.cars, 1, -1 do
 			local owned = profile.cars[i]
-			if not owned.b and not owned.l then
+			if not owned.b and sellable(owned) then
 				total += sellAt(player, profile, i)
 				n += 1
 			end

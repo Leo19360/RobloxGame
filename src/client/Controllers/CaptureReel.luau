@@ -983,6 +983,7 @@ type Session = {
 	sceneTried: boolean,
 	present: number,
 	cleared: number,
+	skipped: boolean, -- le joueur a passé la cinématique (CaptureReel.skip)
 }
 local current: Session? = nil
 local token = 0
@@ -1896,7 +1897,7 @@ local function update(s: Session, dt: number)
 		local rig = s.visible[k]
 		-- une demi-seconde après l'arrêt les voisines sont effacées : on les retire pour de bon (rendues
 		-- transparentes, leur ombre noire se détachait encore sur le ciel clair des scènes signature)
-		if s.stopped and k ~= dir.slots and t - s.stopTime > 0.45 then
+		if k ~= dir.slots and (s.skipped or (s.stopped and t - s.stopTime > 0.45)) then
 			if rig then
 				releaseRig(rig)
 				s.visible[k] = nil
@@ -2091,7 +2092,8 @@ local function update(s: Session, dt: number)
 		stageFx.brightness = nil
 	end
 	if s.dof then
-		s.dof.FocusDistance = (camera.CFrame.Position - at(0, 2, 0).Position).Magnitude
+		-- caméra du plateau (s.camCf) : au début de l'image, camera.CFrame est encore celle du personnage
+		s.dof.FocusDistance = (s.camCf.Position - at(0, 2, 0).Position).Magnitude
 		if s.scene then
 			-- scène signature : tout le décor de la voiture reste net
 			s.dof.InFocusRadius = 50
@@ -2366,6 +2368,7 @@ function CaptureReel.play(result: any, startedAt: number, suspense: number, scen
 		sceneTried = false,
 		present = CaptureReel.presentTime(result, sceneTime),
 		cleared = 0,
+		skipped = false,
 	}
 	if sceneTime and sceneTime > 0 and Signature.has(result.carId) then
 		s.sceneDur = sceneTime
@@ -2470,6 +2473,66 @@ function CaptureReel.play(result: any, startedAt: number, suspense: number, scen
 			end
 		end)
 	end
+end
+
+-- Passe la cinématique : la roulette s'arrête tout de suite sur la gagnante, la scène signature est coupée et la
+-- voiture est présentée ; la carte de choix peut arriver SKIP_TIME s plus tard. Rend faux s'il n'y a rien à passer
+-- (plateau pas encore en place, fermeture en cours, déjà passé).
+CaptureReel.SKIP_TIME = 0.6
+function CaptureReel.skip(): boolean
+	local s, st = current, stage
+	if not s or not st or s.closing or s.skipped or not st.model.Parent then
+		return false
+	end
+	s.skipped = true
+	setWipe(2)
+	if s.scene then
+		s.scene.stop()
+		s.scene = nil
+	end
+	s.sceneDur = 0
+	if s.cleared ~= 0 then
+		s.cleared = 0
+		clearStage(st, 0)
+	end
+	local w = s.winner :: any
+	if w then
+		-- la scène a pu cacher la voiture ou son podium
+		for _, p in podParts(w) do
+			p.LocalTransparencyModifier = 0
+		end
+		if w.sceneHide and w.sceneHide > 0 then
+			w.sceneHide = 0
+			for _, p in w.car:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.LocalTransparencyModifier = 0
+				end
+			end
+			w.car:SetAttribute("Silhouette", false)
+		end
+	end
+	-- on avance l'horloge de la session : l'arrêt (onStop) et l'apparition se jouent d'un trait
+	local t = serverNow() - s.startedAt
+	if not s.stopped then
+		s.breath = true
+		s.revealDur = math.min(s.revealDur, 0.5)
+		s.startedAt -= math.max(0, s.stopAt - t)
+		s.present = CaptureReel.SKIP_TIME
+	else
+		local since = t - s.stopTime
+		if since < s.revealDur then
+			s.startedAt -= s.revealDur - since
+			since = s.revealDur
+		end
+		s.present = math.min(s.present, since)
+	end
+	return true
+end
+
+-- Vrai quand le plateau est en place : la cinématique peut être passée
+function CaptureReel.ready(): boolean
+	local s, st = current, stage
+	return s ~= nil and st ~= nil and st.model.Parent ~= nil and not s.closing and not s.skipped
 end
 
 -- Vrai pendant que la roulette tient la caméra

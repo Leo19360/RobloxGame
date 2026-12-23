@@ -9,16 +9,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local CarConfig = require(Shared.Config.CarConfig)
 local GameConfig = require(Shared.Config.GameConfig)
-local RebirthConfig = require(Shared.Config.RebirthConfig)
-local PilotConfig = require(Shared.Config.PilotConfig)
 local WorldLayout = require(Shared.WorldLayout)
 local TrackPath = require(Shared.TrackPath)
 local CarFactory = require(Shared.CarFactory)
-local CarSpeed = require(Shared.CarSpeed)
+local CarStats = require(Shared.CarStats)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local PerksService = require(script.Parent.PerksService)
 
 local BaseService = {}
 
@@ -89,16 +87,15 @@ function BaseService.baseOf(player: Player): Model?
 	return if i then bases[i] else nil
 end
 
--- Revenu passif total d'un joueur (voitures posées sur la base) × renaissances × pilotes équipés.
+-- Revenu passif total d'un joueur (voitures posées sur la base) × renaissances × pilotes équipés × passes.
 function BaseService.incomeOf(profile: PlayerDataService.Profile): number
 	local total = 0
 	for _, owned in profile.cars do
-		local car = CarConfig.byId[owned.carId]
-		if car and (owned.b or not GameConfig.INCOME_ONLY_IN_BASE) then
-			total += car.income
+		if owned.b or not GameConfig.INCOME_ONLY_IN_BASE then
+			total += CarStats.income(owned, profile.cars)
 		end
 	end
-	return total * RebirthConfig.multiplier(profile.rebirths) * PilotConfig.multiplier(profile.crew)
+	return total * PerksService.moneyMult(profile)
 end
 
 function BaseService.payIncome(player: Player)
@@ -134,9 +131,9 @@ local function rebuild(player: Player)
 		end
 	end
 	table.sort(sorted, function(a, b)
-		local ca, cb = CarConfig.byId[a.carId], CarConfig.byId[b.carId]
-		if ca.value ~= cb.value then
-			return ca.value > cb.value
+		local ra, rb = CarStats.rank(a, profile.cars), CarStats.rank(b, profile.cars)
+		if ra ~= rb then
+			return ra > rb
 		end
 		return a.uid < b.uid
 	end)
@@ -149,7 +146,7 @@ local function rebuild(player: Player)
 		local model = CarFactory.build(sorted[i].carId, false, true)
 		model.Name = "TrackCar"
 		local s0 = (i - 1) * loop / onTrack
-		local speed = CarSpeed.track(sorted[i].carId) -- selon la zone et la rareté ; les plus rapides doublent
+		local speed = CarStats.track(sorted[i], profile.cars) -- selon la zone, la rareté et le moteur ; les plus rapides doublent
 		model:SetAttribute("S0", s0)
 		model:SetAttribute("Speed", speed)
 		model:SetAttribute("Base", base:GetAttribute("Index"))

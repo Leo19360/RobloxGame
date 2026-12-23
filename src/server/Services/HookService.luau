@@ -21,7 +21,6 @@ local ZoneConfig = require(Shared.Config.ZoneConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local GameConfig = require(Shared.Config.GameConfig)
 local HookConfig = require(Shared.Config.HookConfig)
-local RebirthConfig = require(Shared.Config.RebirthConfig)
 local WorldLayout = require(Shared.WorldLayout)
 local Odds = require(Shared.Odds)
 local CarConfig = require(Shared.Config.CarConfig)
@@ -29,6 +28,7 @@ local Format = require(Shared.Format)
 local Remotes = require(Shared.Remotes)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local PerksService = require(script.Parent.PerksService)
 local BaseService = require(script.Parent.BaseService)
 local GarageService = require(script.Parent.GarageService)
 
@@ -149,7 +149,7 @@ function HookService.luckFor(player: Player): number
 	-- bonus de chance du serveur lancé depuis le panneau admin (AdminService, attribut ServerLuck)
 	local boost = workspace:GetAttribute("ServerLuck")
 	local mult = if type(boost) == "number" and boost > 1 then boost else 1
-	return HookConfig.luckOf(profile and profile.hook) * mult
+	return HookConfig.luckOf(profile and profile.hook) * mult * (if profile then PerksService.luckMult(profile) else 1)
 end
 
 ------------------------------------------------------------------ fin d'un lancer
@@ -233,6 +233,20 @@ local function finish(player: Player, state: State, choice: string)
 end
 
 ------------------------------------------------------------------ tirage et révélation
+-- Choix automatique dans `delay` secondes (remplace celui qui était programmé)
+local function decideLater(player: Player, state: State, result: Result, delay: number)
+	if state.autoDecide then
+		pcall(task.cancel, state.autoDecide)
+	end
+	state.autoDecide = task.delay(delay, function()
+		state.autoDecide = nil
+		if state.pending == result then
+			local keep = not state.auto or RarityConfig.byId[result.rarity].index >= GameConfig.AUTO_KEEP_FROM
+			finish(player, state, if keep then "keep" else "sell")
+		end
+	end)
+end
+
 local function reveal(player: Player, state: State, zoneIndex: number, luck: number, rerolled: boolean)
 	local profile = PlayerDataService.get(player)
 	local at = state.impact
@@ -253,8 +267,8 @@ local function reveal(player: Player, state: State, zoneIndex: number, luck: num
 		carId = car.id,
 		name = car.name,
 		rarity = car.rarity,
-		value = math.floor(car.value * RebirthConfig.multiplier(profile.rebirths)),
-		income = car.income * RebirthConfig.multiplier(profile.rebirths),
+		value = math.floor(car.value * PerksService.saleMult(profile)),
+		income = car.income * PerksService.moneyMult(profile), -- ce qu'elle rapportera vraiment sur la base
 		zone = zoneIndex,
 		chance = chance,
 		rerolled = rerolled,
@@ -293,14 +307,7 @@ local function reveal(player: Player, state: State, zoneIndex: number, luck: num
 	end
 
 	-- Choix automatique : rapide en lancer auto, sinon la voiture est gardée au bout d'un moment
-	local delay = suspense + scene + (if state.auto then GameConfig.AUTO_DECIDE_AFTER else GameConfig.AUTO_KEEP_AFTER)
-	state.autoDecide = task.delay(delay, function()
-		state.autoDecide = nil
-		if state.pending == result then
-			local keep = not state.auto or rarity.index >= GameConfig.AUTO_KEEP_FROM
-			finish(player, state, if keep then "keep" else "sell")
-		end
-	end)
+	decideLater(player, state, result, suspense + scene + (if state.auto then GameConfig.AUTO_DECIDE_AFTER else GameConfig.AUTO_KEEP_AFTER))
 end
 
 ------------------------------------------------------------------ lancer
@@ -538,6 +545,12 @@ function HookService.init()
 		end
 		if choice == "keep" or choice == "sell" then
 			finish(player, state, choice :: string)
+		elseif choice == "skip" then
+			-- cinématique passée : seulement pour une voiture déjà obtenue, et seulement utile en lancer auto
+			local result = state.pending
+			if result and state.auto and not result.isNew and state.autoDecide then
+				decideLater(player, state, result, GameConfig.AUTO_DECIDE_AFTER)
+			end
 		elseif choice == "reroll" then
 			local profile = PlayerDataService.get(player)
 			local result = state.pending

@@ -17,9 +17,9 @@ local Remotes = require(Shared.Remotes)
 local WorldLayout = require(Shared.WorldLayout)
 local ZoneConfig = require(Shared.Config.ZoneConfig)
 local TrainingConfig = require(Shared.Config.TrainingConfig)
-local RebirthConfig = require(Shared.Config.RebirthConfig)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
+local PerksService = require(script.Parent.PerksService)
 local BaseService = require(script.Parent.BaseService)
 
 local TrainingService = {}
@@ -74,7 +74,7 @@ local function addForce(player: Player, profile: PlayerDataService.Profile, amou
 	local before = ZoneConfig.unlockedFor(profile.force)
 	-- boost de Force du serveur lancé depuis le panneau admin (AdminService, attribut ServerForceBoost)
 	local boost = workspace:GetAttribute("ServerForceBoost")
-	profile.force += amount * RebirthConfig.multiplier(profile.rebirths) * (if type(boost) == "number" and boost > 1 then boost else 1)
+	profile.force += amount * PerksService.forceMult(profile) * (if type(boost) == "number" and boost > 1 then boost else 1)
 	player:SetAttribute("Force", profile.force)
 	local after = ZoneConfig.unlockedFor(profile.force)
 	for i = before + 1, after do

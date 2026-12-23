@@ -9,8 +9,8 @@
 -- Vente : argent du profil + pilote.value. Un pilote verrouillé, ou le dernier exemplaire d'un pilote équipé,
 -- ne se vend pas. Un pilote vendu reste découvert (0 exemplaire dans le profil).
 -- Le client reçoit Remotes.Gacha:FireClient(player, { egg, pilot, count, isNew, equipped }) et joue l'ouverture.
--- Les pilotes équipés montent sur les marches du podium de la base du joueur (dossier Pilots) et
--- augmentent son revenu (BaseService.incomeOf × PilotConfig.multiplier).
+-- Les pilotes équipés montent sur les marches du podium de la base du joueur (dossier Pilots) et augmentent son
+-- argent (PilotConfig.multiplier) et sa Force (PilotConfig.forceMultiplier) : voir PerksService.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -41,7 +41,7 @@ local function notify(player: Player, text: string, color: Color3?)
 end
 
 local function bonusText(pilot: PilotConfig.Pilot): string
-	return "+" .. (tostring(pilot.bonus):gsub("%.", ",")) .. " % de revenu"
+	return string.format("+%s %% d'argent et +%s %% de Force", (tostring(pilot.bonus):gsub("%.", ",")), (tostring(pilot.force):gsub("%.", ",")))
 end
 
 -- Pilotes équipés sur les marches du podium : le plus fort sur la 1re marche.
@@ -183,7 +183,7 @@ local onAll: { [string]: (Profile) -> (boolean, string?, Color3?) } = {
 			return false
 		end
 		profile.crew = {}
-		return true, "Ton équipe est vide : tes voitures n'ont plus de bonus", ORANGE
+		return true, "Ton équipe est vide : plus de bonus d'argent ni de Force", ORANGE
 	end,
 	sellDoubles = function(profile)
 		local total, count = 0, 0
