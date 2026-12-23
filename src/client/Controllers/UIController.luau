@@ -68,7 +68,7 @@ local function dash(name: string, x: number, width: number, color: Color3, icon:
 	return plate, Ui.new("UIScale", { Parent = badge })
 end
 local moneyPlate, moneyPop = dash("MoneyPlate", 0, 284, CASH, HudIcons.cash)
-local forcePlate, forcePop = dash("ForcePlate", 282, 298, POWER, HudIcons.tiles.training)
+local forcePlate, forcePop = dash("ForcePlate", 282, 298, POWER, HudIcons.strength)
 
 local LEFT = Enum.TextXAlignment.Left
 local moneyLabel = Ui.heavy({ Name = "Money", Position = UDim2.fromOffset(84, 5), Size = UDim2.fromOffset(176, 34), Text = "0 $", TextXAlignment = LEFT, ZIndex = 4, Parent = moneyPlate }, 3)
@@ -186,12 +186,13 @@ local zoneMarks = {
 }
 local zoneText = Ui.heavy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -2), Size = UDim2.new(1, -72, 0, 23), Text = "", ZIndex = 3, Parent = zonePill }, 2.5)
 
+local cinematic = false -- une scène a pris la caméra : UI.setCinematic
 function UI.setZone(text: string, color: Color3?)
 	zoneText.Text = text
 	for _, mark in zoneMarks do
 		mark.ImageColor3 = color or Color3.fromRGB(110, 118, 150)
 	end
-	zonePill.Visible = text ~= ""
+	zonePill.Visible = text ~= "" and not cinematic
 end
 
 ------------------------------------------------------------------ messages
@@ -562,11 +563,31 @@ function UI.hideCard()
 end
 
 ------------------------------------------------------------------ déplacements rapides (haut centre)
--- Trois gros boutons en haut au centre : Ma base, Lancer, Colline (icône du pack + nom)
+-- Trois gros boutons en haut au centre : Ma base, Lancer, Atelier (icône du pack + nom)
 MenuDock.attach(gui)
+-- Une fois le personnage arrivé, la caméra se remet derrière lui : on voit l'endroit où l'on va
+local function lookAhead()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart")) then
+		return
+	end
+	local from = root.Position
+	for _ = 1, 40 do
+		task.wait(0.05)
+		if (root.Position - from).Magnitude > 15 then
+			local camera = Workspace.CurrentCamera
+			if camera.CameraType == Enum.CameraType.Custom then
+				local focus = root.Position + Vector3.new(0, 2, 0)
+				camera.CFrame = CFrame.lookAt(focus - root.CFrame.LookVector * 14 + Vector3.new(0, 4, 0), focus)
+			end
+			return
+		end
+	end
+end
 local travelBar = Ui.new("Frame", { Name = "TravelBar", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(0, 58), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1, Parent = gui }) :: Frame
 Ui.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 0), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center, Parent = travelBar })
-for i, item in { { "Ma base", "base", "🏠", Color3.fromRGB(70, 190, 95) }, { "Lancer", "alley", "🎯", Color3.fromRGB(245, 130, 35) }, { "Colline", "training", "⛰️", Color3.fromRGB(70, 145, 245) } } do
+for i, item in { { "Ma base", "base", "🏠", Color3.fromRGB(70, 190, 95) }, { "Lancer", "alley", "🎯", Color3.fromRGB(245, 130, 35) }, { "Atelier", "training", "🎨", Color3.fromRGB(70, 145, 245) } } do
 	local b: TextButton = Ui.new("TextButton", { Name = item[2], Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(170, 56), LayoutOrder = i, Parent = travelBar })
 	b.BackgroundTransparency = 1
 	Ui.plate(item[4], 56, { Name = "Plate", Size = UDim2.fromScale(1, 1), Parent = b })
@@ -583,6 +604,7 @@ for i, item in { { "Ma base", "base", "🏠", Color3.fromRGB(70, 190, 95) }, { "
 		sc.Scale = 0.9
 		TweenService:Create(sc, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 		Sfx.play("click")
+		task.spawn(lookAhead)
 		Remotes.Travel:FireServer(item[2])
 	end)
 end
@@ -644,7 +666,6 @@ end
 UI.raceWatching = false -- caméra « voir la course » active : HUD de lancer masqué, clic sans effet
 
 -- Le tableau de bord laisse la place à la carte de la voiture gagnée
-local cinematic = false
 local function showStats()
 	stats.Visible = not cinematic and not card.Visible
 end

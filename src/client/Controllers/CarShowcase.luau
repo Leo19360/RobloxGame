@@ -5,13 +5,14 @@
 -- Fond dégradé et anneau de plaque à la couleur de la rareté. Rien n'est créé hors du cadre.
 --
 --   local sc = CarShowcase.new(viewport)
---   sc:show(carId)     -- change de voiture (animation d'entrée)
+--   sc:show(carId, look)  -- change de voiture (animation d'entrée) ; look : réglages de l'atelier (CarStats.look)
 --   sc:step(dt)        -- à chaque image tant que le cadre est visible
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CarFactory = require(Shared.CarFactory)
+local CarStats = require(Shared.CarStats)
 local CarConfig = require(Shared.Config.CarConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 
@@ -25,7 +26,7 @@ export type Showcase = typeof(setmetatable({} :: {
 	camera: Camera,
 	world: WorldModel,
 	model: Model?,
-	carId: string?,
+	key: string?, -- voiture et look affichés
 	base: CFrame,
 	size: Vector3,
 	disc: Part,
@@ -74,7 +75,7 @@ function CarShowcase.new(view: ViewportFrame): Showcase
 		camera = camera,
 		world = world,
 		model = nil,
-		carId = nil,
+		key = nil,
 		base = CFrame.identity,
 		size = Vector3.one,
 		disc = disc,
@@ -88,11 +89,12 @@ function CarShowcase.new(view: ViewportFrame): Showcase
 	return self
 end
 
-function CarShowcase.show(self: Showcase, carId: string?)
-	if carId == self.carId then
+function CarShowcase.show(self: Showcase, carId: string?, look: CarStats.Look?)
+	local key = if carId then CarStats.lookKey(carId, look) else nil
+	if key == self.key then
 		return
 	end
-	self.carId = carId
+	self.key = key
 	if self.model then
 		self.model:Destroy()
 		self.model = nil
@@ -100,7 +102,7 @@ function CarShowcase.show(self: Showcase, carId: string?)
 	if not carId then
 		return
 	end
-	local model = CarFactory.build(carId, false, false)
+	local model = CarFactory.build(carId, false, false, look)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true

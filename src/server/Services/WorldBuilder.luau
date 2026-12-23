@@ -10,11 +10,11 @@
 --
 -- Workspace.Map
 --   Island         sol en damier, falaises, dessous, reliefs, rochers, murs invisibles
---   Spawn          la longue place : garage d'exposition, machine, portail, marché, cercle
+--   Spawn          la longue place : garage d'exposition, portail, marché, cercle
 --                  d'apparition, ligne à damier, route vers la zone de lancer
 --   MainAlley      LaunchZone (dépanneuse, vitre) + Zones/Zone1..8 (arche dorée, route, biome)
 --   PlayerBases    Base1..6 en rangée derrière la place (portail, podium, tir à la corde, Circuit selon le niveau)
---   TrainingArea   la colline d'entraînement (coin avant gauche de l'île)
+--   TrainingArea   la colline et l'atelier où l'on personnalise ses voitures (coin avant gauche de l'île)
 --   SecretIslet    l'îlot oublié, accessible par des pierres flottantes depuis la colline
 --   Sky            nuages et îlots aux anneaux dorés
 
@@ -759,14 +759,14 @@ end
 ------------------------------------------------------------------ la ville du spawn (hub)
 -- Plan du spawn (vue de dessus, la route des zones partant vers -Z) : les 6 circuits en rangée à
 -- l'arrière, la ville devant eux (blocs générés par blender/town.py). De -X à +X, au centre de
--- pâtés de maisons : le garage d'exposition, la machine, le portail, le marché. On apparaît dans
+-- pâtés de maisons : le garage d'exposition, le portail, le marché. On apparaît dans
 -- le parc à fontaine ; la rue centrale (x = 0) descend vers la zone de lancer.
 local HILL = { x0 = -HALF, x1 = -HALF + 90, z0 = FRONT_Z + 10, z1 = -46 }
 -- Bâtiments de jeu : au centre des pâtés réservés de la ville (rangée entre la rue du milieu et
 -- le boulevard), façade vers -Z. Les trottoirs de la ville sont à y = 1 (TOWN_Y).
 local ROW_Z = 46
 local TOWN_Y = 1
-local SPOTS = { garage = -289.5, machine = -174, portal = -58, market = 174 }
+local SPOTS = { garage = -289.5, portal = -58, market = 174 }
 
 -- Tribune du circuit (devant la corniche, à droite de la zone de lancer) : pas d'arbres dessus
 local function nearStand(p: Vector3): boolean
@@ -863,69 +863,6 @@ local function showGarage(hub: Instance, x: number): Model
 		Env.tires(f, cf * CFrame.new(dx, 0.3, -14))
 		Env.tires(f, cf * CFrame.new(dx + 3, 0.3, -17))
 	end
-	return f
-end
-
--- Machine : corps en blocs, tuyaux rouge et bleu vers deux plateaux lumineux, console
-local function machineKit(f: Instance, x: number, z: number)
-	local o = CFrame.new(x, 0, z)
-	hp(f, "Machine_Base", o, C(150, 154, 166))
-	hp(f, "Machine_Body", o, C(120, 124, 136))
-	hp(f, "Machine_Roof", o, DARK)
-	hp(f, "Machine_Metal", o, C(84, 88, 100))
-	hp(f, "Machine_PipeRed", o, C(235, 70, 70))
-	hp(f, "Machine_PipeBlue", o, C(70, 150, 255))
-	local scr = Env.deco(f, V(8.4, 3.2, 0.2), o * CFrame.new(0, 10, -0.45), C(80, 255, 200), Enum.Material.Neon)
-	scr.CastShadow = false
-	for _, sd in { -1, 1 } do
-		local pc = o * CFrame.new(sd * 9, 1, -9)
-		hp(f, "Machine_Pad", pc, C(56, 60, 72))
-		local pad = Env.deco(f, V(0.25, 8.2, 8.2), pc * CFrame.new(0, 1.0, 0) * CFrame.Angles(0, 0, math.rad(90)), C(100, 210, 255), Enum.Material.Neon, Enum.PartType.Cylinder)
-		pad.CastShadow = false
-		if sd > 0 then
-			glowLight(pad, C(100, 210, 255), 14, 1.2)
-		end
-	end
-	local cc = o * CFrame.new(-16, 1, -4)
-	hp(f, "Machine_Console", cc, C(90, 94, 112))
-	Env.deco(f, V(3.4, 0.12, 1.7), cc * CFrame.new(0, 4.62, 0.55) * CFrame.Angles(math.rad(-17.4), 0, 0), C(80, 255, 170), Enum.Material.Neon).CastShadow = false
-	for i, bx in { -1.2, 0, 1.2 } do
-		Env.deco(f, V(0.4, 0.2, 0.4), cc * CFrame.new(bx, 4.05, -1.0), ({ C(255, 80, 80), C(255, 210, 60), C(90, 230, 120) })[i], Enum.Material.Neon).CastShadow = false
-	end
-	frontSign(f, V(x + 20, 0.3, ROW_Z - 23), "ATELIER", C(90, 200, 255), 14)
-end
-
-local function machine(hub: Instance, x: number): Model
-	local f = Env.model(hub, "Machine")
-	local z = ROW_Z
-	if HUBKIT then
-		machineKit(f, x, z)
-		return f
-	end
-	B(f, V(36, 1, 30), CFrame.new(x, 0.5, z), C(150, 154, 166))
-	B(f, V(16, 14, 12), CFrame.new(x, 8, z + 6), C(120, 124, 136), { sides = true })
-	B(f, V(12, 4, 9), CFrame.new(x, 17, z + 6), DARK)
-	B(f, V(2, 6, 2), CFrame.new(x - 3, 22, z + 6), C(90, 94, 106))
-	B(f, V(2, 4, 2), CFrame.new(x + 3, 21, z + 6), C(90, 94, 106))
-	Env.deco(f, V(8, 3, 0.4), CFrame.new(x, 10, z - 0.2), C(80, 255, 200), Enum.Material.Neon)
-	for _, sd in { -1, 1 } do
-		local col = if sd < 0 then C(235, 70, 70) else C(70, 150, 255)
-		-- Tuyau : sort du flanc, descend, puis rejoint le plateau
-		Env.deco(f, V(6, 2, 2), CFrame.new(x + sd * 11, 11, z + 6), col, Enum.Material.SmoothPlastic)
-		Env.deco(f, V(2, 10, 2), CFrame.new(x + sd * 13, 6, z + 6), col, Enum.Material.SmoothPlastic)
-		Env.deco(f, V(2, 2, 14), CFrame.new(x + sd * 13, 2, z - 1), col, Enum.Material.SmoothPlastic)
-		-- Plateau lumineux
-		B(f, V(10, 1, 10), CFrame.new(x + sd * 9, 1.5, z - 9), DARK)
-		local pad = Env.deco(f, V(8, 0.3, 8), CFrame.new(x + sd * 9, 2.1, z - 9), C(100, 210, 255), Enum.Material.Neon)
-		pad.CastShadow = false
-		if sd > 0 then
-			glowLight(pad, C(100, 210, 255), 14, 1.2)
-		end
-	end
-	-- Console avec écran
-	B(f, V(4, 5, 3), CFrame.new(x - 16, 3.5, z - 4), DARK)
-	Env.deco(f, V(3.2, 2.2, 0.3), CFrame.new(x - 16, 5, z - 5.6) * CFrame.Angles(math.rad(-15), 0, 0), C(80, 255, 170), Enum.Material.Neon)
-	frontSign(f, V(x + 20, 0.3, ROW_Z - 23), "ATELIER", C(90, 200, 255), 14)
 	return f
 end
 
@@ -1045,6 +982,10 @@ end
 -- Ici chaque bloc devient une Part à studs ; arbres, lampadaires, bancs, voitures et fleurs sont
 -- posés avec les mêmes constructeurs que le reste de la map.
 local TREE_TINT = { [""] = C(90, 180, 70), orange = C(240, 150, 80), pink = C(255, 160, 190) }
+local ATELIER_CARS = { -- devant l'atelier (looks de TuningConfig)
+	{ id = "sunbaked_coupe", look = { c = "galaxie", w = "halo", s = "course" }, glow = C(150, 90, 255) },
+	{ id = "canyon_runner", look = { c = "lave", w = "royale", s = "dragon" }, glow = C(255, 120, 40) },
+}
 local PARKED = { "canyon_runner", "frost_rally", "mint_cruiser", "red_rock_v8", "glacier_drift", "dune_hopper" }
 
 local function townPaved(x: number, z: number): boolean
@@ -1224,8 +1165,8 @@ local function buildHub(map: Instance, island: Instance)
 	-- La ville (blocs à studs générés dans Blender) remplace la place grise
 	buildTown(hub)
 
-	-- Les quatre bâtiments de jeu, au centre des pâtés réservés, posés sur le trottoir (y = 1)
-	for _, m in { showGarage(hub, SPOTS.garage), machine(hub, SPOTS.machine), portal(hub, SPOTS.portal), market(hub, SPOTS.market) } do
+	-- Les trois bâtiments de jeu, au centre des pâtés réservés, posés sur le trottoir (y = 1)
+	for _, m in { showGarage(hub, SPOTS.garage), portal(hub, SPOTS.portal), market(hub, SPOTS.market) } do
 		m:PivotTo(m:GetPivot() + V(0, TOWN_Y, 0))
 	end
 
@@ -1251,7 +1192,7 @@ local function buildHub(map: Instance, island: Instance)
 	infoBoard(f, CFrame.lookAt(V(35, spawnP.Y - 0.1, -42), V(58, spawnP.Y - 0.1, -42)), "BIENVENUE !", {
 		"MA BASE : ton circuit",
 		"LANCER : la dépanneuse",
-		"COLLINE : l'entraînement",
+		"ATELIER : tes voitures",
 	}, C(90, 230, 120))
 	-- Chariot de glaces près de la fontaine
 	local fc = WorldLayout.SPAWN + V(0, 0.05, 23)
@@ -1276,7 +1217,7 @@ local function buildHub(map: Instance, island: Instance)
 		line.Parent = cf
 		WorldBuilder.circuit = circuit
 	end
-	Env.sign(hub, CFrame.lookAt(V(-232, 0.3, -70), V(-332, 0.3, -70)), "LA COLLINE", C(90, 160, 255), 14)
+	Env.sign(hub, CFrame.lookAt(V(-232, 0.3, -70), V(-332, 0.3, -70)), "L'ATELIER", C(20, 170, 195), 14)
 
 	-- Arbres et fleurs sur l'herbe devant la place (hors colline, route et zone de lancer)
 	for _ = 1, 40 do
@@ -1441,7 +1382,9 @@ local function buildBase(parent: Instance, index: number): Model
 	return base
 end
 
------------------------------------------------------------------- colline d'entraînement
+------------------------------------------------------------------ colline de l'atelier
+local AT_X = -312 -- centre de l'atelier ; il occupe x -326 à -294 et laisse le passage secret libre derrière lui
+
 local function buildTraining(map: Instance, island: Instance)
 	local area = folder(map, "TrainingArea")
 	local h = WorldLayout.TRAINING_HEIGHT
@@ -1470,23 +1413,32 @@ local function buildTraining(map: Instance, island: Instance)
 		local inPassage = math.abs(p.Z - pz) < 14 and p.X < x0 + 22
 		local inWorkshop = p.X > x1 - 40 and math.abs(p.Z - cz) < 16
 		if not inPassage and not inWorkshop then
-			kit(area, "Pine", yaw(p, rng:NextNumber(0, 6)), rng:NextNumber(1.2, 1.9), nil, C(60, 150, 70))
+			local turn, size = rng:NextNumber(0, 6), rng:NextNumber(1.2, 1.9) -- tirés même sans pin : le reste de la map ne bouge pas
+			if p.X < AT_X - 24 then
+				kit(area, "Pine", yaw(p, turn), size, nil, C(60, 150, 70))
+			end
 		end
 	end
-	-- Atelier d'entraînement (mini-jeux à venir)
-	local cf = CFrame.lookAt(V(x1 - 26, ty, cz), V(x1 + 100, ty, cz))
-	for i = 0, 3 do
-		local p = cf * CFrame.new(-8 + i * 5, 0, -6)
-		Env.deco(area, V(4, 0.4, 0.4), p * CFrame.new(0, 2, 0), C(70, 70, 80), Enum.Material.Metal)
-		for _, x in { -1.8, 1.8 } do
-			Env.deco(area, V(0.6, 2.4 + i * 0.4, 2.4 + i * 0.4), p * CFrame.new(x, 2, 0), C(40, 40, 48), Enum.Material.Metal, Enum.PartType.Cylinder)
+	-- L'atelier de personnalisation, façade vers l'escalier ; allée pavée, bordures fleuries, bancs
+	Env.deco(area, V(x1 - 2 - AT_X - 18, 0.2, 16), CFrame.new((x1 - 2 + AT_X + 18) / 2, ty + 0.02, cz), C(196, 190, 176), Enum.Material.Cobblestone)
+	ShopStation.atelier(area, CFrame.lookAt(V(AT_X, ty, cz), V(x1 + 100, ty, cz)))
+	for _, sd in { -1, 1 } do
+		Env.hedge(area, CFrame.lookAt(V(x1 - 12, ty, cz + sd * 10), V(x1 - 12, ty, cz)), 14)
+		Env.flowers(area, CFrame.new(x1 - 4, ty, cz + sd * 14))
+		Env.lamp(area, CFrame.lookAt(V(x1 - 3, ty, cz + sd * 10), V(x1 - 3, ty, cz)) * CFrame.Angles(0, math.rad(90), 0))
+		-- Voitures d'exposition : ce que l'atelier sait faire
+		local show = ATELIER_CARS[if sd < 0 then 1 else 2]
+		local at = CFrame.lookAt(V(x1 - 13.5, ty, cz + sd * 19), V(x1 + 4, ty, cz + sd * 10))
+		Env.part(area, V(0.5, 16, 16), at * CFrame.new(0, 0.25, 0) * CFrame.Angles(0, 0, math.rad(90)), C(70, 74, 88), Enum.Material.Metal, { Shape = Enum.PartType.Cylinder })
+		Env.deco(area, V(0.4, 16.6, 16.6), at * CFrame.new(0, 0.2, 0) * CFrame.Angles(0, 0, math.rad(90)), show.glow, Enum.Material.Neon, Enum.PartType.Cylinder).CastShadow = false
+		local ok, car = pcall(CarFactory.build, show.id, false, false, show.look)
+		if ok and car then
+			car.Name = "ShowCar"
+			car:PivotTo(at * CFrame.new(0, 0.5, 0))
+			car.Parent = area
+			Env.part(area, V(6, 3, 12), at * CFrame.new(0, 2, 0), C(255, 255, 255), nil, { Transparency = 1, CastShadow = false })
 		end
 	end
-	for i = 0, 5 do
-		Env.deco(area, V(3, 1.4, 2), cf * CFrame.new(10 + (i % 3) * 3.2, 0.7 + math.floor(i / 3) * 1.4, 8), C(210, 180, 120), Enum.Material.Fabric)
-	end
-	Env.sign(area, cf * CFrame.new(0, 0, 14), "ENTRAÎNEMENT (bientôt)", C(90, 160, 255), 18)
-	Env.bench(area, CFrame.lookAt(V(x0 + 20, ty, cz + 18), V(x1, ty, cz + 18)))
 end
 
 ------------------------------------------------------------------ îlot secret et ciel

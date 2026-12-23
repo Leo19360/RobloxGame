@@ -118,8 +118,8 @@ function Panel.window(panel: Frame, size: Vector2, maxHeight: number?, phoneScal
 end
 
 -- order : place de la tuile dans la colonne de menus (MenuDock) ; sans order, pas de tuile (fenêtre ouverte par un
--- personnage) ; icon : emoji de la tuile
-function Panel.create(name: string, title: string, buttonText: string, color: Color3, size: Vector2, order: number?, icon: string?): Handle
+-- personnage) ; icon : emoji ou image de la tuile ; phoneScale : voir Panel.window
+function Panel.create(name: string, title: string, buttonText: string, color: Color3, size: Vector2, order: number?, icon: string?, phoneScale: number?): Handle
 	local button = if order then MenuDock.tile(name .. "Button", buttonText, icon or "⭐", color, order) else Instance.new("TextButton")
 	-- Fenêtre façon kit UIverse : bandeau coloré à picots (icône, titre ombré, X rouge), corps sombre à picots
 	local panel: Frame = Ui.new("Frame", { Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(size.X, size.Y), BackgroundColor3 = Color3.fromRGB(50, 50, 65), BorderSizePixel = 0, Active = true, Visible = false, ZIndex = 40, Parent = gui }, {
@@ -139,7 +139,7 @@ function Panel.create(name: string, title: string, buttonText: string, color: Co
 	Ui.heavy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -2), Size = UDim2.fromScale(0.6, 0.6), Text = "X", ZIndex = 46, Parent = close }, 2.5)
 	local body = Ui.new("Frame", { Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 64), Size = UDim2.new(1, -32, 1, -80), ZIndex = 41, Parent = panel }) :: Frame
 
-	local handle = Panel.window(panel, size) :: Handle
+	local handle = Panel.window(panel, size, nil, phoneScale) :: Handle
 	handle.body = body
 	handle.button = button
 	handle.subtitle = subtitle

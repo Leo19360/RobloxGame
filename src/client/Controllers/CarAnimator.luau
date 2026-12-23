@@ -18,6 +18,8 @@ local Workspace = game:GetService("Workspace")
 
 local CarMeshKit = require(ReplicatedStorage:WaitForChild("Shared").Config.CarMeshKitAll) :: any
 local CarFx = require(ReplicatedStorage.Shared.Config.CarFx) :: any
+local CarTuning = require(ReplicatedStorage.Shared.CarTuning)
+local Tuning = require(ReplicatedStorage.Shared.Config.TuningConfig)
 local CarVfx = require(script.Parent.CarVfx)
 -- courbes animées dans Blender (blender/carmotion.py) : un cycle par type de mouvement
 local Motion = require(ReplicatedStorage.Shared.Config.CarMotion) :: any
@@ -37,6 +39,7 @@ local ROLL_PER_TURN = 0.0016 -- rad par (rad/s × stud/s)
 local ROLL_MAX = 0.07
 local STEER_PER_TURN = 0.45 -- braquage des roues avant (rad par rad/s de lacet)
 local STEER_MAX = 0.5
+local CYCLE_TIME = 1.4 -- secondes entre deux couleurs d'une peinture animée (TuningConfig.cycle)
 local TAU = math.pi * 2
 
 type Group = { name: string, a: any, parts: { BasePart }, rest: { CFrame }, transp: { number }, angle: number }
@@ -53,6 +56,7 @@ type Entry = {
 	frame: number,
 	vfx: CarVfx.Fx?,
 	fxOn: boolean,
+	cycle: { colors: { Color3 }, parts: { BasePart }, shade: { number } }?, -- peinture animée
 	statics: { BasePart }, -- pièces fixes : déplacées pour la suspension et la lévitation
 	staticRest: { CFrame },
 	accel: number,
@@ -143,6 +147,15 @@ local function register(inst: Instance)
 		return
 	end
 	local anim = info.anim or {}
+	local extra = CarTuning.anim(model:GetAttribute("CarId") :: string, model:GetAttribute("Spoiler") :: string?)
+	if extra then -- aileron de l'atelier
+		anim = table.clone(anim)
+		for name, a in extra do
+			anim[name] = a
+		end
+	end
+	local paint = Tuning.byId.paint[model:GetAttribute("Paint") :: string? or ""]
+	local cycle = if paint and paint.cycle then { colors = paint.cycle, parts = {}, shade = {} } else nil
 	local byName: { [string]: Group } = {}
 	local groups: { Group } = {}
 	local neon = {}
@@ -152,6 +165,11 @@ local function register(inst: Instance)
 			continue
 		end
 		local name = d:GetAttribute("Anim") :: string?
+		local shade = d:GetAttribute("Cycle")
+		if cycle and type(shade) == "number" then
+			table.insert(cycle.parts, d)
+			table.insert(cycle.shade, shade)
+		end
 		if name and anim[name] then
 			local g = byName[name]
 			if not g then
@@ -195,12 +213,14 @@ local function register(inst: Instance)
 		local p = em.pos * scale
 		att.CFrame = CFrame.lookAt(p, p + em.dir)
 		att.Parent = root
-		local e, rate = emitter(em.kind, (em.size or 1) * scale, em.color)
+		-- moteur au maximum : flammes à l'échappement quand la voiture roule
+		local nitro = em.kind == "exhaust" and (model:GetAttribute("Engine") :: number? or 0) >= Tuning.ENGINE_MAX
+		local e, rate = emitter(if nitro then "fire" else em.kind, (em.size or 1) * scale, em.color)
 		e.Parent = att
 		table.insert(emits, { e = e, kind = em.kind, rate = rate })
 	end
 	local vfx = CarVfx.attach(model, root, info)
-	if #groups == 0 and #neon == 0 and #emits == 0 and not vfx then
+	if #groups == 0 and #neon == 0 and #emits == 0 and not vfx and not cycle then
 		return
 	end
 	local statics, staticRest = {}, {}
@@ -233,6 +253,7 @@ local function register(inst: Instance)
 		frame = 0,
 		vfx = vfx,
 		fxOn = false,
+		cycle = cycle,
 		statics = statics,
 		staticRest = staticRest,
 		accel = 0,
@@ -522,6 +543,16 @@ RunService.RenderStepped:Connect(function(dt: number)
 		end
 		for _, n in e.neon do
 			n.part.Transparency = math.clamp(n.base + 0.22 * (0.5 + 0.5 * math.sin(t * 2.2 + n.phase)), 0, 1)
+		end
+		local cycle = e.cycle
+		if cycle then
+			local n = #cycle.colors
+			local u = t / CYCLE_TIME + e.seed
+			local i = math.floor(u)
+			local color = cycle.colors[i % n + 1]:Lerp(cycle.colors[(i + 1) % n + 1], u - i)
+			for j, p in cycle.parts do
+				p.Color = CarTuning.shade(color, cycle.shade[j])
+			end
 		end
 	end
 	if #parts > 0 then

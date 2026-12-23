@@ -28,6 +28,7 @@ local HookConfig = require(Shared.Config.HookConfig)
 local GameConfig = require(Shared.Config.GameConfig)
 local BaseConfig = require(Shared.Config.BaseConfig)
 local PilotConfig = require(Shared.Config.PilotConfig)
+local TuningConfig = require(Shared.Config.TuningConfig)
 
 local STORE_NAME = "HookRNG_Phase1"
 local AUTOSAVE_INTERVAL = 120
@@ -35,8 +36,12 @@ local VERSION = 3
 local TRIES = 5
 local LOCK_TIMEOUT = 330 -- un verrou plus vieux appartient à un serveur mort (rafraîchi toutes les 120 s)
 local LOCK_WAIT = 20 -- attente max qu'un autre serveur relâche le profil
+local MAX_RECEIPTS = 100 -- derniers achats en Robux gardés (un reçu rejoué par Roblox ne donne rien deux fois)
 
-export type OwnedCar = { uid: number, carId: string, t: number, b: boolean?, l: boolean? } -- b : posée sur la base, l : verrouillée (invendable)
+-- b : posée sur la base, l : verrouillée (invendable) ; réglages de l'atelier (TuningConfig) : e moteur, c peinture, w roues, s aileron
+export type OwnedCar = { uid: number, carId: string, t: number, b: boolean?, l: boolean?, e: number?, c: string?, w: string?, s: string? }
+-- Pass de combat : saison en cours, points, palier payant débloqué, récompenses prises (numéro du palier en texte)
+export type Season = { id: number, xp: number, premium: boolean, free: { [string]: boolean }, paid: { [string]: boolean } }
 export type Quest = { id: string, stat: string, goal: number, progress: number, claimed: boolean }
 
 export type Profile = {
@@ -63,6 +68,11 @@ export type Profile = {
 	pilotLocks: { [string]: boolean }, -- pilotes verrouillés : invendables
 	crew: { string }, -- pilotes équipés (3 au plus), sur le podium de la base, bonus de revenu
 	eggs: number, -- œufs ouverts
+	looks: { [string]: boolean }, -- peintures, roues et ailerons gagnés dans le pass de combat (TuningConfig, gamme « pass »)
+	superLuck: number, -- lancers super chanceux en réserve
+	vipDay: number, -- dernier jour où les lancers super chanceux du VIP ont été donnés
+	season: Season, -- pass de combat (BattlePassService)
+	receipts: { string }, -- derniers achats en Robux déjà livrés (RobuxService)
 }
 
 local PlayerDataService = {}
@@ -112,6 +122,11 @@ local function defaultProfile(): Profile
 		pilotLocks = {},
 		crew = {},
 		eggs = 0,
+		looks = {},
+		superLuck = 0,
+		vipDay = 0,
+		season = { id = 0, xp = 0, premium = false, free = {}, paid = {} },
+		receipts = {},
 	}
 end
 
@@ -134,6 +149,18 @@ local function num(v: any, default: number, min: number, max: number): number
 		return default
 	end
 	return math.clamp(v, min, max)
+end
+
+-- Réglages de l'atelier d'une voiture : seulement des ids du catalogue ; ceux du pass de combat doivent être gagnés
+local function reconcileLook(car: any, looks: { [string]: boolean })
+	local level = math.floor(num(car.e, 0, 0, TuningConfig.ENGINE_MAX))
+	car.e = if level > 0 then level else nil
+	for kind, field in TuningConfig.FIELD do
+		local item = if type(car[field]) == "string" then TuningConfig.byId[kind][car[field]] else nil
+		if not item or (item.range == "pass" and not looks[item.id]) then
+			car[field] = nil
+		end
+	end
 end
 
 -- Remet un profil chargé en état valide (champs manquants, valeurs hors limites, ids inconnus).
@@ -167,11 +194,23 @@ local function reconcile(data: any): Profile
 	data.trainLevel = math.floor(num(data.trainLevel, 1, 1, 1000))
 	data.baseLevel = math.floor(num(data.baseLevel, 1, 1, BaseConfig.count))
 	data.rebirths = math.floor(num(data.rebirths, 0, 0, 1000))
+	data.superLuck = math.floor(num(data.superLuck, 0, 0, 1e6))
+	data.vipDay = math.floor(num(data.vipDay, 0, 0, 1e6))
+	local looks = {}
+	for _, list in TuningConfig.list do
+		for _, item in list do
+			if item.range == "pass" and data.looks[item.id] == true then
+				looks[item.id] = true
+			end
+		end
+	end
+	data.looks = looks
 	local kept = {}
 	for _, car in data.cars do
 		if type(car) == "table" and type(car.carId) == "string" and CarConfig.byId[car.carId] and type(car.uid) == "number" then
 			car.b = if car.b == true then true else nil
 			car.l = if car.l == true then true else nil
+			reconcileLook(car, looks)
 			table.insert(kept, car)
 			data.serial = math.max(data.serial, car.uid)
 		end
@@ -243,6 +282,29 @@ local function reconcile(data: any): Profile
 	if type(data.quests.list) ~= "table" then
 		data.quests.list = {}
 	end
+	-- Pass de combat et reçus d'achats
+	local season = data.season
+	season.id = math.floor(num(season.id, 0, 0, 1e5))
+	season.xp = math.floor(num(season.xp, 0, 0, 1e9))
+	for _, side in { "free", "paid" } do
+		local taken = {}
+		for level, on in season[side] do
+			if on == true and tonumber(level) then
+				taken[tostring(level)] = true
+			end
+		end
+		season[side] = taken
+	end
+	local receipts = {}
+	for _, id in data.receipts do
+		if type(id) == "string" then
+			table.insert(receipts, id)
+		end
+	end
+	while #receipts > MAX_RECEIPTS do
+		table.remove(receipts, 1)
+	end
+	data.receipts = receipts
 	return data
 end
 
@@ -362,6 +424,18 @@ function PlayerDataService.save(player: Player, release: boolean?): boolean
 		warn("[Data] Sauvegarde ratée pour", player.Name, err)
 	end
 	return ok
+end
+
+-- Achat en Robux déjà livré ? markReceipt l'ajoute (au même moment que le gain, avant la sauvegarde)
+function PlayerDataService.hasReceipt(profile: Profile, id: string): boolean
+	return table.find(profile.receipts, id) ~= nil
+end
+
+function PlayerDataService.markReceipt(profile: Profile, id: string)
+	table.insert(profile.receipts, id)
+	while #profile.receipts > MAX_RECEIPTS do
+		table.remove(profile.receipts, 1)
+	end
 end
 
 -- Exposé pour les tests (Studio) : reconcile, et un faux DataStore pour tester verrou et migration.

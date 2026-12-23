@@ -197,7 +197,7 @@ export type Area = {
 Ambience.AREAS = {
 	hub = { id = "hub", label = "La place", title = "LA PLACE", subtitle = "Garage, station et dépanneuses", color = C(255, 196, 92) },
 	launch = { id = "launch", label = "La dépanneuse", title = "LA DÉPANNEUSE", subtitle = "Lance le crochet, attrape une voiture !", color = C(255, 160, 40), saturation = 0.04 },
-	training = { id = "training", label = "La colline", title = "LA COLLINE", subtitle = "Terrain d'entraînement", color = C(110, 180, 255), tint = C(246, 255, 246), saturation = 0.05 },
+	training = { id = "training", label = "L'atelier", title = "L'ATELIER", subtitle = "Couleur, moteur, aileron, roues", color = C(70, 215, 235), tint = C(246, 255, 246), saturation = 0.05 },
 	bases = { id = "bases", label = "Les circuits", title = "LES CIRCUITS", subtitle = "Les bases des pilotes", color = C(120, 220, 130) },
 	secret = { id = "secret", label = "Îlot oublié", title = "ÎLOT OUBLIÉ", subtitle = "Tu as trouvé un passage secret…", color = C(90, 255, 220), tint = C(226, 236, 255), saturation = -0.05, haze = 1.2 },
 	sky = { id = "sky", label = "", title = "", subtitle = "", color = C(255, 255, 255) },

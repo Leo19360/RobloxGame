@@ -11,7 +11,7 @@ return {
 	tiles = {
 		base = id(15403180857), -- maison
 		alley = id(16670799841), -- fusée
-		training = id(15403007921), -- force
+		training = id(17368490346), -- peinture (l'atelier de la colline)
 		GarageButton = id(15402958715), -- inventaire
 		CarIndexButton = id(127110909372919), -- index
 		HooksButton = id(17368217589), -- boutique
@@ -25,6 +25,19 @@ return {
 	tokens = id(17368125421),
 	income = id(15402870039),
 	force = id(17368210998),
+	strength = id(15403007921),
+	left = id(15403018096),
+	right = id(15403015683),
+	back = id(17368177673),
+	check = id(17368190066),
+	lock = id(17368080973),
+	-- rayons de l'atelier (AtelierController)
+	tune = {
+		paint = id(17368490346),
+		wheels = id(17368089841),
+		spoiler = id(17368045028),
+		engine = id(17368052918),
+	},
 	-- habillage du HUD « plaques de course », dessiné par tools/hud_art.py (gris, teinté en jeu)
 	art = {
 		plate = id(140372322534331), -- plaque inclinée 320 x 128

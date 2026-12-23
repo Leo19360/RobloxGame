@@ -152,7 +152,7 @@ WorldLayout.GACHA_EGGS = { -- dessus de chaque socle
 	gold = Vector3.new(-7, 2.4, -19),
 }
 
--- Colline d'entraînement (plateau surélevé dans le coin avant gauche de l'île)
+-- Colline de l'atelier (plateau surélevé dans le coin avant gauche de l'île)
 WorldLayout.TRAINING_HEIGHT = 10
 WorldLayout.TRAINING_CENTER = Vector3.new(-315, 10, -74)
 WorldLayout.TRAINING_SIZE = 90
@@ -161,7 +161,7 @@ WorldLayout.TRAINING_SIZE = 90
 WorldLayout.TRAVEL = {
 	spawn = CFrame.lookAt(Vector3.new(58, 5, -50), Vector3.new(58, 5, 0)),
 	alley = CFrame.lookAt(Vector3.new(0, 4, -86), Vector3.new(0, 4, -200)),
-	training = CFrame.new(-315, 14, -74),
+	training = CFrame.lookAt(Vector3.new(-280, 14, -74), Vector3.new(-312, 14, -74)), -- devant l'atelier
 }
 
 return WorldLayout

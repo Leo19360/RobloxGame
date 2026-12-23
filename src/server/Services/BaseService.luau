@@ -143,7 +143,7 @@ local function rebuild(player: Player)
 	local loop = path.length
 	local now = workspace:GetServerTimeNow()
 	for i = 1, onTrack do
-		local model = CarFactory.build(sorted[i].carId, false, true)
+		local model = CarFactory.build(sorted[i].carId, false, true, CarStats.look(sorted[i]))
 		model.Name = "TrackCar"
 		local s0 = (i - 1) * loop / onTrack
 		local speed = CarStats.track(sorted[i], profile.cars) -- selon la zone, la rareté et le moteur ; les plus rapides doublent

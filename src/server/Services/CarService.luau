@@ -189,6 +189,11 @@ function CarService.loadPilotKit()
 	copyKit("PilotKit")
 end
 
+-- Roues et ailerons de l'atelier (blender/tunekit.py) : shared/CarTuning
+function CarService.loadTuneKit()
+	copyKit("TuneKit")
+end
+
 function CarService.loadMeshKit()
 	local art = ReplicatedStorage:FindFirstChild("ArtKit") or Instance.new("Folder")
 	art.Name = "ArtKit"

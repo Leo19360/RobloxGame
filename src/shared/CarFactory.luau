@@ -17,6 +17,7 @@ local CarConfig = require(Config.CarConfig)
 local RarityConfig = require(Config.RarityConfig)
 local CarMeshKit = require(Config.CarMeshKitAll)
 local CarFinish = require(script.Parent.CarFinish)
+local CarTuning = require(script.Parent.CarTuning)
 
 local CarFactory = {}
 
@@ -207,7 +208,7 @@ local function buildFromKit(model: Model, car: CarConfig.Car, mystery: boolean):
 end
 
 -- Voiture low-poly : clone des MeshParts du kit, teintes et matériaux par rôle (CarMeshKit).
-local function buildFromMesh(model: Model, car: CarConfig.Car, mystery: boolean): boolean
+local function buildFromMesh(model: Model, car: CarConfig.Car, mystery: boolean, look: CarTuning.Look?): boolean
 	local info = (CarMeshKit :: any)[car.id]
 	local art = ReplicatedStorage:FindFirstChild("ArtKit")
 	local kit = art and art:FindFirstChild("CarMesh")
@@ -243,6 +244,9 @@ local function buildFromMesh(model: Model, car: CarConfig.Car, mystery: boolean)
 		m.CastShadow = mat ~= Enum.Material.Neon and mat ~= Enum.Material.Glass
 		m.Parent = model
 		added = true
+	end
+	if added and look and not mystery then
+		CarTuning.apply(model, car.id, info, look)
 	end
 	if added and (info.anim or info.emit) then
 		-- roues, ailes, fumée... : animés par le client (CarAnimator)
@@ -401,8 +405,9 @@ function CarFactory.addEffect(model: Model, rarityId: string)
 	end
 end
 
--- Construit le modèle d'une voiture. mystery = silhouette sombre (pendant le retour du crochet).
-function CarFactory.build(carId: string, mystery: boolean?, withEffect: boolean?): Model
+-- Construit le modèle d'une voiture. mystery = silhouette sombre (pendant le retour du crochet) ; look = réglages de
+-- l'atelier (CarStats.look), nil = voiture d'origine.
+function CarFactory.build(carId: string, mystery: boolean?, withEffect: boolean?, look: CarTuning.Look?): Model
 	local car = CarConfig.byId[carId] or CarConfig.list[1]
 	local model = Instance.new("Model")
 	model.Name = car.id
@@ -423,7 +428,7 @@ function CarFactory.build(carId: string, mystery: boolean?, withEffect: boolean?
 	root.Parent = model
 	model.PrimaryPart = root
 
-	local built = buildFromMesh(model, car, mystery == true)
+	local built = buildFromMesh(model, car, mystery == true, look)
 	built = built or (car.kit == true and buildFromData(model, car, mystery == true))
 	if not built and not buildFromKit(model, car, mystery == true) then
 		buildFromParts(model, car, mystery == true)

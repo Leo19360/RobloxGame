@@ -34,12 +34,14 @@ local LeaderboardService = require(Services.LeaderboardService)
 local AdminService = require(Services.AdminService)
 local GachaService = require(Services.GachaService)
 local BaseUpgradeService = require(Services.BaseUpgradeService)
+local TuningService = require(Services.TuningService)
 
 CarService.loadKit()
 CarService.loadMeshKit()
 CarService.loadShowKit()
 CarService.loadSceneKit()
 CarService.loadPilotKit() -- avant la map : les podiums posent leurs œufs
+CarService.loadTuneKit()
 WorldBuilder.build()
 WorldBuilder.keepSmooth(workspace)
 if GameConfig.ZONE_TRAFFIC then
@@ -58,6 +60,7 @@ AdminService.init()
 GarageService.init()
 GachaService.init(WorldBuilder.bases)
 BaseUpgradeService.init()
+TuningService.init()
 
 ------------------------------------------------------------------ état envoyé au client
 local dirty: { [Player]: boolean } = {}
@@ -92,6 +95,7 @@ local function sendState(player: Player)
 		pilots = profile.pilots,
 		pilotLocks = profile.pilotLocks,
 		crew = profile.crew,
+		looks = profile.looks,
 	})
 end
 

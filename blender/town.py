@@ -509,7 +509,7 @@ for i in range(0, len(edges), 2):
     COLS.append((edges[i], edges[i + 1]))
 # COLS : 6 colonnes de pâtés de maisons
 
-RESERVED_A = {0: "garage", 1: "atelier", 2: "portail", 4: "marche"}
+RESERVED_A = {0: "garage", 1: "immeubles", 2: "portail", 4: "marche"}
 
 
 def road(x0, z0, x1, z1, along):
@@ -820,6 +820,22 @@ def park(x0, z0, x1, z1):
         prop("lamp", lx, 1.7, lz, 0)
 
 
+def infill(ci):
+    """Pâté qui portait un bâtiment de jeu, rendu à la ville : immeubles entre les deux déjà posés et rangée
+    côté boulevard. Tirages à part : le reste de la ville ne bouge pas."""
+    states = rnd.getstate(), krnd.getstate()
+    rnd.seed(77)
+    krnd.seed(78)
+    a0, a1 = ROW_A
+    x0, x1 = COLS[ci]
+    names = ["GAUFRES", "DISQUES", "VÉLOS", "CASQUES", "PRESSING", "TACOS", "BRICOLAGE"]
+    fill_row(x0 + 24, x1 - 24, a0 + 5, "-z", 22, 2, names, corners=False)
+    fill_row(x0 + 5, x1 - 5, a1 - 8.5, "+z", 18, 6, names)
+    street_furniture(x0 + 24, a0, x1 - 24, a1, ["-z", "+z"], shops=True)
+    rnd.setstate(states[0])
+    krnd.setstate(states[1])
+
+
 def build_town():
     a0, a1 = ROW_A
     b0, b1 = ROW_B
@@ -859,7 +875,8 @@ def build_town():
             side_w = 20
             fill_row(x0 + 4, x0 + 4 + side_w, a0 + 5, "-z", 22, pal, names, corners=True)
             fill_row(x1 - 4 - side_w, x1 - 4, a0 + 5, "-z", 22, pal + 3, names, corners=True)
-            forecourt(x0 + 4 + side_w, a0 + 1, x1 - 4 - side_w, a1 - 1)
+            if kind != "immeubles":
+                forecourt(x0 + 4 + side_w, a0 + 1, x1 - 4 - side_w, a1 - 1)
             street_furniture(x0, a0, x0 + 4 + side_w, a1, ["-z"], shops=True)
             street_furniture(x1 - 4 - side_w, a0, x1, a1, ["-z"], shops=True)
             # côté boulevard : pas de mobilier devant le bâtiment de jeu (il déborde sur le trottoir)
@@ -895,6 +912,7 @@ def build_town():
             z = rnd.uniform(z0_ + 6, z1_ - 6)
             sd = rnd.choice([-1, 1])
             prop("car", x + sd * 4.4, 0.4, z, 0.0 if sd > 0 else math.pi)
+    infill(1)
 
 
 # ------------------------------------------------------------------ circuit urbain (événement)

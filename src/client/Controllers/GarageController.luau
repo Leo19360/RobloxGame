@@ -14,7 +14,7 @@ local CarConfig = require(Shared.Config.CarConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local ZoneConfig = require(Shared.Config.ZoneConfig)
 local BaseConfig = require(Shared.Config.BaseConfig)
-local CarFactory = require(Shared.CarFactory)
+local TuningConfig = require(Shared.Config.TuningConfig)
 local CarStats = require(Shared.CarStats)
 local Remotes = require(Shared.Remotes)
 
@@ -152,9 +152,6 @@ end
 
 -- Vitrine animée de la voiture choisie (entrée, plaque tournante, reflet qui glisse : CarShowcase)
 local showcase = CarShowcase.new(view)
-local function showModel(carId: string?)
-	showcase:show(carId)
-end
 
 RunService.RenderStepped:Connect(function(dt)
 	if handle.isOpen() then
@@ -193,7 +190,7 @@ end
 local function renderDetail(owned: any?)
 	if not owned then
 		selected = nil
-		showModel(nil)
+		showcase:show(nil)
 		dName.Text = "Choisis une voiture"
 		dRarity.Text = ""
 		dInfo.Text = "Seules les voitures sur ta base rapportent de l'argent. Clique sur une voiture pour la poser, la ranger, la verrouiller ou la vendre."
@@ -203,12 +200,13 @@ local function renderDetail(owned: any?)
 	local car = CarConfig.byId[owned.carId]
 	local rarity = RarityConfig.byId[car.rarity]
 	local zone = ZoneConfig.list[car.zone]
-	showModel(car.id)
+	showcase:show(car.id, CarStats.look(owned))
 	dName.Text = car.name
 	dRarity.Text = rarity.name .. "  ·  " .. (if car.special then "édition spéciale" elseif car.zone > 0 and zone then "zone " .. car.zone .. " " .. zone.name else "hors collection")
 	dRarity.TextColor3 = rarity.color
 	local fixed = car.special ~= nil -- voiture à part : invendable
-	dInfo.Text = string.format("Revenu : +%s $/s\nVitesse : %d km/h\n%s\nObtenue %s", Ui.formatRate(incomeOf(owned)), CarStats.kmh(owned, State.data and State.data.cars), if fixed then "Unique : ne se vend pas" else "Vente : " .. money(saleOf(owned)), ago(owned.t))
+	local engine = if owned.e then string.format("  ·  moteur %d/%d", owned.e, TuningConfig.ENGINE_MAX) else ""
+	dInfo.Text = string.format("Revenu : +%s $/s\nVitesse : %d km/h%s\n%s\nObtenue %s", Ui.formatRate(incomeOf(owned)), CarStats.kmh(owned, State.data and State.data.cars), engine, if fixed then "Unique : ne se vend pas" else "Vente : " .. money(saleOf(owned)), ago(owned.t))
 	placeButton.Visible, lockButton.Visible, sell.button.Visible = true, true, true
 	placeButton.Text = if owned.b then "RANGER AU GARAGE" else "METTRE SUR LA BASE"
 	placeButton.BackgroundColor3 = if owned.b then DARKGREY else GREEN

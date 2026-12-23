@@ -16,7 +16,7 @@ local CarSpeed = require(Shared.CarSpeed)
 local CarStats = {}
 
 -- Champs d'une voiture possédée lus ici (le profil en a d'autres : uid, t, b, l)
-export type Look = { c: string?, w: string?, s: string? } -- peinture, roues, aileron (TuningConfig)
+export type Look = { c: string?, w: string?, s: string?, e: number? } -- peinture, roues, aileron (TuningConfig), moteur
 export type Owned = { carId: string, e: number?, c: string?, w: string?, s: string? }
 
 local ENGINE = EconomyConfig.TUNING.ENGINE
@@ -98,10 +98,15 @@ end
 
 -- Look choisi à l'atelier (nil = voiture d'origine), donné à CarFactory.build
 function CarStats.look(owned: Owned): Look?
-	if owned.c or owned.w or owned.s then
-		return { c = owned.c, w = owned.w, s = owned.s }
+	if owned.c or owned.w or owned.s or owned.e then
+		return { c = owned.c, w = owned.w, s = owned.s, e = owned.e }
 	end
 	return nil
+end
+
+-- Texte qui change avec la voiture ou son look (pour savoir si un modèle affiché est encore bon)
+function CarStats.lookKey(carId: string, look: Look?): string
+	return if look then table.concat({ carId, look.c or "", look.w or "", look.s or "", tostring(look.e or 0) }, "|") else carId
 end
 
 return CarStats

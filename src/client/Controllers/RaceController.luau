@@ -204,7 +204,7 @@ local function onStart(race: any, points: { Vector3 })
 	folder.Parent = Workspace
 	local cars: { Car } = {}
 	for _, entry in race.entries do
-		local model = CarFactory.build(entry.carId, false, true)
+		local model = CarFactory.build(entry.carId, false, true, entry.look)
 		model.Name = entry.id
 		model:SetAttribute("Grounded", true) -- en course, les voitures qui lévitent ont les roues sur la piste
 		for _, d in model:GetDescendants() do

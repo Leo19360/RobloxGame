@@ -2,8 +2,12 @@
 -- Lieux tenus par un personnage, en pièces Blender (blender/shopkit.py → ServerStorage.ShopKit) :
 --   hookGarage  : petit garage à crochets devant chaque base (le mécano) ;
 --   chiefCorner : table à plans du chef de chantier, devant la base ;
+--   atelier     : l'atelier de la colline, où l'on personnalise ses voitures (la peintre). Le modèle porte le tag
+--                 « Atelier » et l'attribut Turntable (dessus du plateau tournant) : la voiture qui s'y trouve est
+--                 posée par le client de chaque joueur (AtelierController).
 -- Les collisions sont des blocs simples et invisibles.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ShopKitMeta = require(ReplicatedStorage:WaitForChild("Shared").Config.ShopKitMeta)
@@ -27,7 +31,8 @@ local function signText(f: Instance, cf: CFrame, size: Vector3, str: string, col
 	p.CastShadow = false
 	local g = Instance.new("SurfaceGui")
 	g.Face = Enum.NormalId.Front
-	g.CanvasSize = Vector2.new(size.X * 50, size.Y * 50)
+	local k = math.min(50, 112 / size.Y) -- TextScaled s'arrête à 100 px : au-delà, le texte ne remplirait plus la plaque
+	g.CanvasSize = Vector2.new(size.X * k, size.Y * k)
 	g.LightInfluence = 0
 	g.Parent = p
 	local t = Instance.new("TextLabel")
@@ -105,6 +110,100 @@ function ShopStation.chiefCorner(parent: Instance, cf: CFrame)
 		block(f, V(1.2, 1.8, 1.2), cf * CFrame.new(x, 0.9, -1.4))
 	end
 	NpcService.place(f, "chef", cf * CFrame.new(0, 0, 2.5), 11)
+end
+
+-- cf : au sol, au centre du bâtiment (41 × 29 studs, rampe devant), façade vers -Z
+function ShopStation.atelier(parent: Instance, cf: CFrame): Model
+	local f = Env.model(parent, "Atelier")
+	local TEAL, PINK, SUN, VIOLET = C(20, 178, 200), C(255, 70, 150), C(255, 196, 40), C(140, 84, 255)
+	local ROOF = C(52, 56, 74)
+	piece(f, "AT_Slab", cf, CONCRETE)
+	piece(f, "AT_Tiles", cf, C(58, 62, 80))
+	piece(f, "AT_Walls", cf, CREAM)
+	piece(f, "AT_Brick", cf, C(196, 88, 62))
+	piece(f, "AT_Beam", cf, TEAL)
+	piece(f, "AT_Roof", cf, ROOF)
+	piece(f, "AT_Gable", cf, CREAM)
+	piece(f, "AT_SkyFrame", cf, STEEL)
+	piece(f, "AT_SkyGlass", cf, C(255, 232, 180), M.Neon)
+	piece(f, "AT_Sign", cf, C(28, 30, 42))
+	piece(f, "AT_SignGlow", cf, C(70, 235, 255), M.Neon)
+	piece(f, "AT_CanMetal", cf, CHROME, M.Metal)
+	piece(f, "AT_CanColor", cf, PINK)
+	piece(f, "AT_CanWhite", cf, C(248, 248, 252))
+	piece(f, "AT_Drop", cf, PINK)
+	piece(f, "AT_Turntable", cf, STEEL)
+	piece(f, "AT_TurnGlow", cf, C(70, 235, 255), M.Neon)
+	piece(f, "AT_TurnGrip", cf, DARK)
+	piece(f, "AT_Arch", cf, C(126, 134, 160), M.Metal)
+	piece(f, "AT_JetCyan", cf, TEAL)
+	piece(f, "AT_JetPink", cf, PINK)
+	piece(f, "AT_JetYellow", cf, SUN)
+	piece(f, "AT_Tyres", cf, RUBBER)
+	piece(f, "AT_Rims", cf, CHROME, M.Metal)
+	piece(f, "AT_Metal", cf, STEEL)
+	piece(f, "AT_WingA", cf, RED)
+	piece(f, "AT_WingB", cf, SUN)
+	piece(f, "AT_WingC", cf, VIOLET)
+	piece(f, "AT_PaintCyan", cf, TEAL)
+	piece(f, "AT_PaintPink", cf, PINK)
+	piece(f, "AT_PaintYellow", cf, SUN)
+	piece(f, "AT_PaintPurple", cf, VIOLET)
+	piece(f, "AT_Red", cf, RED)
+	piece(f, "AT_Chrome", cf, CHROME, M.Metal)
+	piece(f, "AT_Wood", cf, WOOD)
+	piece(f, "AT_Tools", cf, CHROME, M.Metal)
+	piece(f, "AT_Dark", cf, DARK)
+	piece(f, "AT_Hazard", cf, YELLOW)
+	local lamps = piece(f, "AT_Lamps", cf, C(255, 240, 210), M.Neon)
+	if lamps then
+		-- l'intérieur est à l'ombre du toit : deux lumières douces, toujours allumées
+		for _, z in { -7, 5 } do
+			local at = Instance.new("Attachment")
+			at.Position = V(0, -1.5, z)
+			at.Parent = lamps
+			local l = Instance.new("PointLight")
+			l.Color = C(255, 240, 215)
+			l.Range = 26
+			l.Brightness = 0.8
+			l.Parent = at
+		end
+	end
+	signText(f, cf * CFrame.new(0, 15.6, -15.27), V(21, 3.9, 0.1), "ATELIER", C(255, 206, 70))
+
+	-- dalle, rampe, plateau
+	block(f, V(41.2, 0.5, 28.8), cf * CFrame.new(0, 0.25, -0.3))
+	local ramp = Env.wedge(f, V(26, 0.5, 3.3), cf * CFrame.new(0, 0.25, -16.25), CONCRETE, nil, true)
+	ramp.Transparency, ramp.CanQuery = 1, false
+	local disc = block(f, V(0.55, 18.4, 18.4), cf * CFrame.new(0, 0.775, -1.5) * CFrame.Angles(0, 0, math.rad(90)))
+	disc.Shape = Enum.PartType.Cylinder
+	-- murs et toit : blocs opaques cachés dans l'épaisseur des pièces, pour que la caméra reste à l'intérieur
+	local function hidden(size: Vector3, at: CFrame, color: Color3)
+		Env.part(f, size, cf * at, color, nil, { CastShadow = false })
+	end
+	for _, sd in { -1, 1 } do
+		hidden(V(0.2, 12, 25.8), CFrame.new(sd * 19.83, 6.5, 0.5), CREAM)
+		block(f, V(2.6, 11.6, 2.2), cf * CFrame.new(sd * 19.6, 6.3, -13))
+	end
+	hidden(V(39.6, 12, 0.2), CFrame.new(0, 6.5, 13.33), CREAM)
+	for i = 0, 2 do
+		hidden(V(14.6, 0.16, 27.4), CFrame.new(13.33 - i * 13.333, 15.72, -0.2) * CFrame.Angles(0, 0, math.rad(-23.5)), ROOF)
+	end
+	-- mobilier : râtelier à roues, pile de pneus, ailerons, étagère et pots de peinture, servantes, moteur, arche
+	block(f, V(2.6, 8.6, 18), cf * CFrame.new(-18.5, 4.8, -2))
+	block(f, V(3.4, 4.4, 3.4), cf * CFrame.new(-16.4, 2.7, 10.6))
+	block(f, V(2.4, 10, 7.4), cf * CFrame.new(18.4, 5.5, -5))
+	block(f, V(2.4, 9.2, 7.6), cf * CFrame.new(18.4, 5.1, 8.2))
+	block(f, V(3.4, 1.5, 3.2), cf * CFrame.new(14.8, 1.25, 11))
+	block(f, V(13.4, 4.2, 3), cf * CFrame.new(3.2, 2.6, 11.7))
+	block(f, V(4.8, 4.8, 3), cf * CFrame.new(-11.4, 2.9, 10.5))
+	for _, sd in { -1, 1 } do
+		block(f, V(1.8, 5.5, 2), cf * CFrame.new(sd * 9.9, 3.2, 5.5))
+	end
+	f:SetAttribute("Turntable", cf * CFrame.new(0, 1.05, -1.5))
+	CollectionService:AddTag(f, "Atelier")
+	NpcService.place(f, "peintre", cf * CFrame.new(12.4, 0.5, -10.4) * CFrame.Angles(0, math.rad(32), 0), 13)
+	return f
 end
 
 return ShopStation
