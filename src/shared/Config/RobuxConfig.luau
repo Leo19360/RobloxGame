@@ -101,6 +101,7 @@ local IDS: { [string]: number } = {
 	force2 = 2132503710, -- Force ×2, 149 R$
 	luck2 = 2130829219, -- Chance ×2, 249 R$
 	auto = 2130649767, -- Lancer auto, 149 R$
+	egg3 = 2132912568, -- Ouverture ×3, 199 R$ (créé le 24/12/2026)
 	money_1 = 3750598703, -- Liasse de billets, 49 R$
 	money_2 = 3750598714, -- Pile de billets, 99 R$
 	money_3 = 3750598725, -- Sac d'argent, 249 R$
