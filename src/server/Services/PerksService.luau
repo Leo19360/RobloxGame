@@ -83,6 +83,7 @@ end
 function PerksService.refresh(player: Player, profile: Profile)
 	player:SetAttribute("ForceMult", PerksService.forceMult(profile))
 	player:SetAttribute("VIP", if PerksService.owned(profile).vip then true else nil)
+	player:SetAttribute("Hook", profile.hook) -- les autres clients dessinent ce crochet
 end
 
 return PerksService

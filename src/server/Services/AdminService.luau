@@ -25,6 +25,7 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local BaseService = require(script.Parent.BaseService)
 local GarageService = require(script.Parent.GarageService)
 local BaseUpgradeService = require(script.Parent.BaseUpgradeService)
+local GachaService = require(script.Parent.GachaService)
 local TrainingService = require(script.Parent.TrainingService)
 local RebirthService = require(script.Parent.RebirthService)
 local RaceService = require(script.Parent.RaceService)
@@ -102,6 +103,7 @@ local function refresh(player: Player, profile: any)
 	RebirthService.onLoaded(player, profile)
 	PlayerDataService.changed(player)
 	BaseUpgradeService.apply(player) -- circuit du bon niveau (remise à zéro), puis les voitures
+	GachaService.showCrew(player)
 end
 
 local function rarityRank(id: string): number

@@ -13,6 +13,7 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local HookConfig = require(Shared.Config.HookConfig)
+local HudIcons = require(Shared.Config.HudIcons)
 local Remotes = require(Shared.Remotes)
 
 local Ui = require(script.Parent.Ui)
@@ -42,10 +43,8 @@ local opened = Instance.new("BindableEvent")
 Shop.opened = opened.Event
 
 ------------------------------------------------------------------ panneau
-local panel = Ui.panel({ Name = "HookShop", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(820, 500), BackgroundColor3 = Ui.DARK, Visible = false, ZIndex = 40, Parent = gui })
-Ui.label({ Size = UDim2.new(1, -120, 0, 44), Position = UDim2.fromOffset(20, 10), Text = "CROCHETS", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41, Parent = panel })
-Ui.label({ Size = UDim2.new(1, -260, 0, 20), Position = UDim2.fromOffset(220, 22), Text = "Un meilleur crochet rend les voitures rares plus probables", Font = Ui.BODY, TextColor3 = Color3.fromRGB(190, 195, 215), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 41, Parent = panel })
-local closeButton = Ui.button({ Name = "Close", Text = "X", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(46, 46), BackgroundColor3 = Ui.RED, ZIndex = 42, Parent = panel }, function() end)
+local panel, subtitle, closeButton = Ui.window("HookShop", "CROCHETS", Color3.fromRGB(255, 125, 45), Vector2.new(820, 500), HudIcons.tiles.HooksButton, gui)
+subtitle.Text = "Plus de chance, plus de voitures rares"
 
 -- Liste (gauche)
 local list = Ui.new("ScrollingFrame", {
@@ -65,6 +64,7 @@ local descLabel = Ui.label({ Size = UDim2.new(1, -24, 0, 40), Position = UDim2.f
 local luckLabel = Ui.label({ Size = UDim2.new(0.5, -12, 0, 30), Position = UDim2.fromOffset(12, 296), Text = "", TextColor3 = Color3.fromRGB(150, 255, 170), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 42, Parent = detail })
 local priceLabel = Ui.label({ AnchorPoint = Vector2.new(1, 0), Size = UDim2.new(0.5, -12, 0, 30), Position = UDim2.new(1, -12, 0, 296), Text = "", TextColor3 = Color3.fromRGB(255, 220, 110), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 42, Parent = detail })
 local actionButton = Ui.button({ Name = "Action", Text = "", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.new(1, -24, 0, 52), ZIndex = 42, Parent = detail }, function() end)
+Ui.skinPlate(actionButton)
 
 ------------------------------------------------------------------ cartes de la liste
 local AMBIENT, LIGHT, LIGHT_DIR = Color3.fromRGB(165, 165, 180), Color3.fromRGB(255, 245, 230), Vector3.new(-0.6, -1, -1)

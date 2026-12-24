@@ -178,7 +178,7 @@ function TrainingService.upgrade(player: Player)
 		session.tapped = 0
 		player:SetAttribute("TrainStart", session.start)
 	end
-	Remotes.Notify:FireClient(player, string.format("Tir à la corde niveau %d : %s, +%s Force par traction !", nextTier.level, nextTier.name, fmt(nextTier.gain)), Color3.fromRGB(120, 230, 140))
+	Remotes.Notify:FireClient(player, string.format("Tir à la corde niveau %d : %s !", nextTier.level, nextTier.name), Color3.fromRGB(120, 230, 140))
 	PlayerDataService.changed(player)
 end
 

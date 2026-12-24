@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.Remotes)
 local RetentionConfig = require(Shared.Config.RetentionConfig)
+local Format = require(Shared.Format)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
@@ -39,10 +40,19 @@ local function moneyFor(rule: { seconds: number, min: number }, profile: any): n
 	return math.floor(math.max(rule.min, rule.seconds * incomeOf(profile)))
 end
 
--- Prépare les quêtes du jour si elles datent d'un autre jour.
+local defs: { [string]: any } = {}
+for _, def in RetentionConfig.QUESTS do
+	defs[def.id] = def
+end
+
+-- Prépare les quêtes du jour si elles datent d'un autre jour, ou si une mise à jour du jeu en a retiré une.
 local function ensureQuests(player: Player, profile: PlayerDataService.Profile)
 	local today = DailyService.today()
-	if profile.quests.day == today then
+	local known = true
+	for _, q in profile.quests.list do
+		known = known and defs[q.id] ~= nil
+	end
+	if profile.quests.day == today and known then
 		return
 	end
 	local rng = Random.new(player.UserId * 7919 + today)
@@ -57,11 +67,6 @@ local function ensureQuests(player: Player, profile: PlayerDataService.Profile)
 		table.insert(list, { id = def.id, stat = def.stat, goal = goal, progress = 0, claimed = false })
 	end
 	profile.quests = { day = today, list = list, bonus = false }
-end
-
-local defs: { [string]: any } = {}
-for _, def in RetentionConfig.QUESTS do
-	defs[def.id] = def
 end
 
 -- Ce que le client affiche (envoyé avec l'état du joueur).
@@ -81,7 +86,7 @@ function DailyService.snapshot(player: Player, profile: PlayerDataService.Profil
 		local def = defs[q.id]
 		table.insert(quests, {
 			id = q.id,
-			text = string.format(def.text, if def.earnGoal then tostring(q.goal) else q.goal),
+			text = string.format(def.text, if def.earnGoal then Format.money(q.goal) else q.goal),
 			goal = q.goal,
 			progress = q.progress,
 			claimed = q.claimed,
@@ -108,7 +113,7 @@ local function pay(player: Player, profile: PlayerDataService.Profile, money: nu
 end
 
 local function fmt(money: number, tokens: number): string
-	local s = "+" .. require(game:GetService("ReplicatedStorage").Shared.Format).money(money)
+	local s = "+" .. Format.money(money)
 	if tokens > 0 then
 		s ..= string.format(" et %d jeton%s", tokens, if tokens > 1 then "s" else "")
 	end

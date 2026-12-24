@@ -243,7 +243,7 @@ Players.PlayerRemoving:Connect(function(player)
 	BaseUpgradeService.onLeave(player)
 	RobuxService.onLeave(player)
 	BaseService.release(player)
-	LeaderboardService.onLeave(player)
+	task.spawn(LeaderboardService.onLeave, player) -- ses écritures ne retardent pas la sauvegarde
 	PlayerDataService.release(player)
 	dirty[player] = nil
 	lastRequest[player] = nil

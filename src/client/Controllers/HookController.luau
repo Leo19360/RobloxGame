@@ -430,7 +430,7 @@ RunService.RenderStepped:Connect(function()
 		UI.setGauge(true, WorldLayout.gauge(Workspace:GetServerTimeNow()))
 		if auto then
 			UI.setCallout("LANCER AUTOMATIQUE", Color3.fromRGB(120, 255, 160))
-			UI.setHint("Les voitures communes sont vendues, les autres gardées")
+			UI.setHint("Garde les Rares et mieux, et tout ce qui améliore ta base")
 		else
 			UI.setCallout(if UserInputService.TouchEnabled then "TOUCHE LANCER !" else "CLIQUE POUR LANCER !", Color3.fromRGB(255, 220, 90))
 			UI.setHint(if armed then "Super lancer armé : chance x" .. SUPER_LUCK .. " en plus de la jauge" else "Vise le haut de la jauge : palier 20 = chance x" .. GameConfig.LUCK_GAUGE.MAX)

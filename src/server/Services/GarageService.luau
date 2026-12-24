@@ -152,6 +152,22 @@ local function sellable(owned: PlayerDataService.OwnedCar): boolean
 	return not owned.l and car ~= nil and car.special == nil
 end
 
+-- Garage plein : vend la moins bonne voiture rangée si la nouvelle rapporte plus. Renvoie le message pour le joueur,
+-- ou nil s'il n'y a rien de moins bon à vendre
+function GarageService.makeRoom(player: Player, profile: PlayerDataService.Profile, carId: string): string?
+	local lowest, at = rankOf(profile, { uid = 0, carId = carId, t = 0 }), nil
+	for i, owned in profile.cars do
+		if not owned.b and sellable(owned) and rankOf(profile, owned) < lowest then
+			lowest, at = rankOf(profile, owned), i
+		end
+	end
+	if not at then
+		return nil
+	end
+	local name = CarConfig.byId[profile.cars[at].carId].name
+	return string.format("Garage plein : %s vendue %s pour faire de la place", name, Format.money(sellAt(player, profile, at)))
+end
+
 local function placeBest(profile: PlayerDataService.Profile)
 	local slots = GarageService.slots(profile)
 	for i, owned in byRank(profile) do

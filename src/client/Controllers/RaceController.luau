@@ -20,6 +20,7 @@ local Race = require(Shared.Race)
 local RaceTraffic = require(Shared.RaceTraffic)
 local CarFactory = require(Shared.CarFactory)
 local CarConfig = require(Shared.Config.CarConfig)
+local RaceConfig = require(Shared.Config.RaceConfig)
 
 local Ui = require(script.Parent.Ui)
 local UI = require(script.Parent.UIController)
@@ -278,7 +279,13 @@ local function onResults(results: { any })
 		while throwing and resultsTicket == ticket do
 			task.wait(0.2)
 		end
-		podium.Visible = resultsTicket == ticket
+		if resultsTicket == ticket then
+			podium.Visible = true
+			task.wait(RaceConfig.RESULTS_TIME)
+			if resultsTicket == ticket then
+				podium.Visible = false
+			end
+		end
 	end)
 end
 
@@ -385,6 +392,7 @@ Remotes.Hook.OnClientEvent:Connect(function(event: any)
 	end
 	if event.phase == "windup" or event.phase == "flying" then
 		throwing = true
+		podium.Visible = false
 		stopWatching(true)
 	elseif event.phase == "closed" or event.phase == "cancel" then
 		throwing = false

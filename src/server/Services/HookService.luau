@@ -211,8 +211,11 @@ local function finish(player: Player, state: State, choice: string)
 	local rarity = RarityConfig.byId[result.rarity]
 	if profile then
 		if choice == "keep" and #profile.cars >= GameConfig.CAR_LIMIT then
-			notify(player, string.format("Ton garage est plein (%d voitures) : voiture vendue", GameConfig.CAR_LIMIT), Color3.fromRGB(255, 200, 80))
-			choice = "sell"
+			local sold = GarageService.makeRoom(player, profile, result.carId)
+			notify(player, sold or string.format("Ton garage est plein (%d voitures) : voiture vendue", GameConfig.CAR_LIMIT), Color3.fromRGB(255, 200, 80))
+			if not sold then
+				choice = "sell"
+			end
 		end
 		if choice == "keep" then
 			local _, where = GarageService.add(profile, result.uid, result.carId)
@@ -397,8 +400,6 @@ local function windup(player: Player, state: State, gauge: number)
 	state.lastLaunch = os.clock()
 	state.token += 1
 	local token = state.token
-	local profile = PlayerDataService.get(player)
-	player:SetAttribute("Hook", profile and profile.hook or nil) -- les autres clients dessinent ce crochet
 	local duration = GameConfig.WINDUP
 	-- Studio seulement : Workspace.ThrowTestWindup allonge l'élan pour les captures
 	local test = workspace:GetAttribute("ThrowTestWindup")

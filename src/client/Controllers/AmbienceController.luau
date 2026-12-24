@@ -111,7 +111,7 @@ CollectionService:GetInstanceAddedSignal("NightGlow"):Connect(applyNightGlow)
 
 ------------------------------------------------------------------ bannière d'entrée d'aire
 local gui = Ui.new("ScreenGui", {
-	Name = "AreaBanner", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 2,
+	Name = "AreaBanner", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = -2, -- sous les menus ouverts
 	Parent = player:WaitForChild("PlayerGui"),
 })
 local scale: UIScale = Ui.new("UIScale", { Parent = gui })

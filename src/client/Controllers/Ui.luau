@@ -230,7 +230,8 @@ function Ui.brickButton(props: { [string]: any }, color: Color3, onClick: () -> 
 end
 
 ------------------------------------------------------------------ style « plaques de course » (HUD)
-local ART = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Config.HudIcons).art
+local HudIcons = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Config.HudIcons)
+local ART = HudIcons.art
 
 -- Image du HUD teintée : « tile », « slash » ou « pointer »
 function Ui.art(name: string, color: Color3, props: { [string]: any }): ImageLabel
@@ -261,7 +262,7 @@ function Ui.skinPlate(button: TextButton, small: boolean?)
 	button.TextTransparency = 1 -- le texte passerait sous la plaque : il est recopié au-dessus
 	local look = { Name = "Plate", Size = UDim2.fromScale(1, 1), Parent = button }
 	local plate = if small then Ui.art("slash", button.BackgroundColor3, look) else Ui.plate(button.BackgroundColor3, 64, look)
-	local label = Ui.heavy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.46), Size = if small then UDim2.fromScale(0.68, 0.4) else UDim2.new(1, -36, 0.42, 0), Text = button.Text, ZIndex = 3, Parent = button }, 2.5)
+	local label = Ui.heavy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.46), Size = if small then UDim2.fromScale(0.6, 0.4) else UDim2.new(1, -36, 0.42, 0), Text = button.Text, ZIndex = 3, Parent = button }, 2.5)
 	local function fit()
 		plate.SliceScale = button.Size.Y.Offset / 128
 	end
@@ -289,6 +290,27 @@ function Ui.icon(icon: string, props: { [string]: any }): GuiObject
 		defaults[k] = v
 	end
 	return Ui.new("TextLabel", defaults)
+end
+
+-- Fenêtre façon kit UIverse : bandeau coloré à picots (icône, titre ombré, X rouge), corps sombre à picots.
+-- Rend la fenêtre (cachée), le petit texte à droite du bandeau et le bouton X.
+function Ui.window(name: string, title: string, color: Color3, size: Vector2, icon: string, parent: Instance): (Frame, TextLabel, TextButton)
+	local panel: Frame = Ui.new("Frame", { Name = name, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(size.X, size.Y), BackgroundColor3 = Color3.fromRGB(50, 50, 65), BorderSizePixel = 0, Active = true, Visible = false, ZIndex = 40, Parent = parent }, {
+		Ui.corner(12),
+		Ui.new("UIStroke", { Name = "EdgeStroke", Color = Color3.fromRGB(82, 82, 107), Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }),
+	})
+	Ui.new("ImageLabel", { Name = "BodyStuds", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = HudIcons.bodyStuds, ImageTransparency = 0.75, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(75, 75), ZIndex = 40, Parent = panel }, { Ui.corner(12) })
+	local header: Frame = Ui.new("Frame", { Name = "Header", Size = UDim2.new(1, 0, 0, 58), ZIndex = 41, Parent = panel })
+	Ui.brick(header, color, 0, 12)
+	local iconGui = Ui.icon(icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(38, 29), Size = UDim2.fromOffset(62, 62), ZIndex = 43, Parent = header })
+	iconGui.Rotation = -8
+	Ui.heavy({ Name = "TitleShadow", Position = UDim2.fromOffset(78, 13), Size = UDim2.new(0.55, -78, 0, 38), Text = title, TextColor3 = Color3.new(0, 0, 0), TextTransparency = 0.5, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 42, Parent = header }, 3)
+	Ui.heavy({ Name = "Title", Position = UDim2.fromOffset(78, 9), Size = UDim2.new(0.55, -78, 0, 38), Text = title, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 43, Parent = header }, 3)
+	local subtitle = Ui.heavy({ Name = "Subtitle", Size = UDim2.new(0.45, -80, 0, 22), Position = UDim2.new(0.55, 0, 0, 18), Text = "", TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 43, Parent = header }, 2)
+	local close: TextButton = Ui.new("TextButton", { Name = "Close", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0, 29), Size = UDim2.fromOffset(46, 46), ZIndex = 44, Parent = header })
+	Ui.brick(close, Color3.fromRGB(230, 40, 60), 4, 6)
+	Ui.heavy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -2), Size = UDim2.fromScale(0.6, 0.6), Text = "X", ZIndex = 46, Parent = close }, 2.5)
+	return panel, subtitle, close
 end
 
 local Format = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Format"))

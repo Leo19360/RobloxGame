@@ -29,12 +29,12 @@ RetentionConfig.QUESTS_PER_DAY = 3
 RetentionConfig.QUESTS = {
 	{ id = "capture", stat = "capture", text = "Garde %d voitures", goals = { 8, 15, 25 }, seconds = 150, min = 750, tokens = 1 },
 	{ id = "sell", stat = "sell", text = "Vends %d voitures", goals = { 5, 10, 20 }, seconds = 150, min = 750, tokens = 1 },
-	{ id = "rare", stat = "rare", text = "Obtiens %d voitures Rares ou mieux", goals = { 1, 3, 5 }, seconds = 240, min = 1500, tokens = 2 },
+	{ id = "rare", stat = "rare", text = "Obtiens des voitures Rares ou mieux : %d", goals = { 1, 3, 5 }, seconds = 240, min = 1500, tokens = 2 },
 	{ id = "reroll", stat = "reroll", text = "Utilise %d jetons de relance", goals = { 2, 4 }, seconds = 120, min = 750, tokens = 2 },
 	{ id = "train", stat = "train", text = "Gagne %d tirs à la corde", goals = { 10, 25, 50 }, seconds = 150, min = 750, tokens = 1 },
 	{ id = "race", stat = "race", text = "Participe à %d Grand Prix", goals = { 1, 2 }, seconds = 200, min = 1200, tokens = 2 },
 	{ id = "podium", stat = "podium", text = "Finis %d fois sur le podium du Grand Prix", goals = { 1 }, seconds = 300, min = 2000, tokens = 3 },
-	{ id = "earn", stat = "earn", text = "Gagne %s $", goals = { 600, 1200 }, earnGoal = true, seconds = 200, min = 1000, tokens = 1 },
+	{ id = "earn", stat = "earn", text = "Gagne %s", goals = { 600, 1200 }, earnGoal = true, seconds = 200, min = 1000, tokens = 1 },
 }
 -- Bonus quand les quêtes du jour sont toutes réclamées
 RetentionConfig.ALL_QUESTS_BONUS = { seconds = 300, min = 2500, tokens = 3 }
