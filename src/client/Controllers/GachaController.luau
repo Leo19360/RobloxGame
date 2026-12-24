@@ -131,6 +131,7 @@ Ui.new("UIGridLayout", { CellSize = UDim2.fromOffset(190, 250), CellPadding = UD
 
 local playing = 0
 local canClose = false
+GachaController.auto = false -- ouverture automatique (EggHud) : les écrans se ferment tout seuls, plus vite
 local paid = false -- un œuf payé en Robux est à l'écran
 local after: (() -> ())? = nil -- ce qui suit l'ouverture (grille d'un lot)
 local pending: { any } = {}
@@ -355,7 +356,7 @@ local function hatch(result: any)
 	end
 	canClose = true
 	hint.Visible = true
-	task.wait(2.6 + index * 0.5)
+	task.wait(if GachaController.auto then 0.3 else 2.6 + index * 0.5)
 	if playing == token then
 		close()
 	end
@@ -396,7 +397,7 @@ local function showMany(many: { any })
 		PilotView.setPortrait(PilotView.portrait(f, UDim2.fromOffset(6, 6), UDim2.new(1, -12, 0, 144), 88), pilot.id, true)
 		Ui.heavy({ Position = UDim2.fromOffset(8, 154), Size = UDim2.new(1, -16, 0, 30), Text = pilot.name, ZIndex = 90, Parent = f }, 2.5)
 		Ui.heavy({ Position = UDim2.fromOffset(8, 185), Size = UDim2.new(1, -16, 0, 25), Text = rarity.name, TextColor3 = rarity.color, ZIndex = 90, Parent = f }, 2)
-		Ui.heavy({ Position = UDim2.fromOffset(8, 212), Size = UDim2.new(1, -16, 0, 28), Text = if given.isNew then "NOUVEAU !" else "+" .. Format.number(given.force or 0) .. " Force", TextColor3 = if given.isNew then C(120, 255, 140) else PilotView.FORCE, ZIndex = 90, Parent = f }, 2)
+		Ui.heavy({ Position = UDim2.fromOffset(8, 212), Size = UDim2.new(1, -16, 0, 28), Text = if given.isNew then "NOUVEAU !" elseif given.force then "+" .. Format.number(given.force) .. " Force" else "Double ×" .. tostring(given.count or 1), TextColor3 = if given.isNew then C(120, 255, 140) else PilotView.FORCE, ZIndex = 90, Parent = f }, 2)
 		local s = Ui.new("UIScale", { Scale = 0.2, Parent = f }) :: UIScale
 		TweenService:Create(s, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 		Sfx.play("pop", 1 + i * 0.06)
@@ -407,6 +408,12 @@ local function showMany(many: { any })
 	end
 	canClose = true
 	hint.Visible = true
+	if GachaController.auto then
+		task.wait(1.5)
+		if playing == token then
+			close()
+		end
+	end
 end
 
 playNext = function()
@@ -432,7 +439,7 @@ playNext = function()
 			task.spawn(showMany, result.many)
 		end
 	end
-	task.spawn(hatch, { egg = result.egg, pilot = best.pilot, isNew = best.isNew, force = best.force, equipped = best.equipped, count = 1 })
+	task.spawn(hatch, { egg = result.egg, pilot = best.pilot, isNew = best.isNew, force = best.force, equipped = best.equipped, count = best.count or 1 })
 end
 
 Remotes.Gacha.OnClientEvent:Connect(function(result)

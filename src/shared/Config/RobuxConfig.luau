@@ -65,6 +65,8 @@ RobuxConfig.PASSES = {
 	{ key = "force2", kind = "pass", id = 0, price = 149, name = "Force ×2", icon = HudIcons.shop.force2, color = C(255, 125, 45), lines = { "Chaque traction du tir à la corde compte double" } },
 	{ key = "luck2", kind = "pass", id = 0, price = 249, name = "Chance ×2", icon = HudIcons.shop.luck2, color = C(60, 210, 150), random = true, lines = { "Chance doublée à tous tes lancers" } },
 	{ key = "auto", kind = "pass", id = 0, price = 149, name = "Lancer auto", icon = HudIcons.shop.auto, color = C(150, 90, 255), lines = { "Lance tout seul, garde les meilleures voitures" } },
+	-- vendu à côté des œufs de la base (EggHud) ; il touche au hasard : les chances de l'œuf sont affichées à côté
+	{ key = "egg3", kind = "pass", id = 0, price = 199, name = "Ouverture ×3", icon = HudIcons.shop.egg, color = C(225, 70, 190), random = true, lines = { "Ouvre 3 œufs de ta base d'un coup" } },
 } :: { Item }
 
 ------------------------------------------------------------------ produits

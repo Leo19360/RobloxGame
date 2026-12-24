@@ -1343,6 +1343,7 @@ local function gachaPodium(static: Instance, cf: CFrame, color: Color3)
 		CollectionService:AddTag(model, "GachaEgg")
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.Name = "OpenEgg"
+		prompt.Style = Enum.ProximityPromptStyle.Custom -- dessiné par EggHud : ×1, ×3, auto
 		prompt.ActionText = "Ouvrir"
 		prompt.ObjectText = egg.name .. " · " .. money(egg.price)
 		prompt.HoldDuration = 0.25

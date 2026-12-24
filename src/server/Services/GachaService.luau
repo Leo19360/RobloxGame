@@ -1,6 +1,7 @@
 --!strict
 -- Gacha des pilotes côté serveur. Le client demande, le serveur décide :
---   socle d'œuf du podium (ProximityPrompt « Ouvrir ») ou Remotes.Gacha:FireServer("open", eggId)
+--   socle d'œuf du podium (ProximityPrompt « Ouvrir ») ou Remotes.Gacha:FireServer("open", eggId, 1 | 3) ;
+--   3 œufs d'un coup : réservé au passe « egg3 », chaque œuf est payé au prix normal
 --   Remotes.Pilots:FireServer(action, pilotId?) :
 --     "equip" (équipe complète : prend la place du plus faible) | "unequip" | "lock" | "sell" (un exemplaire)
 --     "best" (les 3 plus forts) | "clear" (équipe vide) | "sellDoubles" (garde un exemplaire de chacun)
@@ -28,6 +29,7 @@ local WorldLayout = require(Shared.WorldLayout)
 
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local BaseService = require(script.Parent.BaseService)
+local PerksService = require(script.Parent.PerksService)
 local TrainingService = require(script.Parent.TrainingService)
 
 local GachaService = {}
@@ -256,12 +258,38 @@ local MESSAGES = {
 	money = "Pas assez d'argent pour cet œuf.",
 }
 
-local function requestOpen(player: Player, eggId: string)
+local function requestOpen(player: Player, eggId: string, three: boolean?)
 	local now = os.clock()
 	if now - (lastOpen[player] or 0) < OPEN_INTERVAL then
 		return
 	end
 	lastOpen[player] = now
+	local profile = PlayerDataService.get(player)
+	if three then
+		if not profile or not PerksService.has(player, "egg3") then
+			return
+		end
+		if profile.money < PilotConfig.eggById[eggId].price * 3 then
+			notify(player, "Pas assez d'argent pour 3 œufs.", RED)
+			return
+		end
+		local many = {}
+		for _ = 1, 3 do
+			local ok, _, pilot, count, isNew = GachaService.open(player, eggId)
+			if ok and pilot then
+				table.insert(many, { pilot = pilot.id, count = count, isNew = isNew })
+				announce(player, pilot)
+			end
+		end
+		if #many > 0 then
+			for _, given in many do
+				given.equipped = table.find(profile.crew, given.pilot) ~= nil
+			end
+			Remotes.Gacha:FireClient(player, { egg = eggId, many = many })
+			GachaService.showCrew(player)
+		end
+		return
+	end
 	local ok, reason, pilot, count, isNew = GachaService.open(player, eggId)
 	if not ok or not pilot then
 		if MESSAGES[reason] then
@@ -269,7 +297,6 @@ local function requestOpen(player: Player, eggId: string)
 		end
 		return
 	end
-	local profile = PlayerDataService.get(player)
 	Remotes.Gacha:FireClient(player, {
 		egg = eggId,
 		pilot = pilot.id,
@@ -294,9 +321,9 @@ function GachaService.init(bases: { Model })
 			end
 		end
 	end
-	Remotes.Gacha.OnServerEvent:Connect(function(player: Player, action: any, eggId: any)
+	Remotes.Gacha.OnServerEvent:Connect(function(player: Player, action: any, eggId: any, count: any)
 		if action == "open" and type(eggId) == "string" and PilotConfig.eggById[eggId] then
-			requestOpen(player, eggId)
+			requestOpen(player, eggId, count == 3)
 		end
 	end)
 	Remotes.Pilots.OnServerEvent:Connect(function(player: Player, action: any, pilotId: any)
