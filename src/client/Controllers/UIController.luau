@@ -16,6 +16,7 @@ local Format = require(Shared.Format)
 local ZoneConfig = require(Shared.Config.ZoneConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local GameConfig = require(Shared.Config.GameConfig)
+local RaceConfig = require(Shared.Config.RaceConfig)
 local Odds = require(Shared.Odds)
 local CarSpeed = require(Shared.CarSpeed)
 local Remotes = require(Shared.Remotes)
@@ -72,6 +73,21 @@ local moneyPlate, moneyPop = dash("MoneyPlate", 0, 284, CASH, HudIcons.cash)
 local forcePlate, forcePop = dash("ForcePlate", 282, 298, POWER, HudIcons.strength)
 
 local LEFT = Enum.TextXAlignment.Left
+-- Bas droite : temps avant le prochain Grand Prix (départ à chaque multiple de INTERVAL, heure du serveur : RaceService)
+local racePlate = Ui.plate(NIGHT, 70, { Name = "RaceTimer", AnchorPoint = Vector2.new(1, 1), Size = UDim2.fromOffset(250, 70), Parent = gui })
+do
+	local badge = Ui.art("slash", Color3.fromRGB(255, 200, 40), { Name = "Badge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(42, 32), Size = UDim2.fromOffset(74, 80), ZIndex = 2, Parent = racePlate })
+	Ui.icon(HudIcons.tiles.LeaderboardsButton, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromOffset(54, 54), ZIndex = 3, Parent = badge })
+	Ui.heavy({ Name = "Title", Position = UDim2.fromOffset(84, 6), Size = UDim2.fromOffset(148, 22), Text = "GRAND PRIX", TextColor3 = Color3.fromRGB(255, 226, 130), TextXAlignment = LEFT, ZIndex = 4, Parent = racePlate }, 2.5)
+	local clock = Ui.heavy({ Name = "Clock", Position = UDim2.fromOffset(84, 28), Size = UDim2.fromOffset(148, 32), Text = "", TextXAlignment = LEFT, ZIndex = 4, Parent = racePlate }, 3)
+	task.spawn(function()
+		while true do
+			local left = math.ceil(RaceConfig.INTERVAL - Workspace:GetServerTimeNow() % RaceConfig.INTERVAL)
+			clock.Text = string.format("%d:%02d", left // 60, left % 60)
+			task.wait(0.2)
+		end
+	end)
+end
 local moneyLabel = Ui.heavy({ Name = "Money", Position = UDim2.fromOffset(84, 5), Size = UDim2.fromOffset(176, 34), Text = "0 $", TextXAlignment = LEFT, ZIndex = 4, Parent = moneyPlate }, 3)
 Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(200, 255, 140), Color3.fromRGB(70, 225, 80)), Parent = moneyLabel })
 local incomeLabel = Ui.heavy({ Name = "Income", Position = UDim2.fromOffset(82, 39), Size = UDim2.fromOffset(170, 19), Text = "", TextColor3 = Color3.fromRGB(255, 226, 130), TextXAlignment = LEFT, ZIndex = 4, Parent = moneyPlate }, 2)
@@ -363,6 +379,8 @@ local function placeLaunchButtons()
 	stats.Position = if touch then UDim2.new(0, stick, 1, -8) else UDim2.new(0, 12, 1, -10)
 	moneyPlate.Size = UDim2.fromOffset(if touch then 284 else 298, 70)
 	forcePlate.Position = if touch then UDim2.fromOffset(282, 0) else UDim2.fromOffset(0, 80)
+	-- téléphone : à gauche du bouton de saut ; tablette : dessous ; ordinateur : dans le coin
+	racePlate.Position = if touch and up == 0 then UDim2.new(1, -100 / scale.Scale, 1, -8) else UDim2.new(1, -12, 1, -10)
 	callout.Position = UDim2.new(0.5, 0, 1, if touch then -118 else -44)
 	hint.Position = UDim2.new(0.5, 0, 1, if touch then -92 else -16)
 	launchButton.Position = if touch then UDim2.new(1, -194, 1, -206 - up) else UDim2.new(1, -130, 1, -20)
@@ -697,6 +715,7 @@ UI.raceWatching = false -- caméra « voir la course » active : HUD de lancer m
 -- Le tableau de bord laisse la place à la carte de la voiture gagnée
 local function showStats()
 	stats.Visible = not cinematic and not card.Visible
+	racePlate.Visible = stats.Visible
 end
 card:GetPropertyChangedSignal("Visible"):Connect(showStats)
 
