@@ -777,8 +777,8 @@ local upgrade = Ui.button({ Size = UDim2.new(1, -20, 0, 44), Position = UDim2.fr
 end)
 
 -- (la Force et la progression vers la prochaine zone sont dans le tableau de bord, en bas à gauche : UIController)
--- Bulle ×2 à ×5 : elle apparaît à côté du joueur pendant qu'il tire. Le combo (attribut TrainCombo) vient du serveur ;
--- une bulle ratée le ramène à ×2 (TrainingConfig.bubble, bubbleMult)
+-- Bulle ×2 à ×5 : elle apparaît à côté du joueur pendant qu'il tire. Le combo (attribut TrainCombo) vient du serveur :
+-- 5 bulles d'affilée montent d'un cran, une bulle ratée fait redescendre d'un cran (TrainingConfig.comboMult).
 local comboText = Ui.label({ Name = "Tap", Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 85), Text = "", TextColor3 = Color3.fromRGB(255, 214, 70), Parent = panel })
 local bubble: TextButton = Ui.new("TextButton", { Name = "Bubble", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(104, 104), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.1, Visible = false, ZIndex = 20, Parent = UI.gui }, { Ui.corner(999), Ui.stroke(Color3.new(1, 1, 1), 4) })
 local BUBBLE_COLORS = { -- par multiplicateur, de plus en plus chaud
@@ -794,36 +794,31 @@ local bubbleScale: UIScale = Ui.new("UIScale", { Parent = bubble })
 local shownBubble, tapped, bubbleStart = 0, 0, 0
 local bubbleAt = Vector2.zero
 
-local function combo(): number
-	return (player:GetAttribute("TrainCombo") :: number?) or 1
+local function mult(): number
+	return T.comboMult((player:GetAttribute("TrainCombo") :: number?) or 0)
 end
 
-local function refreshCombo(missed: boolean)
-	local n = combo()
-	comboText.Text = if missed and n > 1
-		then "Combo perdu ! Prochaine bulle : ×2"
-		elseif n >= T.BUBBLE.MAX then string.format("COMBO MAX ×%d !", n)
-		elseif n > 1 then string.format("Combo ×%d ! Prochaine bulle : ×%d", n, n + 1)
-		else string.format("Enchaîne les bulles : Force ×2 jusqu'à ×%d !", T.BUBBLE.MAX)
+local lastCombo = 0
+local function refreshCombo()
+	local n = (player:GetAttribute("TrainCombo") :: number?) or 0
+	local m = T.comboMult(n)
+	comboText.Text = (if n < lastCombo then "Raté ! " else "")
+		.. (if m >= T.BUBBLE.MAX then string.format("COMBO MAX ×%d !", m) else string.format("Combo ×%d : %d/%d vers ×%d", m, n % T.BUBBLE.CHAIN, T.BUBBLE.CHAIN, m + 1))
+	lastCombo = n
 end
-player:GetAttributeChangedSignal("TrainCombo"):Connect(function()
-	refreshCombo(false)
-end)
-refreshCombo(false)
+player:GetAttributeChangedSignal("TrainCombo"):Connect(refreshCombo)
+refreshCombo()
 
 local function tap()
 	if not bubble.Visible then
 		return
 	end
-	local mult = T.bubbleMult(shownBubble, tapped, combo())
+	local m = mult()
 	tapped = shownBubble
 	bubble.Visible = false
 	Remotes.Train:FireServer("tap", Workspace:GetServerTimeNow())
-	popGain(TrainingController.gainOf(player, T.tier(levelOf(player)).gain) * (mult - 1), mult)
-	Sfx.play("click", 1 + mult * 0.15)
-	if mult == combo() then
-		refreshCombo(false) -- même palier (×2 ou ×5) : l'attribut ne change pas
-	end
+	popGain(TrainingController.gainOf(player, T.tier(levelOf(player)).gain) * (m - 1), m)
+	Sfx.play("click", 1 + m * 0.15)
 end
 bubble.Activated:Connect(tap)
 UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
@@ -842,17 +837,14 @@ RunService.RenderStepped:Connect(function()
 		id, age = T.bubble(Workspace:GetServerTimeNow() - start)
 	end
 	if not id or id <= tapped then
-		if bubble.Visible and start then
-			refreshCombo(true) -- partie sans être touchée
-		end
 		bubble.Visible = false
 		return
 	end
 	if id ~= shownBubble then
 		shownBubble = id
-		local mult = T.bubbleMult(id, tapped, combo())
-		bubbleText.Text = "×" .. mult
-		bubbleTint.Color = BUBBLE_COLORS[mult] or BUBBLE_COLORS[5]
+		local m = mult()
+		bubbleText.Text = "×" .. m
+		bubbleTint.Color = BUBBLE_COLORS[m] or BUBBLE_COLORS[5]
 		bubbleAt = Vector2.new((if math.random() < 0.5 then -1 else 1) * math.random(150, 225), math.random(-20, 20))
 		Sfx.play("pop")
 	end

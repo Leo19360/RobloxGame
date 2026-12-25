@@ -141,9 +141,27 @@ function TrainingConfig.bubble(elapsed: number): (number?, number)
 	return k * count + i + 1, age
 end
 
--- Multiplicateur de la bulle `id` : un cran de plus que le combo si c'est la suivante de la dernière touchée, sinon ×2
-function TrainingConfig.bubbleMult(id: number, tapped: number, combo: number): number
-	return if id == tapped + 1 then math.min(combo + 1, TrainingConfig.BUBBLE.MAX) else 2
+-- Numéro de la dernière bulle déjà disparue `elapsed` secondes après le début (0 = aucune)
+function TrainingConfig.bubblesGone(elapsed: number): number
+	local B, pt, n = TrainingConfig.BUBBLE, TrainingConfig.PULL_TIME, TrainingConfig.PULLS
+	local run = pt * n + TrainingConfig.RESET_TIME
+	local k = math.floor(elapsed / run)
+	local t = elapsed - k * run - pt * B.EVERY / 2 - B.LIFE
+	local count = n // B.EVERY
+	return math.max(0, k * count + math.clamp(math.floor(t / (pt * B.EVERY)) + 1, 0, count))
+end
+
+-- Combo = nombre de bulles de la chaîne : CHAIN par cran. Multiplicateur, puis combo après une bulle touchée ou ratée.
+function TrainingConfig.comboMult(combo: number): number
+	return math.min(2 + combo // TrainingConfig.BUBBLE.CHAIN, TrainingConfig.BUBBLE.MAX)
+end
+
+function TrainingConfig.comboHit(combo: number): number
+	return math.min(combo + 1, TrainingConfig.BUBBLE.CHAIN * (TrainingConfig.BUBBLE.MAX - 2))
+end
+
+function TrainingConfig.comboMiss(combo: number): number
+	return math.max(0, combo // TrainingConfig.BUBBLE.CHAIN - 1) * TrainingConfig.BUBBLE.CHAIN
 end
 
 -- Position (repère de la base) de la voiture pour un avancement donné ; la voiture regarde le joueur.

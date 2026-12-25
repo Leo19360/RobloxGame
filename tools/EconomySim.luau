@@ -34,7 +34,7 @@ local Sim = {}
 Sim.DECISION = 2.0
 Sim.HOOK_BUDGET = 0.5
 Sim.TRAIN_SHARE = 0.5 -- part du temps passée au tir à la corde (le reste à lancer)
-Sim.TAP_HIT = 0.7 -- part des bulles ×2 que le joueur touche (Economy.BUBBLE)
+Sim.TAP_HIT = 0.85 -- part des bulles ×2 que le joueur touche (Economy.BUBBLE)
 Sim.GAUGE = 2 -- chance moyenne de la jauge de lancer (1 à 3)
 Sim.REBIRTH = true
 Sim.RACES = true
@@ -147,9 +147,15 @@ function Sim.run(P: any, seed: number, horizon: number): Run
 	local log: { Log } = {}
 	local nextLog = 0
 	local cycle = P.PULLS * P.PULL_TIME + P.RESET_TIME
-	local bubbles = 0 -- bonus moyen d'une bulle, en tractions : le combo monte d'un cran par bulle touchée d'affilée
-	for n = 1, P.BUBBLE.MAX - 1 do
-		bubbles += Sim.TAP_HIT ^ n
+	-- bonus moyen d'une bulle, en tractions : longue suite de bulles touchées avec la probabilité TAP_HIT
+	local bubbles, combo, B = 0, 0, P.BUBBLE
+	for _ = 1, 5000 do
+		if rng:NextNumber() < Sim.TAP_HIT then
+			bubbles += (math.min(2 + combo // B.CHAIN, B.MAX) - 1) / 5000
+			combo = math.min(combo + 1, B.CHAIN * (B.MAX - 2))
+		else
+			combo = math.max(0, combo // B.CHAIN - 1) * B.CHAIN
+		end
 	end
 
 	while t < horizon do

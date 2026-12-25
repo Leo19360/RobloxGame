@@ -18,18 +18,18 @@ local Economy = {}
 
 -- Zones de la route (index 1 à 8) : Force minimale pour y entrer et y lancer, et part (%) de chaque
 -- rareté au tirage. Une rareté sans voiture dans la zone est ignorée (voir Shared/Odds.luau).
--- Mêmes ordres de grandeur dans toutes les zones (léo, 25/12/2026), sans chance : Légendaire 1/300 à 1/600,
+-- Mêmes ordres de grandeur dans toutes les zones (léo, 25/12/2026), sans chance : Rare 1/10 à 1/20, Épique vers 1/100, Légendaire vers 1/1 500,
 -- Mythique 1/20 000 à 1/50 000, puis par voiture Secret vers 1/1 M et Divin vers 1/1 B. Les plus rares
 -- s'obtiennent en cumulant la chance (crochet, jauge, relance, lancer super chanceux) : voir Shared/Odds.luau.
 Economy.ZONES = {
-	{ force = 0, odds = { Common = 70, Uncommon = 22, Rare = 6.5, Epic = 1.3, Legendary = 0.18, Mythic = 0.002 } },
-	{ force = 400, odds = { Common = 64, Uncommon = 26, Rare = 8, Epic = 1.7, Legendary = 0.18, Mythic = 0.002 } },
-	{ force = 1300, odds = { Common = 58, Uncommon = 30, Rare = 10, Epic = 2, Legendary = 0.18, Mythic = 0.002, Secret = 100 / 3e6 } },
-	{ force = 5000, odds = { Common = 52, Uncommon = 33, Rare = 12, Epic = 2.4, Legendary = 0.19, Mythic = 0.0022, Secret = 100 / 2.5e6 } },
-	{ force = 20000, odds = { Common = 46, Uncommon = 36, Rare = 15, Epic = 2.8, Legendary = 0.2, Mythic = 0.0025, Secret = 100 / 1e6, Divine = 100 / 3e9 } },
-	{ force = 100000, odds = { Common = 40, Uncommon = 38, Rare = 18, Epic = 3.2, Legendary = 0.22, Mythic = 0.0028, Secret = 100 / 7.5e5, Divine = 100 / 2e9 } },
-	{ force = 800000, odds = { Common = 30, Uncommon = 42, Rare = 24, Epic = 3.6, Legendary = 0.25, Mythic = 0.0033, Secret = 100 / 5e5, Divine = 100 / 5e8 } },
-	{ force = 5000000, odds = { Common = 20, Uncommon = 45, Rare = 30, Epic = 4.5, Legendary = 0.3, Mythic = 0.004, Secret = 100 / 1e6, Divine = 100 / 1e9 } },
+	{ force = 0, odds = { Common = 74, Uncommon = 20, Rare = 5, Epic = 0.6, Legendary = 0.06, Mythic = 0.002 } },
+	{ force = 400, odds = { Common = 70, Uncommon = 24, Rare = 5, Epic = 0.6, Legendary = 0.06, Mythic = 0.002 } },
+	{ force = 1300, odds = { Common = 65, Uncommon = 28, Rare = 5.5, Epic = 0.65, Legendary = 0.06, Mythic = 0.002, Secret = 100 / 3e6 } },
+	{ force = 5000, odds = { Common = 60, Uncommon = 33, Rare = 6, Epic = 0.7, Legendary = 0.06, Mythic = 0.0022, Secret = 100 / 2.5e6 } },
+	{ force = 20000, odds = { Common = 55, Uncommon = 37, Rare = 6.5, Epic = 0.75, Legendary = 0.065, Mythic = 0.0025, Secret = 100 / 1e6, Divine = 100 / 3e9 } },
+	{ force = 100000, odds = { Common = 50, Uncommon = 42, Rare = 7, Epic = 0.8, Legendary = 0.07, Mythic = 0.0028, Secret = 100 / 7.5e5, Divine = 100 / 2e9 } },
+	{ force = 800000, odds = { Common = 40, Uncommon = 52, Rare = 7, Epic = 0.8, Legendary = 0.07, Mythic = 0.0033, Secret = 100 / 5e5, Divine = 100 / 5e8 } },
+	{ force = 5000000, odds = { Common = 30, Uncommon = 62, Rare = 7, Epic = 0.8, Legendary = 0.07, Mythic = 0.004, Secret = 100 / 1e6, Divine = 100 / 1e9 } },
 }
 
 -- Multiplicateur de valeur par zone d'origine de la voiture (index 1 à 8). RÈGLE (léo, 22/12/2026) : la zone
@@ -68,8 +68,9 @@ Economy.TRAINING = {
 	{ cost = 300000000000, gain = 1400 },
 }
 -- Bulles du tir à la corde : une toutes les EVERY tractions, visible LIFE secondes. Touchée, elle multiplie la Force
--- d'une traction : ×2, puis ×3, ×4... jusqu'à ×MAX tant qu'on n'en rate aucune. Sans faute : Force doublée en tout.
-Economy.BUBBLE = { EVERY = 4, LIFE = 2.4, MAX = 5 }
+-- d'une traction : ×2 au départ. CHAIN bulles touchées d'affilée font monter d'un cran, jusqu'à ×MAX ; une bulle ratée
+-- fait redescendre d'un cran (léo, 25/12/2026).
+Economy.BUBBLE = { EVERY = 4, LIFE = 2.4, CHAIN = 5, MAX = 5 }
 Economy.PULLS = 8 -- tractions par passage de la voiture
 Economy.PULL_TIME = 1.25 -- secondes par traction
 Economy.RESET_TIME = 1.8 -- secondes pour que la voiture revienne au départ

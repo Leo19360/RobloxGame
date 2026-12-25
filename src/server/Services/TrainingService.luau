@@ -24,7 +24,7 @@ local BaseService = require(script.Parent.BaseService)
 
 local TrainingService = {}
 
--- tapped : numéro de la dernière bulle touchée (une bulle ne compte qu'une fois) ; combo : son multiplicateur (1 = aucun)
+-- tapped : numéro de la dernière bulle touchée ou ratée (une bulle ne compte qu'une fois) ; combo : TrainingConfig.comboMult
 type Session = { start: number?, credited: number, tapped: number, combo: number }
 local sessions: { [Player]: Session } = {}
 local lastUpgrade: { [Player]: number } = {}
@@ -67,8 +67,8 @@ local function startSession(player: Player, session: Session, root: BasePart)
 	session.start = now
 	session.credited = 0
 	session.tapped = 0
-	session.combo = 1
-	player:SetAttribute("TrainCombo", 1)
+	session.combo = 0
+	player:SetAttribute("TrainCombo", 0)
 	player:SetAttribute("TrainStart", now)
 end
 
@@ -96,6 +96,7 @@ local function addForce(player: Player, profile: PlayerDataService.Profile, amou
 	TrainingService.give(player, profile, amount * PerksService.forceMult(profile) * (if type(boost) == "number" and boost > 1 then boost else 1))
 end
 
+local TAP_TOLERANCE = 0.3 -- retard accepté d'un clic
 local function updateTraining(player: Player, now: number)
 	local session = sessions[player]
 	local profile = PlayerDataService.get(player)
@@ -118,6 +119,13 @@ local function updateTraining(player: Player, now: number)
 		startSession(player, session, root)
 		return
 	end
+	-- bulles disparues sans être touchées (on laisse au clic le temps d'arriver) : le combo redescend d'un cran chacune
+	local gone = TrainingConfig.bubblesGone(now - (session.start :: number) - TAP_TOLERANCE - 0.1)
+	while session.tapped < gone do
+		session.tapped += 1
+		session.combo = TrainingConfig.comboMiss(session.combo)
+		player:SetAttribute("TrainCombo", session.combo)
+	end
 	local cycle = TrainingConfig.cycle(now - (session.start :: number))
 	if cycle.pulls > session.credited then
 		local tier = TrainingConfig.tier(profile.trainLevel)
@@ -128,7 +136,6 @@ local function updateTraining(player: Player, now: number)
 end
 
 -- Bulle : le client envoie l'instant de son clic ; le serveur vérifie qu'une bulle était là et qu'elle n'a pas déjà servi.
-local TAP_TOLERANCE = 0.3
 local function tap(player: Player, clickTime: number)
 	local session = sessions[player]
 	local profile = PlayerDataService.get(player)
@@ -141,10 +148,11 @@ local function tap(player: Player, clickTime: number)
 	if not bubble or bubble <= session.tapped then
 		return
 	end
-	session.combo = TrainingConfig.bubbleMult(bubble, session.tapped, session.combo)
+	local mult = TrainingConfig.comboMult(session.combo) -- celui affiché sur la bulle
 	session.tapped = bubble
+	session.combo = TrainingConfig.comboHit(session.combo)
 	player:SetAttribute("TrainCombo", session.combo)
-	addForce(player, profile, TrainingConfig.tier(profile.trainLevel).gain * (session.combo - 1))
+	addForce(player, profile, TrainingConfig.tier(profile.trainLevel).gain * (mult - 1))
 end
 
 ------------------------------------------------------------------ amélioration
@@ -346,7 +354,7 @@ function TrainingService.init(alley: Instance)
 end
 
 function TrainingService.onLoaded(player: Player, profile: PlayerDataService.Profile)
-	sessions[player] = { start = nil, credited = 0, tapped = 0, combo = 1 }
+	sessions[player] = { start = nil, credited = 0, tapped = 0, combo = 0 }
 	player:SetAttribute("Force", profile.force)
 	player:SetAttribute("TrainLevel", profile.trainLevel)
 end
