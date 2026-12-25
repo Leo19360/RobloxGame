@@ -1,17 +1,18 @@
 --!strict
 -- Probabilités des voitures, partagées : le serveur tire, le client affiche les mêmes chiffres
 -- (« 1/X »). Dans une zone, chaque rareté a sa part (ZoneConfig.odds) ; la chance multiplie
--- la part des raretés plus rares : poids × chance ^ EconomyConfig.LUCK_POWER.
+-- la part des raretés plus rares : poids × chance ^ (rang × LUCK_CURVE), rang 0 = Commun.
 -- Dans une rareté, les voitures de la zone se partagent sa part selon leur poids
 -- (CarConfig.weight). Une zone ne donne que les voitures de sa collection (ZoneConfig.pools) :
 -- une rareté sans voiture dans la zone ne sort pas, les autres se partagent sa part.
 
 local Config = script.Parent:WaitForChild("Config")
 local CarConfig = require(Config.CarConfig)
-local EconomyConfig = require(Config.EconomyConfig)
 local ZoneConfig = require(Config.ZoneConfig)
 local RarityConfig = require(Config.RarityConfig)
 local Format = require(script.Parent.Format)
+
+local LUCK_CURVE = 0.5
 
 local Odds = {}
 
@@ -33,10 +34,10 @@ function Odds.carChances(zoneIndex: number, luck: number?): { Entry }
 	local zone = ZoneConfig.list[zoneIndex] or ZoneConfig.list[1]
 	local l = math.max(1, luck or 1)
 	local rarities: { { id: string, w: number } } = {}
-	for _, r in RarityConfig.list do
+	for rank, r in RarityConfig.list do
 		local share = zone.odds[r.id]
 		if share and share > 0 and #pool(zone.index, r.id) > 0 then
-			table.insert(rarities, { id = r.id, w = share * l ^ EconomyConfig.LUCK_POWER[r.id] })
+			table.insert(rarities, { id = r.id, w = share * l ^ ((rank - 1) * LUCK_CURVE) })
 		end
 	end
 	local total = 0
@@ -87,7 +88,7 @@ function Odds.oneIn(p: number): string
 		return "?"
 	end
 	local n = math.max(1, math.floor(1 / p + 0.5))
-	if n >= 1e5 then -- deux chiffres suffisent : 998 001 s'écrit 1 M
+	if n >= 1e4 then -- deux chiffres suffisent : 998 001 s'écrit 1 M
 		local step = 10 ^ (math.floor(math.log10(n)) - 1)
 		n = math.floor(n / step + 0.5) * step
 	end

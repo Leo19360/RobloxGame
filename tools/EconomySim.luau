@@ -39,6 +39,7 @@ Sim.GAUGE = 2 -- chance moyenne de la jauge de lancer (1 à 3)
 Sim.REBIRTH = true
 Sim.RACES = true
 local RACE_EVERY = 600
+local LUCK_CURVE = 0.5 -- comme Shared/Odds.luau
 
 local function deepCopy(t: any): any
 	if type(t) ~= "table" then
@@ -64,7 +65,7 @@ local function drawTable(P: any, zoneIndex: number, luck: number): { Draw }
 	local odds = P.ZONES[zoneIndex].odds
 	local rar = {}
 	local total = 0
-	for _, r in RarityConfig.list do
+	for rank, r in RarityConfig.list do
 		local cars = {}
 		for _, z in zone.pools do
 			for _, c in CarConfig.inZone(z, r.id) do
@@ -73,7 +74,7 @@ local function drawTable(P: any, zoneIndex: number, luck: number): { Draw }
 		end
 		local share = odds[r.id]
 		if share and share > 0 and #cars > 0 then
-			local w = share * luck ^ P.LUCK_POWER[r.id]
+			local w = share * luck ^ ((rank - 1) * LUCK_CURVE)
 			total += w
 			table.insert(rar, { id = r.id, w = w, cars = cars })
 		end
