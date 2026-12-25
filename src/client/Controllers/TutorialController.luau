@@ -144,7 +144,7 @@ local function current(): Step?
 	end
 	local head = "4/4 · GAGNE DE LA FORCE"
 	if player:GetAttribute("TrainStart") then
-		return { id = "pull", title = string.format("%s : %d / %d", head, math.floor(force), FORCE_GOAL), text = "Touche les bulles ×2 : Force doublée !" }
+		return { id = "pull", title = string.format("%s : %d / %d", head, math.floor(force), FORCE_GOAL), text = "Enchaîne les bulles : Force ×2 jusqu'à ×5 !" }
 	end
 	local pivot = WorldLayout.baseCFrame(base)
 	local pad = pivot:PointToWorldSpace(TrainingConfig.PAD)

@@ -147,6 +147,10 @@ function Sim.run(P: any, seed: number, horizon: number): Run
 	local log: { Log } = {}
 	local nextLog = 0
 	local cycle = P.PULLS * P.PULL_TIME + P.RESET_TIME
+	local bubbles = 0 -- bonus moyen d'une bulle, en tractions : le combo monte d'un cran par bulle touchée d'affilée
+	for n = 1, P.BUBBLE.MAX - 1 do
+		bubbles += Sim.TAP_HIT ^ n
+	end
 
 	while t < horizon do
 		while t >= nextLog do
@@ -209,7 +213,7 @@ function Sim.run(P: any, seed: number, horizon: number): Run
 			t += cycle
 			money += income * mult * cycle
 			trained += cycle
-			force += P.TRAINING[tier].gain * P.PULLS * (1 + P.BUBBLE.PULLS / P.BUBBLE.EVERY * Sim.TAP_HIT) * mult
+			force += P.TRAINING[tier].gain * P.PULLS * (1 + bubbles / P.BUBBLE.EVERY) * mult
 		else
 			local key = z .. ":" .. hook
 			local list = cache[key]

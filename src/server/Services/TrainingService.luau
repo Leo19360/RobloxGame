@@ -24,8 +24,8 @@ local BaseService = require(script.Parent.BaseService)
 
 local TrainingService = {}
 
--- tapped : numéro de la dernière bulle ×2 touchée (une bulle ne compte qu'une fois)
-type Session = { start: number?, credited: number, tapped: number }
+-- tapped : numéro de la dernière bulle touchée (une bulle ne compte qu'une fois) ; combo : son multiplicateur (1 = aucun)
+type Session = { start: number?, credited: number, tapped: number, combo: number }
 local sessions: { [Player]: Session } = {}
 local lastUpgrade: { [Player]: number } = {}
 local lastPushBack: { [Player]: number } = {}
@@ -67,6 +67,8 @@ local function startSession(player: Player, session: Session, root: BasePart)
 	session.start = now
 	session.credited = 0
 	session.tapped = 0
+	session.combo = 1
+	player:SetAttribute("TrainCombo", 1)
 	player:SetAttribute("TrainStart", now)
 end
 
@@ -125,7 +127,7 @@ local function updateTraining(player: Player, now: number)
 	end
 end
 
--- Bulle ×2 : le client envoie l'instant de son clic ; le serveur vérifie qu'une bulle était là et qu'elle n'a pas déjà servi.
+-- Bulle : le client envoie l'instant de son clic ; le serveur vérifie qu'une bulle était là et qu'elle n'a pas déjà servi.
 local TAP_TOLERANCE = 0.3
 local function tap(player: Player, clickTime: number)
 	local session = sessions[player]
@@ -139,8 +141,10 @@ local function tap(player: Player, clickTime: number)
 	if not bubble or bubble <= session.tapped then
 		return
 	end
+	session.combo = TrainingConfig.bubbleMult(bubble, session.tapped, session.combo)
 	session.tapped = bubble
-	addForce(player, profile, TrainingConfig.tier(profile.trainLevel).gain * TrainingConfig.BUBBLE.PULLS)
+	player:SetAttribute("TrainCombo", session.combo)
+	addForce(player, profile, TrainingConfig.tier(profile.trainLevel).gain * (session.combo - 1))
 end
 
 ------------------------------------------------------------------ amélioration
@@ -172,7 +176,7 @@ function TrainingService.upgrade(player: Player)
 	if session and session.start then
 		session.start = workspace:GetServerTimeNow()
 		session.credited = 0
-		session.tapped = 0
+		session.tapped = 0 -- le combo continue
 		player:SetAttribute("TrainStart", session.start)
 	end
 	Remotes.Notify:FireClient(player, string.format("Tir à la corde niveau %d : %s !", nextTier.level, nextTier.name), Color3.fromRGB(120, 230, 140))
@@ -342,7 +346,7 @@ function TrainingService.init(alley: Instance)
 end
 
 function TrainingService.onLoaded(player: Player, profile: PlayerDataService.Profile)
-	sessions[player] = { start = nil, credited = 0, tapped = 0 }
+	sessions[player] = { start = nil, credited = 0, tapped = 0, combo = 1 }
 	player:SetAttribute("Force", profile.force)
 	player:SetAttribute("TrainLevel", profile.trainLevel)
 end

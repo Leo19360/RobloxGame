@@ -125,7 +125,7 @@ function TrainingConfig.cycle(elapsed: number): Cycle
 	}
 end
 
--- Bulle ×2 visible `elapsed` secondes après le début : son numéro (1, 2, 3...) et son âge, ou nil. Même calcul chez le
+-- Bulle visible `elapsed` secondes après le début : son numéro (1, 2, 3...) et son âge, ou nil. Même calcul chez le
 -- client, qui la montre, et sur le serveur, qui vérifie le clic. Elle apparaît après EVERY / 2 tractions.
 function TrainingConfig.bubble(elapsed: number): (number?, number)
 	local B, pt, n = TrainingConfig.BUBBLE, TrainingConfig.PULL_TIME, TrainingConfig.PULLS
@@ -139,6 +139,11 @@ function TrainingConfig.bubble(elapsed: number): (number?, number)
 		return nil, 0
 	end
 	return k * count + i + 1, age
+end
+
+-- Multiplicateur de la bulle `id` : un cran de plus que le combo si c'est la suivante de la dernière touchée, sinon ×2
+function TrainingConfig.bubbleMult(id: number, tapped: number, combo: number): number
+	return if id == tapped + 1 then math.min(combo + 1, TrainingConfig.BUBBLE.MAX) else 2
 end
 
 -- Position (repère de la base) de la voiture pour un avancement donné ; la voiture regarde le joueur.

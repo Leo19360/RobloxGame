@@ -67,9 +67,9 @@ Economy.TRAINING = {
 	{ cost = 5000000000, gain = 550 },
 	{ cost = 300000000000, gain = 1400 },
 }
--- Bulle ×2 du tir à la corde : une toutes les EVERY tractions ; touchée, elle double PULLS tractions d'un coup.
--- PULLS / EVERY = 0,5 : au mieux +50 % de Force, comme l'ancien clic au bon moment (réglages des zones inchangés).
-Economy.BUBBLE = { EVERY = 4, PULLS = 2, LIFE = 2.4 }
+-- Bulles du tir à la corde : une toutes les EVERY tractions, visible LIFE secondes. Touchée, elle multiplie la Force
+-- d'une traction : ×2, puis ×3, ×4... jusqu'à ×MAX tant qu'on n'en rate aucune. Sans faute : Force doublée en tout.
+Economy.BUBBLE = { EVERY = 4, LIFE = 2.4, MAX = 5 }
 Economy.PULLS = 8 -- tractions par passage de la voiture
 Economy.PULL_TIME = 1.25 -- secondes par traction
 Economy.RESET_TIME = 1.8 -- secondes pour que la voiture revienne au départ

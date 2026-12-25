@@ -470,19 +470,19 @@ RunService.Stepped:Connect(function(t)
 end)
 
 ------------------------------------------------------------------ mise à jour de chaque station
-local function popGain(amount: number, perfect: boolean?)
+local function popGain(amount: number, mult: number?)
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head")
 	if not head or not head:IsA("BasePart") then
 		return
 	end
 	local bb = Instance.new("BillboardGui")
-	bb.Size = UDim2.fromOffset(if perfect then 260 else 160, 50)
-	bb.StudsOffsetWorldSpace = Vector3.new(math.random(-10, 10) / 10, if perfect then 4 else 2.4, 0)
+	bb.Size = UDim2.fromOffset(if mult then 260 else 160, 50)
+	bb.StudsOffsetWorldSpace = Vector3.new(math.random(-10, 10) / 10, if mult then 4 else 2.4, 0)
 	bb.AlwaysOnTop = true
 	bb.Adornee = head
 	bb.Parent = fxFolder
-	local l = Ui.label({ Size = UDim2.fromScale(1, 1), Text = (if perfect then "×2 ! +" else "+") .. Ui.formatRate(amount) .. " Force", TextColor3 = if perfect then Color3.fromRGB(255, 214, 70) else Color3.fromRGB(140, 255, 150), Parent = bb })
+	local l = Ui.label({ Size = UDim2.fromScale(1, 1), Text = (if mult then "×" .. mult .. " ! +" else "+") .. Ui.formatRate(amount) .. " Force", TextColor3 = if mult then Color3.fromRGB(255, 214, 70) else Color3.fromRGB(140, 255, 150), Parent = bb })
 	TweenService:Create(bb, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffsetWorldSpace = bb.StudsOffsetWorldSpace + Vector3.new(0, 2.6, 0) }):Play()
 	TweenService:Create(l, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1 }):Play()
 	task.delay(1.15, function()
@@ -777,25 +777,53 @@ local upgrade = Ui.button({ Size = UDim2.new(1, -20, 0, 44), Position = UDim2.fr
 end)
 
 -- (la Force et la progression vers la prochaine zone sont dans le tableau de bord, en bas à gauche : UIController)
--- Bulle ×2 : elle apparaît à côté du joueur pendant qu'il tire ; la toucher double la Force (TrainingConfig.bubble)
-Ui.label({ Name = "Tap", Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 85), Text = "Touche les bulles ×2 : Force doublée !", TextColor3 = Color3.fromRGB(255, 214, 70), Parent = panel })
+-- Bulle ×2 à ×5 : elle apparaît à côté du joueur pendant qu'il tire. Le combo (attribut TrainCombo) vient du serveur ;
+-- une bulle ratée le ramène à ×2 (TrainingConfig.bubble, bubbleMult)
+local comboText = Ui.label({ Name = "Tap", Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 85), Text = "", TextColor3 = Color3.fromRGB(255, 214, 70), Parent = panel })
 local bubble: TextButton = Ui.new("TextButton", { Name = "Bubble", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(104, 104), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.1, Visible = false, ZIndex = 20, Parent = UI.gui }, { Ui.corner(999), Ui.stroke(Color3.new(1, 1, 1), 4) })
-Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 226, 90), Color3.fromRGB(255, 130, 40)), Parent = bubble })
+local BUBBLE_COLORS = { -- par multiplicateur, de plus en plus chaud
+	[2] = ColorSequence.new(Color3.fromRGB(255, 226, 90), Color3.fromRGB(255, 150, 40)),
+	[3] = ColorSequence.new(Color3.fromRGB(255, 180, 70), Color3.fromRGB(255, 90, 30)),
+	[4] = ColorSequence.new(Color3.fromRGB(255, 120, 90), Color3.fromRGB(225, 30, 60)),
+	[5] = ColorSequence.new(Color3.fromRGB(255, 110, 220), Color3.fromRGB(130, 40, 235)),
+}
+local bubbleTint = Ui.new("UIGradient", { Rotation = 90, Parent = bubble }) :: UIGradient
 Ui.new("Frame", { Name = "Shine", Position = UDim2.fromScale(0.2, 0.12), Size = UDim2.fromScale(0.26, 0.16), Rotation = -30, BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.25, ZIndex = 21, Parent = bubble }, { Ui.corner(999) })
-Ui.heavy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.8, 0.44), Text = "×2", ZIndex = 21, Parent = bubble }, 3)
+local bubbleText = Ui.heavy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.8, 0.44), Text = "", ZIndex = 21, Parent = bubble }, 3)
 local bubbleScale: UIScale = Ui.new("UIScale", { Parent = bubble })
 local shownBubble, tapped, bubbleStart = 0, 0, 0
 local bubbleAt = Vector2.zero
+
+local function combo(): number
+	return (player:GetAttribute("TrainCombo") :: number?) or 1
+end
+
+local function refreshCombo(missed: boolean)
+	local n = combo()
+	comboText.Text = if missed and n > 1
+		then "Combo perdu ! Prochaine bulle : ×2"
+		elseif n >= T.BUBBLE.MAX then string.format("COMBO MAX ×%d !", n)
+		elseif n > 1 then string.format("Combo ×%d ! Prochaine bulle : ×%d", n, n + 1)
+		else string.format("Enchaîne les bulles : Force ×2 jusqu'à ×%d !", T.BUBBLE.MAX)
+end
+player:GetAttributeChangedSignal("TrainCombo"):Connect(function()
+	refreshCombo(false)
+end)
+refreshCombo(false)
 
 local function tap()
 	if not bubble.Visible then
 		return
 	end
+	local mult = T.bubbleMult(shownBubble, tapped, combo())
 	tapped = shownBubble
 	bubble.Visible = false
 	Remotes.Train:FireServer("tap", Workspace:GetServerTimeNow())
-	popGain(TrainingController.gainOf(player, T.tier(levelOf(player)).gain) * T.BUBBLE.PULLS, true)
-	Sfx.play("click", 1.3)
+	popGain(TrainingController.gainOf(player, T.tier(levelOf(player)).gain) * (mult - 1), mult)
+	Sfx.play("click", 1 + mult * 0.15)
+	if mult == combo() then
+		refreshCombo(false) -- même palier (×2 ou ×5) : l'attribut ne change pas
+	end
 end
 bubble.Activated:Connect(tap)
 UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
@@ -814,11 +842,17 @@ RunService.RenderStepped:Connect(function()
 		id, age = T.bubble(Workspace:GetServerTimeNow() - start)
 	end
 	if not id or id <= tapped then
+		if bubble.Visible and start then
+			refreshCombo(true) -- partie sans être touchée
+		end
 		bubble.Visible = false
 		return
 	end
 	if id ~= shownBubble then
 		shownBubble = id
+		local mult = T.bubbleMult(id, tapped, combo())
+		bubbleText.Text = "×" .. mult
+		bubbleTint.Color = BUBBLE_COLORS[mult] or BUBBLE_COLORS[5]
 		bubbleAt = Vector2.new((if math.random() < 0.5 then -1 else 1) * math.random(150, 225), math.random(-20, 20))
 		Sfx.play("pop")
 	end
