@@ -604,7 +604,11 @@ local function lookAhead()
 			local camera = Workspace.CurrentCamera
 			if camera.CameraType == Enum.CameraType.Custom then
 				local focus = root.Position + Vector3.new(0, 2, 0)
+				-- passage par Scriptable : sur téléphone, le script de caméra ignore sinon la nouvelle direction
+				camera.CameraType = Enum.CameraType.Scriptable
 				camera.CFrame = CFrame.lookAt(focus - root.CFrame.LookVector * 14 + Vector3.new(0, 4, 0), focus)
+				task.wait()
+				camera.CameraType = Enum.CameraType.Custom
 			end
 			return
 		end

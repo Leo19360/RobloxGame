@@ -154,7 +154,7 @@ local function baseSpawn(player: Player): CFrame?
 	if not base then
 		return nil
 	end
-	return (base:GetAttribute("Pivot") :: CFrame) * CFrame.new(0, 4, -84)
+	return (base:GetAttribute("Pivot") :: CFrame) * CFrame.new(0, 4, -84) * CFrame.Angles(0, math.pi, 0) -- face au portail
 end
 
 -- À chaque apparition (arrivée dans le jeu, mort, renaissance), le joueur apparaît devant sa base.
