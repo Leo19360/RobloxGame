@@ -482,7 +482,7 @@ local function popGain(amount: number, perfect: boolean?)
 	bb.AlwaysOnTop = true
 	bb.Adornee = head
 	bb.Parent = fxFolder
-	local l = Ui.label({ Size = UDim2.fromScale(1, 1), Text = (if perfect then "PARFAIT ! +" else "+") .. Ui.formatRate(amount) .. " Force", TextColor3 = if perfect then Color3.fromRGB(255, 214, 70) else Color3.fromRGB(140, 255, 150), Parent = bb })
+	local l = Ui.label({ Size = UDim2.fromScale(1, 1), Text = (if perfect then "×2 ! +" else "+") .. Ui.formatRate(amount) .. " Force", TextColor3 = if perfect then Color3.fromRGB(255, 214, 70) else Color3.fromRGB(140, 255, 150), Parent = bb })
 	TweenService:Create(bb, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffsetWorldSpace = bb.StudsOffsetWorldSpace + Vector3.new(0, 2.6, 0) }):Play()
 	TweenService:Create(l, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextTransparency = 1 }):Play()
 	task.delay(1.15, function()
@@ -777,70 +777,56 @@ local upgrade = Ui.button({ Size = UDim2.new(1, -20, 0, 44), Position = UDim2.fr
 end)
 
 -- (la Force et la progression vers la prochaine zone sont dans le tableau de bord, en bas à gauche : UIController)
--- Coup de rein : cliquer (ou toucher l'écran) pendant que la voiture avance multiplie la Force de la traction
-local tapText = Ui.label({ Name = "Tap", Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 85), Text = "", Parent = panel })
-local panelStroke = panel:FindFirstChildOfClass("UIStroke") :: UIStroke
-local STROKE_IDLE = panelStroke.Color
-local GOLD = Color3.fromRGB(255, 214, 70)
-local TAP_TEXT = (string.gsub(tostring(T.TAP_BONUS), "%.", ","))
-local tapped, tapStart, streak, tapShownUntil = 0, 0, 0, 0
+-- Bulle ×2 : elle apparaît à côté du joueur pendant qu'il tire ; la toucher double la Force (TrainingConfig.bubble)
+Ui.label({ Name = "Tap", Size = UDim2.new(1, -20, 0, 24), Position = UDim2.fromOffset(10, 85), Text = "Touche les bulles ×2 : Force doublée !", TextColor3 = Color3.fromRGB(255, 214, 70), Parent = panel })
+local bubble: TextButton = Ui.new("TextButton", { Name = "Bubble", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(104, 104), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.1, Visible = false, ZIndex = 20, Parent = UI.gui }, { Ui.corner(999), Ui.stroke(Color3.new(1, 1, 1), 4) })
+Ui.new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(255, 226, 90), Color3.fromRGB(255, 130, 40)), Parent = bubble })
+Ui.new("Frame", { Name = "Shine", Position = UDim2.fromScale(0.2, 0.12), Size = UDim2.fromScale(0.26, 0.16), Rotation = -30, BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.25, ZIndex = 21, Parent = bubble }, { Ui.corner(999) })
+Ui.heavy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.8, 0.44), Text = "×2", ZIndex = 21, Parent = bubble }, 3)
+local bubbleScale: UIScale = Ui.new("UIScale", { Parent = bubble })
+local shownBubble, tapped, bubbleStart = 0, 0, 0
+local bubbleAt = Vector2.zero
 
 local function tap()
-	local start = player:GetAttribute("TrainStart") :: number?
-	if not start then
+	if not bubble.Visible then
 		return
 	end
-	if start ~= tapStart then
-		tapStart, tapped = start, 0
-	end
-	local now = Workspace:GetServerTimeNow()
-	local pull, good = T.tap(now - start)
-	if pull <= tapped then
-		return
-	end
-	if pull > tapped + 1 then
-		streak = 0 -- une traction sans clic
-	end
-	tapped = pull
-	Remotes.Train:FireServer("tap", now)
-	tapShownUntil = os.clock() + 0.9
-	if good then
-		streak += 1
-		tapText.Text = if streak > 1 then string.format("PARFAIT ! Force x%s · série de %d", TAP_TEXT, streak) else string.format("PARFAIT ! Force x%s", TAP_TEXT)
-		tapText.TextColor3 = GOLD
-		popGain(TrainingController.gainOf(player, T.tier(levelOf(player)).gain) * (T.TAP_BONUS - 1), true)
-		Sfx.play("click", 1.1 + math.min(streak, 10) * 0.05)
-	else
-		streak = 0
-		Sfx.play("boost_miss")
-		tapText.Text = "Raté : clique pendant que la voiture avance"
-		tapText.TextColor3 = Color3.fromRGB(255, 150, 130)
-	end
+	tapped = shownBubble
+	bubble.Visible = false
+	Remotes.Train:FireServer("tap", Workspace:GetServerTimeNow())
+	popGain(TrainingController.gainOf(player, T.tier(levelOf(player)).gain) * T.BUBBLE.PULLS, true)
+	Sfx.play("click", 1.3)
 end
-
+bubble.Activated:Connect(tap)
 UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
-	if not processed and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.ButtonX) then
-		tap()
-	end
-end)
-UserInputService.TouchTap:Connect(function(_positions: { any }, processed: boolean)
-	if not processed then
-		tap()
+	if not processed and input.KeyCode == Enum.KeyCode.ButtonX then
+		tap() -- manette
 	end
 end)
 
 RunService.RenderStepped:Connect(function()
 	local start = player:GetAttribute("TrainStart") :: number?
-	if not panel.Visible or not start then
+	if start and start ~= bubbleStart then
+		bubbleStart, tapped, shownBubble = start, 0, 0
+	end
+	local id, age = nil, 0
+	if start and panel.Visible then
+		id, age = T.bubble(Workspace:GetServerTimeNow() - start)
+	end
+	if not id or id <= tapped then
+		bubble.Visible = false
 		return
 	end
-	local cycle = T.cycle(Workspace:GetServerTimeNow() - start)
-	local now = cycle.taut >= 1 and not cycle.resetting
-	panelStroke.Color = if now then GOLD else STROKE_IDLE
-	if os.clock() > tapShownUntil then
-		tapText.Text = if cycle.resetting then "La voiture repart au départ…" elseif now then "MAINTENANT !" else string.format("%s quand la voiture avance : Force x%s", if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Touche l'écran" else "Clique", TAP_TEXT)
-		tapText.TextColor3 = if now then GOLD else Color3.fromRGB(210, 215, 230)
+	if id ~= shownBubble then
+		shownBubble = id
+		bubbleAt = Vector2.new((if math.random() < 0.5 then -1 else 1) * math.random(150, 225), math.random(-20, 20))
+		Sfx.play("pop")
 	end
+	-- elle gonfle en arrivant, flotte, puis rétrécit juste avant de disparaître
+	local x = math.clamp(age / 0.25, 0, 1) - 1
+	bubbleScale.Scale = math.max(0.05, 1 + 2.7 * x ^ 3 + 1.7 * x ^ 2) * math.clamp((T.BUBBLE.LIFE - age) / 0.3, 0.05, 1)
+	bubble.Position = UDim2.new(0.5, bubbleAt.X, 0.49, bubbleAt.Y + math.sin(age * 4) * 6)
+	bubble.Visible = true
 end)
 
 local function refreshPanel()

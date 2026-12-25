@@ -10,7 +10,7 @@
 --   setSpeed    pendant le vol : lignes de vitesse sur les bords de l'écran (intensité 0..1).
 --   zoneBanner  entrée dans une nouvelle zone : bannière qui traverse l'écran.
 --   radarRing   à l'atterrissage (vu par tous) : anneau de néon qui s'élargit au sol.
---   reveal      pendant le suspense de la capture : compteur « 1 en N » qui grimpe à chaque onde radar,
+--   reveal      pendant le suspense de la capture : compteur « 1/N » qui grimpe à chaque onde radar,
 --               nom de la voiture dévoilé lettre par lettre, bandes noires et viseur sur la silhouette
 --               (Rare+), bords de l'écran à la couleur de la rareté (Épique+), confettis à damier
 --               (Légendaire+), étiquette NOUVEAU !. L'intensité grandit avec la rareté.
@@ -510,9 +510,9 @@ function Cinematics.reveal(opts: { result: any, startedAt: number, suspense: num
 		end
 	end
 
-	-- Textes : cri, compteur « 1 en N », nom à deviner, rareté
+	-- Textes : cri, compteur « 1/N », nom à deviner, rareté
 	local kicker = Ui.heavy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.155), Size = UDim2.fromScale(0.4, 0.045), Text = "RADAR…", TextColor3 = C(200, 210, 230), Parent = group }, 2)
-	local counter = Ui.heavy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.225), Size = UDim2.fromScale(0.6, 0.09), Text = "1 en 1", Parent = group }, 4)
+	local counter = Ui.heavy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.225), Size = UDim2.fromScale(0.6, 0.09), Text = "1/1", Parent = group }, 4)
 	local counterScale = Ui.new("UIScale", { Parent = counter }) :: UIScale
 	local nameLabel = Ui.heavy({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.7), Size = UDim2.fromScale(0.7, 0.075), Text = "", Parent = group }, 3)
 	local nameScale = Ui.new("UIScale", { Parent = nameLabel }) :: UIScale
@@ -588,7 +588,7 @@ function Cinematics.reveal(opts: { result: any, startedAt: number, suspense: num
 			shown[i] = true
 		end
 		renderName()
-		counter.Text = "1 en " .. fmtInt(chanceN)
+		counter.Text = "1/" .. fmtInt(chanceN)
 		counter.TextColor3 = rarity.color
 		counterScale.Scale = 1.6
 		tween(counterScale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
@@ -660,7 +660,7 @@ function Cinematics.reveal(opts: { result: any, startedAt: number, suspense: num
 			local k = pulseDone / (#pulses + 1)
 			local value = chanceN ^ k
 			local shade = RarityConfig.list[math.clamp(1 + math.floor((level - 1) * k + 0.5), 1, level)]
-			counter.Text = "1 en " .. fmtInt(value)
+			counter.Text = "1/" .. fmtInt(value)
 			counter.TextColor3 = shade.color
 			counterScale.Scale = 1.25
 			tween(counterScale, 0.15, { Scale = 1 })

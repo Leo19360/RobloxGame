@@ -34,7 +34,7 @@ local Sim = {}
 Sim.DECISION = 2.0
 Sim.HOOK_BUDGET = 0.5
 Sim.TRAIN_SHARE = 0.5 -- part du temps passée au tir à la corde (le reste à lancer)
-Sim.TAP_HIT = 0.7 -- part des tractions où le joueur clique au bon moment (Economy.TAP_BONUS)
+Sim.TAP_HIT = 0.7 -- part des bulles ×2 que le joueur touche (Economy.BUBBLE)
 Sim.REBIRTH = true
 Sim.RACES = true
 local RACE_EVERY = 600
@@ -208,7 +208,7 @@ function Sim.run(P: any, seed: number, horizon: number): Run
 			t += cycle
 			money += income * mult * cycle
 			trained += cycle
-			force += P.TRAINING[tier].gain * P.PULLS * (1 + (P.TAP_BONUS - 1) * Sim.TAP_HIT) * mult
+			force += P.TRAINING[tier].gain * P.PULLS * (1 + P.BUBBLE.PULLS / P.BUBBLE.EVERY * Sim.TAP_HIT) * mult
 		else
 			local key = z .. ":" .. hook
 			local list = cache[key]

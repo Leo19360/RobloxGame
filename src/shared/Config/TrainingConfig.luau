@@ -45,9 +45,7 @@ local TrainingConfig = {
 	STROKE = 0.42, -- part de la traction où la voiture avance (le reste : on reprend la corde)
 	PULLS = Economy.PULLS,
 	RESET_TIME = Economy.RESET_TIME,
-	TAP_BONUS = Economy.TAP_BONUS, -- un clic pile pendant la traction : Force de cette traction × TAP_BONUS
-	TAP_LATE = 0.15, -- secondes après la traction où un clic raté n'use pas la suivante
-	TAP_EARLY = 0.08, -- secondes d'avance acceptées avant le début de la traction
+	BUBBLE = Economy.BUBBLE,
 
 	-- Géométrie, dans le repère de la base (-Z local = entrée côté place).
 	PAD = Vector3.new(0, 0, 48), -- tapis où se place le joueur (il regarde vers -Z, la voiture)
@@ -127,24 +125,20 @@ function TrainingConfig.cycle(elapsed: number): Cycle
 	}
 end
 
--- Coup de rein : un clic fait `elapsed` secondes après le début. Rend le numéro de la traction visée (un seul
--- clic compte par traction) et si le clic tombe pendant que la voiture avance. Un clic nettement trop tôt use la
--- traction suivante : cliquer sans arrêt ne rapporte rien.
-function TrainingConfig.tap(elapsed: number): (number, boolean)
-	local pt, n = TrainingConfig.PULL_TIME, TrainingConfig.PULLS
+-- Bulle ×2 visible `elapsed` secondes après le début : son numéro (1, 2, 3...) et son âge, ou nil. Même calcul chez le
+-- client, qui la montre, et sur le serveur, qui vérifie le clic. Elle apparaît après EVERY / 2 tractions.
+function TrainingConfig.bubble(elapsed: number): (number?, number)
+	local B, pt, n = TrainingConfig.BUBBLE, TrainingConfig.PULL_TIME, TrainingConfig.PULLS
 	local run = pt * n + TrainingConfig.RESET_TIME
-	local t = math.max(0, elapsed + TrainingConfig.TAP_EARLY)
-	local k = math.floor(t / run)
-	t -= k * run
-	if t >= pt * n then
-		return (k + 1) * n, false -- la voiture recule
+	local k = math.floor(elapsed / run)
+	local t = elapsed - k * run - pt * B.EVERY / 2
+	local i = math.floor(t / (pt * B.EVERY))
+	local age = t - i * pt * B.EVERY
+	local count = n // B.EVERY
+	if elapsed < 0 or i < 0 or i >= count or age > B.LIFE then
+		return nil, 0
 	end
-	local i = math.floor(t / pt)
-	local late = t - i * pt - (pt * TrainingConfig.STROKE + TrainingConfig.TAP_EARLY)
-	if late <= 0 then
-		return k * n + i + 1, true
-	end
-	return k * n + i + (if late > TrainingConfig.TAP_LATE and i < n - 1 then 2 else 1), false
+	return k * count + i + 1, age
 end
 
 -- Position (repère de la base) de la voiture pour un avancement donné ; la voiture regarde le joueur.

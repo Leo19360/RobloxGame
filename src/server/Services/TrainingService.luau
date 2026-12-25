@@ -24,7 +24,7 @@ local BaseService = require(script.Parent.BaseService)
 
 local TrainingService = {}
 
--- tapped : dernière traction pour laquelle un clic a compté (un clic par traction, réussi ou non)
+-- tapped : numéro de la dernière bulle ×2 touchée (une bulle ne compte qu'une fois)
 type Session = { start: number?, credited: number, tapped: number }
 local sessions: { [Player]: Session } = {}
 local lastUpgrade: { [Player]: number } = {}
@@ -125,8 +125,7 @@ local function updateTraining(player: Player, now: number)
 	end
 end
 
--- Coup de rein : le client envoie l'instant de son clic. Pile pendant la traction, elle rapporte
--- TAP_BONUS fois sa Force ; un seul clic compte par traction, donc cliquer sans arrêt ne sert à rien.
+-- Bulle ×2 : le client envoie l'instant de son clic ; le serveur vérifie qu'une bulle était là et qu'elle n'a pas déjà servi.
 local TAP_TOLERANCE = 0.3
 local function tap(player: Player, clickTime: number)
 	local session = sessions[player]
@@ -136,14 +135,12 @@ local function tap(player: Player, clickTime: number)
 	end
 	local now = workspace:GetServerTimeNow()
 	local t = if clickTime > now + 0.05 or now - clickTime > TAP_TOLERANCE then now else clickTime
-	local pull, good = TrainingConfig.tap(t - session.start :: number)
-	if pull <= session.tapped then
+	local bubble = TrainingConfig.bubble(t - session.start :: number)
+	if not bubble or bubble <= session.tapped then
 		return
 	end
-	session.tapped = pull
-	if good then
-		addForce(player, profile, TrainingConfig.tier(profile.trainLevel).gain * (TrainingConfig.TAP_BONUS - 1))
-	end
+	session.tapped = bubble
+	addForce(player, profile, TrainingConfig.tier(profile.trainLevel).gain * TrainingConfig.BUBBLE.PULLS)
 end
 
 ------------------------------------------------------------------ amélioration

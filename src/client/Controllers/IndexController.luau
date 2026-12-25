@@ -194,7 +194,7 @@ refresh = function()
 		end
 	end
 	local chances: { [string]: number } = {}
-	for _, e in Odds.carChances(current, luck) do
+	for _, e in Odds.carChances(current, 1) do
 		chances[e.car.id] = e.p
 	end
 	for _, card in cardsOf(current) do

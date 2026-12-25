@@ -1,6 +1,6 @@
 --!strict
 -- Probabilités des voitures, partagées : le serveur tire, le client affiche les mêmes chiffres
--- (« 1 en X »). Dans une zone, chaque rareté a sa part (ZoneConfig.odds) ; la chance multiplie
+-- (« 1/X »). Dans une zone, chaque rareté a sa part (ZoneConfig.odds) ; la chance multiplie
 -- la part des raretés plus rares : poids × chance ^ (rang × LUCK_CURVE), rang 0 = Commun.
 -- Dans une rareté, les voitures de la zone se partagent sa part selon leur poids
 -- (CarConfig.weight). Une zone ne donne que les voitures de sa collection (ZoneConfig.pools) :
@@ -10,6 +10,7 @@ local Config = script.Parent:WaitForChild("Config")
 local CarConfig = require(Config.CarConfig)
 local ZoneConfig = require(Config.ZoneConfig)
 local RarityConfig = require(Config.RarityConfig)
+local Format = require(script.Parent.Format)
 
 local Odds = {}
 
@@ -81,14 +82,12 @@ function Odds.roll(random: Random, zoneIndex: number, luck: number?): (CarConfig
 	return last.car, last.p
 end
 
--- « 1 en 1 234 » à partir d'une probabilité
+-- « 1/1 234 » ou « 1/1,5 M » à partir d'une probabilité
 function Odds.oneIn(p: number): string
 	if p <= 0 then
 		return "?"
 	end
-	local n = math.max(1, math.floor(1 / p + 0.5))
-	local s = tostring(n):reverse():gsub("(%d%d%d)", "%1 "):reverse()
-	return "1 en " .. (s:gsub("^ ", ""))
+	return "1/" .. Format.number(math.max(1, math.floor(1 / p + 0.5)))
 end
 
 return Odds
