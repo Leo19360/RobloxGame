@@ -35,10 +35,10 @@ Sim.DECISION = 2.0
 Sim.HOOK_BUDGET = 0.5
 Sim.TRAIN_SHARE = 0.5 -- part du temps passée au tir à la corde (le reste à lancer)
 Sim.TAP_HIT = 0.7 -- part des bulles ×2 que le joueur touche (Economy.BUBBLE)
+Sim.GAUGE = 2 -- chance moyenne de la jauge de lancer (1 à 3)
 Sim.REBIRTH = true
 Sim.RACES = true
 local RACE_EVERY = 600
-local LUCK_CURVE = 0.5 -- comme Shared/Odds.luau
 
 local function deepCopy(t: any): any
 	if type(t) ~= "table" then
@@ -64,7 +64,7 @@ local function drawTable(P: any, zoneIndex: number, luck: number): { Draw }
 	local odds = P.ZONES[zoneIndex].odds
 	local rar = {}
 	local total = 0
-	for rank, r in RarityConfig.list do
+	for _, r in RarityConfig.list do
 		local cars = {}
 		for _, z in zone.pools do
 			for _, c in CarConfig.inZone(z, r.id) do
@@ -73,7 +73,7 @@ local function drawTable(P: any, zoneIndex: number, luck: number): { Draw }
 		end
 		local share = odds[r.id]
 		if share and share > 0 and #cars > 0 then
-			local w = share * luck ^ ((rank - 1) * LUCK_CURVE)
+			local w = share * luck ^ P.LUCK_POWER[r.id]
 			total += w
 			table.insert(rar, { id = r.id, w = w, cars = cars })
 		end
@@ -213,7 +213,7 @@ function Sim.run(P: any, seed: number, horizon: number): Run
 			local key = z .. ":" .. hook
 			local list = cache[key]
 			if not list then
-				list = drawTable(P, z, hooks[hook].luck)
+				list = drawTable(P, z, hooks[hook].luck * Sim.GAUGE)
 				cache[key] = list
 			end
 			local x = rng:NextNumber()

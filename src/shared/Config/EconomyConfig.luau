@@ -18,16 +18,21 @@ local Economy = {}
 
 -- Zones de la route (index 1 à 8) : Force minimale pour y entrer et y lancer, et part (%) de chaque
 -- rareté au tirage. Une rareté sans voiture dans la zone est ignorée (voir Shared/Odds.luau).
+-- Secret et Divin sont vraiment rares (léo, 25/12/2026) : vers 1/1 M et 1/1 B pour une voiture, sans chance. Elles
+-- s'obtiennent en cumulant la chance (crochet, jauge, relance, lancer super chanceux) : voir LUCK_POWER.
 Economy.ZONES = {
-	{ force = 0, odds = { Common = 70, Uncommon = 22, Rare = 6.5, Epic = 1.3, Legendary = 0.18, Mythic = 0.019, Secret = 0.001 } },
-	{ force = 400, odds = { Common = 52, Uncommon = 30, Rare = 13, Epic = 4, Legendary = 0.9, Mythic = 0.09, Secret = 0.01 } },
-	{ force = 1300, odds = { Common = 35, Uncommon = 33, Rare = 21, Epic = 8.5, Legendary = 2.2, Mythic = 0.27, Secret = 0.03 } },
-	{ force = 5000, odds = { Common = 22, Uncommon = 30, Rare = 28, Epic = 15, Legendary = 4.3, Mythic = 0.63, Secret = 0.07 } },
-	{ force = 20000, odds = { Common = 12, Uncommon = 24, Rare = 30, Epic = 23, Legendary = 9, Mythic = 1.8, Secret = 0.2, Divine = 0.005 } },
-	{ force = 100000, odds = { Common = 6, Uncommon = 16, Rare = 28, Epic = 29, Legendary = 16, Mythic = 4.5, Secret = 0.5, Divine = 0.015 } },
-	{ force = 800000, odds = { Common = 3, Uncommon = 10, Rare = 22, Epic = 32, Legendary = 23, Mythic = 8.8, Secret = 1.2, Divine = 0.05 } },
-	{ force = 5000000, odds = { Common = 1, Uncommon = 5, Rare = 15, Epic = 30, Legendary = 30, Mythic = 16, Secret = 3, Divine = 0.12 } },
+	{ force = 0, odds = { Common = 70, Uncommon = 22, Rare = 6.5, Epic = 1.3, Legendary = 0.18, Mythic = 0.019 } },
+	{ force = 400, odds = { Common = 52, Uncommon = 30, Rare = 13, Epic = 4, Legendary = 0.9, Mythic = 0.09 } },
+	{ force = 1300, odds = { Common = 35, Uncommon = 33, Rare = 21, Epic = 8.5, Legendary = 2.2, Mythic = 0.27, Secret = 100 / 3e6 } },
+	{ force = 5000, odds = { Common = 22, Uncommon = 30, Rare = 28, Epic = 15, Legendary = 4.3, Mythic = 0.63, Secret = 100 / 2.5e6 } },
+	{ force = 20000, odds = { Common = 12, Uncommon = 24, Rare = 30, Epic = 23, Legendary = 9, Mythic = 1.8, Secret = 100 / 1e6, Divine = 100 / 3e9 } },
+	{ force = 100000, odds = { Common = 6, Uncommon = 16, Rare = 28, Epic = 29, Legendary = 16, Mythic = 4.5, Secret = 100 / 7.5e5, Divine = 100 / 2e9 } },
+	{ force = 800000, odds = { Common = 3, Uncommon = 10, Rare = 22, Epic = 32, Legendary = 23, Mythic = 8.8, Secret = 100 / 5e5, Divine = 100 / 5e8 } },
+	{ force = 5000000, odds = { Common = 1, Uncommon = 5, Rare = 15, Epic = 30, Legendary = 30, Mythic = 16, Secret = 100 / 1e6, Divine = 100 / 1e9 } },
 }
+
+-- Effet de la chance : la part d'une rareté est multipliée par chance ^ LUCK_POWER (Shared/Odds.luau).
+Economy.LUCK_POWER = { Common = 0, Uncommon = 0.5, Rare = 1, Epic = 1.5, Legendary = 2, Mythic = 2.5, Secret = 4, Divine = 5 }
 
 -- Multiplicateur de valeur par zone d'origine de la voiture (index 1 à 8). RÈGLE (léo, 22/12/2026) : la zone
 -- compte d'abord, la rareté ensuite.

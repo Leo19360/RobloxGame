@@ -26,6 +26,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared.Format)
+local Odds = require(Shared.Odds)
 local GameConfig = require(Shared.Config.GameConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 
@@ -100,11 +101,6 @@ end
 
 local function fmtLuck(x: number): string
 	return (string.format("×%.1f", x):gsub("%.", ","))
-end
-
-local function fmtInt(n: number): string
-	local s = tostring(math.max(1, math.floor(n + 0.5))):reverse():gsub("(%d%d%d)", "%1 "):reverse()
-	return (s:gsub("^ ", ""))
 end
 
 local function rankOf(tier: number)
@@ -588,7 +584,7 @@ function Cinematics.reveal(opts: { result: any, startedAt: number, suspense: num
 			shown[i] = true
 		end
 		renderName()
-		counter.Text = "1/" .. fmtInt(chanceN)
+		counter.Text = Odds.oneIn(1 / chanceN)
 		counter.TextColor3 = rarity.color
 		counterScale.Scale = 1.6
 		tween(counterScale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
@@ -660,7 +656,7 @@ function Cinematics.reveal(opts: { result: any, startedAt: number, suspense: num
 			local k = pulseDone / (#pulses + 1)
 			local value = chanceN ^ k
 			local shade = RarityConfig.list[math.clamp(1 + math.floor((level - 1) * k + 0.5), 1, level)]
-			counter.Text = "1/" .. fmtInt(value)
+			counter.Text = Odds.oneIn(1 / value)
 			counter.TextColor3 = shade.color
 			counterScale.Scale = 1.25
 			tween(counterScale, 0.15, { Scale = 1 })

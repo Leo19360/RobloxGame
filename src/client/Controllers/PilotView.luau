@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local PilotConfig = require(Shared.Config.PilotConfig)
 local RarityConfig = require(Shared.Config.RarityConfig)
 local PilotFactory = require(Shared.PilotFactory)
+local Odds = require(Shared.Odds)
 
 local Ui = require(script.Parent.Ui)
 
@@ -18,6 +19,9 @@ local function comma(s: string): string
 end
 
 function PilotView.percent(c: number): string
+	if c < 0.01 then
+		return Odds.oneIn(c / 100) -- trop rare pour un pourcentage lisible
+	end
 	return comma(if c >= 10 then string.format("%.3g", c) elseif c >= 1 then (string.format("%.1f", c):gsub("%.0$", "")) elseif c >= 0.1 then string.format("%.2f", c) else string.format("%.3f", c)) .. " %"
 end
 
